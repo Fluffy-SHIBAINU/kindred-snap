@@ -29,7 +29,7 @@ const TABLE = "w-full border-collapse text-left text-sm";
 const TH = "bg-paper-3 px-2 py-2 font-medium";
 const TD = "border-b border-rule px-2 py-2";
 const CHIP = {
-  plain: "bg-white text-ink-2 ring-1 ring-inset ring-rule",
+  plain: "border border-rule bg-glass text-ink-2",
   assumed: "border border-dashed border-ink text-ink",
   quoted: "bg-paper-3 text-ink",
 };

@@ -134,7 +134,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
 
 function Letter({ action }: { action: Action }) {
   return (
-    <article className="flex flex-col gap-2 rounded-card bg-white px-4 py-3 shadow-card">
+    <article className="flex flex-col gap-2 rounded-card border border-rule bg-glass px-4 py-3 shadow-card backdrop-blur-[10px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg leading-[1.15]">{action.title}</h3>
         <SimulatedBadge />

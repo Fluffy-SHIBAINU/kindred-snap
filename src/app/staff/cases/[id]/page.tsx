@@ -32,9 +32,9 @@ const KIND_LABEL: Record<FindingKind, string> = {
 const ACTION_LABEL: Record<Action["kind"], string> = { correction_request: "Correction request", information_request: "Information request", assistance_application: "Financial assistance application" };
 const WAITING = "Waiting for the hospital";
 
-const BTN = "inline-flex min-h-12 items-center justify-center rounded-input bg-accent px-4 font-medium text-accent-ink";
-const BTN2 = "inline-flex min-h-12 items-center justify-center rounded-input bg-white px-4 font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-rule)]";
-const INPUT = "min-h-12 w-full rounded-input bg-white px-3 text-ink shadow-[inset_0_0_0_1px_var(--color-rule)]";
+const BTN = "inline-flex min-h-12 items-center justify-center rounded-input bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-4 font-medium text-on-gold";
+const BTN2 = "inline-flex min-h-12 items-center justify-center rounded-input border border-line bg-line-fill px-4 font-medium text-ink";
+const INPUT = "min-h-12 w-full rounded-input border border-rule bg-glass px-3 text-ink";
 const SUMMARY = "inline-flex min-h-12 cursor-pointer list-none items-center font-medium underline decoration-1 underline-offset-[0.16em]";
 
 const when = (iso?: string) => (iso ? `${formatDate(iso.slice(0, 10))}, ${iso.slice(11, 16)} UTC` : "");
@@ -94,7 +94,7 @@ export default async function StaffCase({ params, searchParams }: { params: Prom
             key={t}
             href={`/staff/cases/${id}?tab=${t}`}
             aria-current={t === tab ? "page" : undefined}
-            className={`inline-flex min-h-12 items-center rounded-input px-3.5 font-medium no-underline ${t === tab ? "bg-white text-ink shadow-[inset_0_0_0_1px_var(--color-rule)]" : "text-ink-2"}`}
+            className={`inline-flex min-h-12 items-center rounded-input px-3.5 font-medium no-underline ${t === tab ? "border border-rule bg-glass text-ink" : "text-ink-2"}`}
           >
             {label}
           </a>

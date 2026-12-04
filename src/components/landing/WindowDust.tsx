@@ -72,8 +72,8 @@ export default function WindowDust({ seed = 20261109, count = 90, className }: P
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      // light panes: paper-white, barely there
-      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      // night panes: a faint cream wash, not a white wall
+      ctx.fillStyle = "rgba(244,238,224,0.06)";
       for (const p of PANES) {
         ctx.beginPath();
         ctx.moveTo((p.x - p.w / 2 + p.skew * -0.5) * w, 0);
@@ -88,7 +88,7 @@ export default function WindowDust({ seed = 20261109, count = 90, className }: P
         m.x = (m.x + Math.cos(angle) * 0.00045 + 1) % 1;
         m.y = (m.y + Math.sin(angle) * 0.00045 + 0.00012 + 1) % 1;
         const lit = inPane(m.x, m.y);
-        ctx.fillStyle = lit ? `rgba(0,121,72,${Math.min(0.3, m.a + 0.1)})` : `rgba(0,121,72,${m.a})`;
+        ctx.fillStyle = lit ? `rgba(230,192,123,${Math.min(0.22, m.a + 0.06)})` : `rgba(244,238,224,${m.a * 0.55})`;
         ctx.beginPath();
         ctx.arc(m.x * w, m.y * h, m.r, 0, Math.PI * 2);
         ctx.fill();

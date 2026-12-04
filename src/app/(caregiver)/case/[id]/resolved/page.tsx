@@ -80,7 +80,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
             <form action={remove} className="mt-1 flex flex-col gap-3 rounded-card bg-paper-2 px-4 py-3">
               <p className="text-sm">{DELETE_TEXT}</p>
               <p className="text-sm">It cannot be undone.</p>
-              <button type="submit" className="flex min-h-14 w-full items-center justify-center rounded-input bg-white px-5 font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-ink)]">
+              <button type="submit" className="flex min-h-14 w-full items-center justify-center rounded-input border border-ink bg-transparent px-5 font-medium text-ink">
                 Delete them
               </button>
             </form>

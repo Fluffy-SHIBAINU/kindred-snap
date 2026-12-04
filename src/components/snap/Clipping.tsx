@@ -17,7 +17,7 @@ type Props = {
 /** The signature: a strip of the actual document with its source caption (DESIGN.md §1, §6 `.clip`). Stack two for a discrepancy. */
 export function Clipping({ line, amount, source }: Props) {
   return (
-    <div className="flex flex-col gap-1 rounded-input bg-white px-4 py-2.5 shadow-card">
+    <div className="flex flex-col gap-1 rounded-input border border-rule bg-glass px-4 py-2.5 shadow-card backdrop-blur-[10px]">
       <div className="flex justify-between gap-3 font-mono text-sm leading-[1.45] text-ink [font-variant-numeric:tabular-nums]">
         <span className="flex-1">{line}</span>
         {amount && <Highlight>{amount}</Highlight>}

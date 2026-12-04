@@ -16,15 +16,15 @@ type Props = {
   beside?: boolean;
 };
 
-const AMOUNT = "font-mono text-2xl font-medium tracking-[-0.01em] [font-variant-numeric:tabular-nums]";
+const AMOUNT = "font-mono text-2xl font-medium tracking-[-0.01em] text-gold [font-variant-numeric:tabular-nums]";
 
 /** DESIGN.md §6 `.money`: estimated (dashed badge), confirmed (accent stamp) or actual (ink band). */
 export function MoneyBlock({ amountCents, kind, label, badge, note, beside }: Props) {
   if (kind === "actual") {
     return (
-      <div className="flex flex-col gap-1 rounded-card bg-ink px-4 py-3 text-paper">
+      <div className="flex flex-col gap-1 rounded-card border border-rule bg-glass px-4 py-3 text-ink">
         <span className="font-medium">{label ?? "Actual savings"}</span>
-        <span className={AMOUNT + " text-accent-soft"}>{formatUsd(amountCents)}</span>
+        <span className={AMOUNT}>{formatUsd(amountCents)}</span>
         {note && <span className="text-sm">{note}</span>}
       </div>
     );

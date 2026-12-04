@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function Panel({ id, title, badges, children }: { id: string; title: string; badges?: ReactNode; children: ReactNode }) {
   const headingId = `${id}-h`;
   return (
-    <section id={id} aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3.5 rounded-card bg-white p-6 shadow-card">
+    <section id={id} aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3.5 rounded-card border border-rule bg-glass p-6 shadow-card backdrop-blur-[10px]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={headingId} className="text-lg">{title}</h2>
         {badges ? <div className="flex flex-wrap gap-2">{badges}</div> : null}

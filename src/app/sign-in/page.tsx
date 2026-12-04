@@ -9,7 +9,7 @@ const ERRORS: Record<string, string> = {
 };
 
 const field = "min-h-14 w-full rounded-input border border-ink/30 bg-transparent px-4 text-ink";
-const button = "inline-flex min-h-14 w-full items-center justify-center rounded-input bg-accent px-5 font-medium text-accent-ink";
+const button = "inline-flex min-h-14 w-full items-center justify-center rounded-pill bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-5 font-medium text-on-gold shadow-lift";
 
 /** searchParams are read per request. */
 export const instant = false;

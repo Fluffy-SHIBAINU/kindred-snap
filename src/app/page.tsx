@@ -12,10 +12,10 @@ import { formatUsd } from "@/lib/money";
 export const metadata: Metadata = { title: "Kindred Snap" };
 
 const focus = "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus";
-const btnShape = "inline-flex min-h-14 min-w-[220px] items-center justify-center rounded-input px-5 font-medium no-underline transition-transform duration-150 ease-out hover:-translate-y-px active:translate-y-[3px]";
+const btnShape = "inline-flex min-h-14 min-w-[220px] items-center justify-center rounded-pill px-5 font-medium no-underline transition-transform duration-150 ease-out hover:-translate-y-px active:translate-y-px";
 const btn = `${btnShape} ${focus}`;
-const primary = `${btn} bg-accent text-accent-ink shadow-[0_0_0_1px_var(--color-accent-deep),0_3px_0_var(--color-accent-deep)] hover:bg-accent-deep`;
-const secondary = `${btn} bg-white text-ink shadow-[0_0_0_1px_var(--color-rule),0_3px_0_var(--color-rule)] hover:text-accent`;
+const primary = `${btn} bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] text-on-gold shadow-lift`;
+const secondary = `${btn} border border-line bg-line-fill text-ink hover:bg-white/10`;
 const wrap = "mx-auto w-full max-w-[1280px] px-4 sm:px-8";
 const mono = "font-mono [font-variant-numeric:tabular-nums]";
 
@@ -32,7 +32,7 @@ export default function Landing() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-ink">
-      <a href="#main" className={`sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-input focus:bg-white focus:px-4 focus:py-3 focus:font-medium ${focus}`}>
+      <a href="#main" className={`sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-input focus:bg-ink focus:px-4 focus:py-3 focus:font-medium focus:text-paper ${focus}`}>
         Skip to content
       </a>
 
