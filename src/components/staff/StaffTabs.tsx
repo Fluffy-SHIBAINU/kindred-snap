@@ -21,7 +21,7 @@ export function StaffTabs() {
             key={href}
             href={href}
             aria-current={current ? "page" : undefined}
-            className={`inline-flex min-h-12 items-center rounded-input px-3.5 font-medium no-underline ${current ? "bg-white text-ink shadow-[inset_0_0_0_1px_var(--color-rule)]" : "text-ink-2"}`}
+            className={`inline-flex min-h-12 items-center rounded-input px-3.5 font-medium no-underline ${current ? "border border-rule bg-glass text-ink" : "text-ink-2"}`}
           >
             {label}
           </a>

@@ -12,7 +12,7 @@ export const instant = false;
 export default function CaregiverLayout({ children }: { children: ReactNode }) {
   return (
     <div data-shell className="flex h-dvh justify-center bg-paper text-ink">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:rounded-input focus:bg-white focus:px-4 focus:py-3">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:rounded-input focus:bg-ink focus:px-4 focus:py-3 focus:text-paper">
         Skip to content
       </a>
       <div className="flex h-full w-full max-w-[430px] flex-col md:min-w-[390px] md:border-x md:border-rule">

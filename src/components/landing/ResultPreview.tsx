@@ -61,10 +61,10 @@ export default function ResultPreview() {
         <DemoBadge>Sample case · Dorothy and Riverbend are demo data</DemoBadge>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden px-6 pb-2">
-        <p className="text-2xl font-bold leading-[1.15] tracking-[-0.01em]">
+        <p className="font-display text-2xl font-normal leading-[1.15] tracking-[-0.01em]">
           {r.firstName} May Get {r.percent}% Off
         </p>
-        <p className="text-xl font-bold leading-[1.15] tracking-[-0.01em]">
+        <p className="font-display text-xl font-normal leading-[1.15] tracking-[-0.01em]">
           And <span className={mono}>{removed}</span> of This Bill May Not Be Hers to Pay
         </p>
         <div className="flex flex-col gap-2">
@@ -78,7 +78,7 @@ export default function ResultPreview() {
         </DueAlert>
       </div>
       <div className="flex flex-col gap-2 border-t border-rule bg-paper px-6 pb-7 pt-3" aria-hidden="true">
-        <span className="flex min-h-14 items-center justify-center rounded-input bg-accent px-5 font-medium text-accent-ink shadow-[0_0_0_1px_var(--color-accent-deep),0_3px_0_var(--color-accent-deep)]">
+        <span className="flex min-h-14 items-center justify-center rounded-pill bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-5 font-medium text-on-gold shadow-lift">
           Draft the letters and send
         </span>
         <span className="flex min-h-12 items-center justify-center font-medium underline underline-offset-[0.16em]">Show the letters first</span>

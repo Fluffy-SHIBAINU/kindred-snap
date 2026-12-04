@@ -246,7 +246,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
     </p>
   ) : notice && (
     <div role="status" tabIndex={-1} data-notice className="flex flex-col gap-2">
-      <div className="flex items-start gap-3 rounded-card bg-white px-4 py-3.5 shadow-[inset_0_0_0_2px_var(--color-ink)]">
+      <div className="flex items-start gap-3 rounded-card border-2 border-ink bg-glass px-4 py-3.5">
         <span className="shrink-0">{notice.erased ? <CheckCircleIcon size={24} /> : <InfoIcon size={24} />}</span>
         <div className="flex min-w-0 flex-col gap-1">
           {notice.lines.map((sentence, i) => (

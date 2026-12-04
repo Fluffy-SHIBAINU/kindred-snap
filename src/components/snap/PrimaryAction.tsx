@@ -3,10 +3,8 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 /** Exported so a file-upload label (UploadForm) can be the screen's primary control. */
 export const PRIMARY_CLASS =
-  "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-input bg-accent px-5 font-medium text-accent-ink no-underline " +
-  "shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_0_0_1px_var(--color-accent-deep),0_3px_0_var(--color-accent-deep)] " +
-  "transition-transform duration-[120ms] ease-out hover:bg-accent-deep active:translate-y-[3px] " +
-  "active:shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_0_0_1px_var(--color-accent-deep)] disabled:opacity-60";
+  "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-pill bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-5 font-medium text-on-gold no-underline " +
+  "shadow-lift transition-transform duration-[120ms] ease-out active:translate-y-px disabled:opacity-60";
 
 type Props = { href?: string; children: ReactNode } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className">;
 

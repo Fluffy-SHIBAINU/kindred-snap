@@ -1,9 +1,9 @@
 import type { InputHTMLAttributes } from "react";
 
-/** kit.css `.input`: 56px, white, muted hairline, accent on focus, 18px text. Add `font-mono` for amounts. */
+/** 56px glass field, rule hairline, gold focus, 18px text. Add `font-mono` for amounts. */
 export const INPUT_CLASS =
-  "min-h-14 w-full rounded-input border border-muted bg-white px-4 text-[length:var(--text-md)] text-ink " +
-  "focus:border-accent focus:outline-3 focus:outline-offset-2 focus:outline-focus";
+  "min-h-14 w-full rounded-input border border-rule bg-glass px-4 text-[length:var(--text-md)] text-ink " +
+  "focus:border-gold focus:outline-3 focus:outline-offset-2 focus:outline-focus";
 
 type Props = { id: string; label: string; help?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className">;
 

@@ -6,16 +6,15 @@ import { useFormStatus } from "react-dom";
 const ACCEPT = "image/*,application/pdf";
 
 /**
- * kit.css `.btn-secondary`: white, rule ring, 3px drop. `no-underline` is for a link that wears it (Snap's private mode
+ * Line button on the night ground: hairline, cream label. `no-underline` is for a link that wears it (Snap's private mode
  * link); it stays in this string because a server page receives the export as a client reference and cannot add to it.
  */
 export const SECONDARY_CLASS =
-  "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-input bg-white px-5 font-medium text-ink no-underline " +
-  "shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_0_0_1px_var(--color-rule),0_3px_0_var(--color-rule)] " +
-  "transition-transform duration-[120ms] ease-out active:translate-y-[3px] active:shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_0_0_1px_var(--color-rule)]";
+  "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-pill border border-line bg-line-fill px-5 font-medium text-ink no-underline " +
+  "transition-colors duration-[120ms] ease-out hover:bg-white/10";
 
-/** kit.css `.tile`: a 96px white tray with an icon on the left. */
-export const TILE_CLASS = "flex min-h-24 w-full items-center gap-3.5 rounded-card bg-white p-[18px] text-left text-ink shadow-[inset_0_0_0_1px_var(--color-rule)]";
+/** A 96px glass tray with an icon on the left. */
+export const TILE_CLASS = "flex min-h-24 w-full items-center gap-3.5 rounded-card border border-rule bg-glass p-[18px] text-left text-ink shadow-card backdrop-blur-[10px]";
 
 type Props = {
   action: (formData: FormData) => Promise<void>;
