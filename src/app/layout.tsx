@@ -32,6 +32,11 @@ export const metadata: Metadata = {
   title: "Kindred Snap",
   description:
     "Snap the bill once. Kindred investigates, prepares the right request, asks for one approval, and tracks the case to a documented resolution.",
+  appleWebApp: {
+    capable: true,
+    title: "Snap",
+    statusBarStyle: "black",
+  },
 };
 
 export const viewport: Viewport = {
@@ -39,6 +44,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Never lock zoom: older adults pinch to read.
   maximumScale: 5,
+  // Night ground, the same value as --color-night in tokens.css.
+  themeColor: "#071410",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
