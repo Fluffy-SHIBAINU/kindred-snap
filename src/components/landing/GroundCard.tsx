@@ -8,9 +8,9 @@ import { useState } from "react";
  * the three named in DESIGN.md §3. Children render inside the card and inherit its colours.
  */
 const GROUNDS = [
-  { name: "White paper", bg: "var(--color-paper)", ink: "var(--color-ink)", btnBg: "var(--color-accent)", btnInk: "var(--color-accent-ink)" },
-  { name: "Green ground", bg: "var(--color-green-ground)", ink: "var(--color-accent-ink)", btnBg: "var(--color-accent-ink)", btnInk: "var(--color-accent-deep)" },
-  { name: "Night", bg: "var(--color-night)", ink: "var(--color-accent-ink)", btnBg: "var(--color-accent-soft)", btnInk: "var(--color-ink)" },
+  { name: "White paper", bg: "var(--color-day)", ink: "var(--color-day-ink)", btnBg: "var(--color-day-accent)", btnInk: "var(--color-day-on)" },
+  { name: "Green ground", bg: "var(--color-green-ground)", ink: "var(--color-day-on)", btnBg: "var(--color-day-on)", btnInk: "var(--color-green-ground)" },
+  { name: "Night", bg: "var(--color-night)", ink: "var(--color-ink)", btnBg: "var(--color-gold-lo)", btnInk: "var(--color-on-gold)" },
 ] as const;
 
 export default function GroundCard({ children }: { children: React.ReactNode }) {
@@ -24,14 +24,14 @@ export default function GroundCard({ children }: { children: React.ReactNode }) 
         <button
           type="button"
           onClick={() => setI((i + 1) % GROUNDS.length)}
-          className="h-14 w-fit min-w-52 rounded-input focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus bg-white px-5 font-medium shadow-[inset_0_1px_0_#fff,0_0_0_1px_var(--color-rule),0_3px_0_var(--color-rule)] transition-transform duration-[120ms] active:translate-y-[3px]"
+          className="h-14 w-fit min-w-52 rounded-pill border border-line bg-line-fill px-5 font-medium text-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus transition-colors duration-[120ms] hover:bg-white/10"
         >
           Change the ground
         </button>
         <p role="status" aria-atomic="true" className="text-muted">Ground: {g.name}</p>
       </div>
       <div
-        className="rounded-card p-6 shadow-card transition-colors duration-[220ms]"
+        className="rounded-card p-6 shadow-card ring-1 ring-current/25 transition-colors duration-[220ms]"
         style={{ background: g.bg, color: g.ink, ["--card-btn-bg" as string]: g.btnBg, ["--card-btn-ink" as string]: g.btnInk }}
       >
         {children}

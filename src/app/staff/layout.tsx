@@ -12,12 +12,12 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   await requireStaff();
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-input focus:bg-white focus:px-4 focus:py-3">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-input focus:bg-ink focus:px-4 focus:py-3 focus:text-paper">
         Skip to the content
       </a>
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-rule bg-paper-2 px-8 py-4">
-        <a href="/staff" className="font-display text-lg font-bold no-underline">
-          Kindred Snap <span className="font-medium text-ink-2">Staff</span>
+        <a href="/staff" className="font-display text-lg font-normal no-underline">
+          Kindred Snap <span className="font-normal text-ink-2">Staff</span>
         </a>
         <StaffTabs />
         <Badge tone="synthetic">Synthetic data</Badge>

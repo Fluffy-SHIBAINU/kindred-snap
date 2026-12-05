@@ -4,10 +4,10 @@ import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode
 import { runPrivate } from "@/app/(caregiver)/private/actions";
 import { ActionBar } from "@/components/snap/ActionBar";
 import { CameraIcon, CheckCircleIcon, ClockIcon, InfoIcon } from "@/components/snap/icons";
+import { CornerMarks, PHOTO_FRAME } from "@/components/snap/SnapMark";
 import { PRIMARY_CLASS } from "@/components/snap/PrimaryAction";
 import { StepRow } from "@/components/snap/StepRow";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
-import { TEXT_CLASS } from "@/components/snap/TextAction";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
 import { ACTIONS, BODY, H1, HELD, REFUSED, SCREEN, STEP_SUMMARIES, STEP_TITLES, STOP, fill, promisesFor } from "@/lib/private/copy";
 import { prepare, toForm, type Held } from "@/lib/private/hygiene";
@@ -26,6 +26,12 @@ type Screen = "drop" | "working" | "result" | "letters";
 type Notice = { erased?: boolean; lines: string[] };
 
 const NOTHING: Held = { pages: [], demoIds: [] };
+
+/** Italic tail, only when the source string still ends with it. The words stay the copy's. */
+function emTail(full: string, tail: string): ReactNode {
+  if (!full.endsWith(tail)) return full;
+  return <>{full.slice(0, -tail.length)}<em>{tail}</em></>;
+}
 // how long the finished rows stay readable before the result takes their place
 const DWELL_MS = 1500;
 // how often a use of the page refreshes the tab's saved stamp
@@ -246,7 +252,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
     </p>
   ) : notice && (
     <div role="status" tabIndex={-1} data-notice className="flex flex-col gap-2">
-      <div className="flex items-start gap-3 rounded-card bg-white px-4 py-3.5 shadow-[inset_0_0_0_2px_var(--color-ink)]">
+      <div className="flex items-start gap-3 rounded-card border-2 border-ink bg-glass px-4 py-3.5">
         <span className="shrink-0">{notice.erased ? <CheckCircleIcon size={24} /> : <InfoIcon size={24} />}</span>
         <div className="flex min-w-0 flex-col gap-1">
           {notice.lines.map((sentence, i) => (
@@ -270,7 +276,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
             </noscript>
             {box}
             {/* a box with no held-pages line under it keeps the mock's distance from the heading (PM5) */}
-            <h1 tabIndex={-1} className={notice && !heldCount ? "mt-2" : undefined}>{H1.drop}</h1>
+            <h1 tabIndex={-1} className={notice && !heldCount ? "mt-2" : undefined}>{emTail(H1.drop, "and What Came With It")}</h1>
             <p>{BODY.drop}</p>
             {demo && (
               <div className="flex items-start gap-3 rounded-card bg-paper-2 px-4 py-3.5">
@@ -283,13 +289,14 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
             <div
               role="img"
               aria-label={SCREEN.guideLabel}
-              className="flex min-h-30 flex-col items-center justify-center gap-2 rounded-card bg-paper-3 p-4 text-center"
+              className={PHOTO_FRAME}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
                 onFiles(Array.from(e.dataTransfer.files));
               }}
             >
+              <CornerMarks />
               <CameraIcon size={40} />
               <p className="text-sm text-muted">{SCREEN.guide}</p>
             </div>
@@ -318,7 +325,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
               {ACTIONS.pick}
             </FilePick>
             {demo && (
-              <button type="button" className={TEXT_CLASS} disabled={preparing} onClick={() => check(async () => ({ held: { pages: [], demoIds: [...demoSet] } }))}>
+              <button type="button" className={SECONDARY_CLASS} disabled={preparing} onClick={() => check(async () => ({ held: { pages: [], demoIds: [...demoSet] } }))}>
                 {ACTIONS.demoFiles}
               </button>
             )}

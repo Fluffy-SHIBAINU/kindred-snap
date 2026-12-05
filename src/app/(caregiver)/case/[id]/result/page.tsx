@@ -8,8 +8,9 @@ import { CheckIcon } from "@/components/snap/icons";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
-import { TEXT_CLASS, TextAction } from "@/components/snap/TextAction";
+import { TextAction } from "@/components/snap/TextAction";
 import { matchLines } from "@/lib/compare";
+import { FIGURE_CLASS } from "@/components/snap/figure";
 import { formatUsd } from "@/lib/money";
 import { estimateOpportunity } from "@/lib/savings";
 import { caseAccess } from "@/lib/server/access";
@@ -20,7 +21,7 @@ import { approveAndSendAction, closeCaseAction } from "./actions";
 
 export const instant = false;
 
-const SUMMARY = TEXT_CLASS + " cursor-pointer list-none [&::-webkit-details-marker]:hidden";
+const SUMMARY = "inline-flex min-h-12 w-full cursor-pointer list-none items-center justify-center px-2 font-medium text-gold underline decoration-1 underline-offset-[0.16em] [&::-webkit-details-marker]:hidden";
 
 /** Mock M04 (a discrepancy) and E03 (the bill matches the notice): what the app found and the one tap that sends the letters. */
 export default async function ResultPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -49,18 +50,20 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   const body = gap > 0 && billLine && msnLine ? (
     <>
       <h1>
-        {e?.status === "free" ? `${name} May Qualify for Free Care` : e?.status === "discount" ? `${name} May Get ${e.discountPercent}% Off` : `We Found ${formatUsd(gap)} You May Not Owe`}
+        {e?.status === "free" ? `${name} May Qualify for Free Care` : e?.status === "discount" ? <>{name} May Get <em>{e.discountPercent}% Off</em></> : <>We Found <span className={`${FIGURE_CLASS} text-gold`}>{formatUsd(gap)}</span> You May Not Owe</>}
       </h1>
       <h2>
-        And <span className="font-mono [font-variant-numeric:tabular-nums]">{formatUsd(gap)}</span> of This Bill May Not Be {name}&rsquo;s to Pay
+        And <span className={`${FIGURE_CLASS} text-gold`}>{formatUsd(gap)}</span> of This Bill May Not Be {name}&rsquo;s to Pay
       </h2>
       <div className="flex flex-col gap-2">
         <Clipping
+          tone="flag"
           line={`Bill line ${billLine.n}, ${billLine.description}`}
           amount={formatUsd(billLine.chargeCents)}
           source={`Bill, page ${billLine.source.page}, line ${billLine.n} (${billLine.code})${bill?.billTotals ? `, statement ${shortDate(bill.billTotals.statementDate)}` : ""}`}
         />
         <Clipping
+          tone="clear"
           line={`Medicare line ${msnLine.n}, you may be billed`}
           amount={formatUsd(msnLine.youMayBeBilledCents)}
           source={
@@ -83,7 +86,9 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
       <div className="flex flex-col gap-3 px-6 pb-2">
         {body}
         {estimate.cents > 0 && (
-          <MoneyBlock amountCents={estimate.cents} kind="estimated" note={`Estimated. ${c.hospitalName} decides. ${estimateNote}.`} />
+          <div className="rounded-card border border-white/10 bg-glass px-5 py-5">
+            <MoneyBlock amountCents={estimate.cents} kind="estimated" note={`Estimated. ${c.hospitalName} decides. ${estimateNote}.`} />
+          </div>
         )}
         {actions.length > 0 ? (
           <>
@@ -134,7 +139,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
 
 function Letter({ action }: { action: Action }) {
   return (
-    <article className="flex flex-col gap-2 rounded-card bg-white px-4 py-3 shadow-card">
+    <article className="flex flex-col gap-2 rounded-card border border-rule bg-glass px-4 py-3 shadow-card backdrop-blur-[10px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg leading-[1.15]">{action.title}</h3>
         <SimulatedBadge />
