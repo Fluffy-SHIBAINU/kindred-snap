@@ -40,10 +40,10 @@ export default function Landing() {
       </a>
 
       <main id="main" className="flex flex-col">
-        <header className={`${wrap} flex items-center gap-3 pt-5`}>
+        <div className={`${wrap} flex items-center gap-3 pt-5`}>
           <SnapMark />
           <DemoNotice>Demo: every connection is simulated.</DemoNotice>
-        </header>
+        </div>
         <section aria-labelledby="hero-h" className="relative flex items-center overflow-hidden">
           <WindowDust />
           <div className={`${wrap} relative grid items-center gap-10 py-8 lg:grid-cols-[minmax(0,1fr)_390px] lg:py-12`}>

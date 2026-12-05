@@ -33,6 +33,14 @@ const AMOUNT: Record<Tone | "plain", string> = {
   ink: "text-inherit",
 };
 
+/** `text-muted` is the night caption. On a ground card it stays cream, so it vanishes on white paper. */
+const SOURCE: Record<Tone | "plain", string> = {
+  plain: "text-muted",
+  flag: "text-muted",
+  clear: "text-muted",
+  ink: "text-inherit",
+};
+
 /** A document line and its figure (the v2 amount panel). Stack two for a discrepancy. */
 export function Clipping({ line, amount, source, tone }: Props) {
   const key = tone ?? "plain";
@@ -42,7 +50,7 @@ export function Clipping({ line, amount, source, tone }: Props) {
         <span className="min-w-0 font-medium">{line}</span>
         {amount && <span className={`${FIGURE_CLASS} text-xl leading-none ${AMOUNT[key]}`}>{amount}</span>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted">{source}</div>
+      <div className={`flex flex-wrap items-center gap-2 text-sm ${SOURCE[key]}`}>{source}</div>
     </div>
   );
 }
