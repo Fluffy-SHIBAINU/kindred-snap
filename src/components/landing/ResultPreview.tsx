@@ -8,6 +8,7 @@ import { estimateOpportunity } from "@/lib/savings";
 import type { BillLine, BillTotals, MsnLine, MsnTotals } from "@/lib/types";
 import { DemoBadge, SimulatedBadge } from "@/components/snap/Badges";
 import { Clipping } from "@/components/snap/Clipping";
+import { FIGURE_CLASS } from "@/components/snap/figure";
 import { DueAlert } from "@/components/snap/DueAlert";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 
@@ -44,7 +45,7 @@ export function demoResult() {
   };
 }
 
-const mono = "font-mono [font-variant-numeric:tabular-nums]";
+const figure = `${FIGURE_CLASS} text-gold`;
 
 /**
  * A static picture of the M04 result screen for the landing hero. It is a figure, not a page:
@@ -55,21 +56,21 @@ export default function ResultPreview() {
   const removed = formatUsd(r.billLine.chargeCents);
   const off = formatUsd(r.estimate.cents - r.billLine.chargeCents);
   return (
-    <figure className="m-0 flex h-full flex-col bg-paper text-ink" aria-label={`Preview of a case result: ${r.firstName} may get ${r.percent}% off`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-6 pb-1 pt-2">
-        <span className="text-lg font-extrabold tracking-[-0.02em]">Kindred Snap</span>
+    <figure className="m-0 flex flex-col text-ink" aria-label={`Preview of a case result: ${r.firstName} may get ${r.percent}% off`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-6 pt-6 pb-1">
+        <span className="text-lg font-extrabold tracking-[-0.01em]">Kindred Snap</span>
         <DemoBadge>Sample case · Dorothy and Riverbend are demo data</DemoBadge>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden px-6 pb-2">
-        <p className="font-display text-2xl font-normal leading-[1.15] tracking-[-0.01em]">
-          {r.firstName} May Get {r.percent}% Off
+      <div className="flex flex-col gap-3 px-6 pb-2">
+        <p className="font-display text-2xl font-normal leading-[1.15] tracking-[-0.018em]">
+          {r.firstName} May Get <em className="text-gold italic">{r.percent}% Off</em>
         </p>
-        <p className="font-display text-xl font-normal leading-[1.15] tracking-[-0.01em]">
-          And <span className={mono}>{removed}</span> of This Bill May Not Be Hers to Pay
+        <p className="font-display text-xl font-normal leading-[1.15] tracking-[-0.018em]">
+          And <span className={figure}>{removed}</span> of This Bill May Not Be Hers to Pay
         </p>
         <div className="flex flex-col gap-2">
-          <Clipping line={`Bill line ${r.billLine.n}, contrast dye`} amount={removed} source={`Bill, page ${r.billLine.source.page}, line ${r.billLine.n} (${r.billLine.code}), statement ${short(r.statementDate)}`} />
-          <Clipping line={`Medicare line ${r.msnLine.n}, you may be billed`} amount={formatUsd(r.msnLine.youMayBeBilledCents)} source={<><SimulatedBadge /><span>Medicare notice, line {r.msnLine.n} ({r.msnLine.code}): 'may not bill you separately for it.'</span></>} />
+          <Clipping tone="flag" line={`Bill line ${r.billLine.n}, contrast dye`} amount={removed} source={`Bill, page ${r.billLine.source.page}, line ${r.billLine.n} (${r.billLine.code}), statement ${short(r.statementDate)}`} />
+          <Clipping tone="clear" line={`Medicare line ${r.msnLine.n}, you may be billed`} amount={formatUsd(r.msnLine.youMayBeBilledCents)} source={<><SimulatedBadge /><span>Medicare notice, line {r.msnLine.n} ({r.msnLine.code}): 'may not bill you separately for it.'</span></>} />
         </div>
         <MoneyBlock amountCents={r.estimate.cents} kind="estimated" note={`Estimated. ${r.hospital} decides. ${removed} removed + ${off} off ${formatUsd(r.correctedCents)}.`} />
         <p className="text-sm text-muted">In a real case, one tap sends both letters to {r.hospital}.</p>
@@ -77,11 +78,11 @@ export default function ResultPreview() {
           Bill due {short(r.dueDate)}. We ask {r.hospital} to hold the account while they review.
         </DueAlert>
       </div>
-      <div className="flex flex-col gap-2 border-t border-rule bg-paper px-6 pb-7 pt-3" aria-hidden="true">
+      <div className="flex flex-col gap-2 px-6 pt-3 pb-6" aria-hidden="true">
         <span className="flex min-h-14 items-center justify-center rounded-pill bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-5 font-medium text-on-gold shadow-lift">
           Draft the letters and send
         </span>
-        <span className="flex min-h-12 items-center justify-center font-medium underline underline-offset-[0.16em]">Show the letters first</span>
+        <span className="flex min-h-12 items-center justify-center font-medium text-gold underline decoration-1 underline-offset-[0.16em]">Show the letters first</span>
       </div>
     </figure>
   );

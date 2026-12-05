@@ -8,22 +8,25 @@ import GroundCard from "@/components/landing/GroundCard";
 import ResultPreview, { demoResult } from "@/components/landing/ResultPreview";
 import WindowDust from "@/components/landing/WindowDust";
 import { formatUsd } from "@/lib/money";
+import { FIGURE_CLASS } from "@/components/snap/figure";
+import { SnapMark } from "@/components/snap/SnapMark";
 
 export const metadata: Metadata = { title: "Kindred Snap" };
 
 const focus = "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus";
-const btnShape = "inline-flex min-h-14 min-w-[220px] items-center justify-center rounded-pill px-5 font-medium no-underline transition-transform duration-150 ease-out hover:-translate-y-px active:translate-y-px";
+const btnShape = "inline-flex min-h-14 items-center justify-center rounded-pill px-5 font-medium no-underline transition-transform duration-150 ease-out hover:-translate-y-px active:translate-y-px";
 const btn = `${btnShape} ${focus}`;
 const primary = `${btn} bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] text-on-gold shadow-lift`;
 const secondary = `${btn} border border-line bg-line-fill text-ink hover:bg-white/10`;
 const wrap = "mx-auto w-full max-w-[1280px] px-4 sm:px-8";
-const mono = "font-mono [font-variant-numeric:tabular-nums]";
+const figure = `${FIGURE_CLASS} text-gold`;
 
 export default function Landing() {
   const r = demoResult();
   const lineAmount = formatUsd(r.billLine.chargeCents);
-  const billClip = (
+  const billClip = (tone: "flag" | "ink") => (
     <Clipping
+      tone={tone}
       line={`${r.billLine.n} ${r.billLine.code} ${r.billLine.description}`}
       amount={lineAmount}
       source={`Bill, line ${r.billLine.n}, statement dated ${r.statementDate}`}
@@ -37,27 +40,28 @@ export default function Landing() {
       </a>
 
       <main id="main" className="flex flex-col">
-        <div className={`${wrap} pt-4`}>
+        <header className={`${wrap} flex items-center gap-3 pt-5`}>
+          <SnapMark />
           <DemoNotice>Demo: every connection is simulated.</DemoNotice>
-        </div>
-        <section aria-labelledby="hero-h" className="relative flex items-center overflow-hidden lg:min-h-[900px]">
+        </header>
+        <section aria-labelledby="hero-h" className="relative flex items-center overflow-hidden">
           <WindowDust />
-          <div className={`${wrap} relative grid items-center gap-16 py-12 lg:grid-cols-[minmax(0,1fr)_390px] lg:py-7`}>
-            <div className="flex min-w-0 flex-col gap-6 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-[250ms]">
+          <div className={`${wrap} relative grid items-center gap-10 py-8 lg:grid-cols-[minmax(0,1fr)_390px] lg:py-12`}>
+            <div className="flex min-w-0 flex-col gap-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-[250ms]">
               <h1 id="hero-h" className="max-w-[15ch] text-3xl leading-[1.15] tracking-[-0.02em] lg:text-display">
-                Hospital Bills, Handled for Your Parent.
+                Hospital Bills, Handled for <em>Your Parent.</em>
               </h1>
               <p className="max-w-[36ch] text-lg">Photograph the bill and Medicare notice; it finds the gap and drafts the letter.</p>
               <p className="max-w-[48ch] text-ink-2">
                 Every finding shows the bill line it rests on, and the hospital&apos;s own assistance policy is quoted, not summarised.
               </p>
-              <div className="flex flex-wrap gap-4">
+              <div className="flex flex-wrap gap-2.5">
                 <a href="/snap" className={primary}>Snap a bill</a>
                 <a href="/sample" rel="nofollow" className={secondary}>See a case</a>
                 <a href="/demo-bill" download className={secondary}>Download a demo bill</a>
               </div>
               </div>
-            <div className="h-[844px] w-full max-w-[390px] justify-self-center overflow-hidden rounded-[28px] bg-paper shadow-card ring-1 ring-rule">
+            <div className="w-full max-w-[390px] justify-self-center overflow-hidden rounded-card border border-white/10 bg-glass shadow-card backdrop-blur-[10px] lg:justify-self-end">
               <ResultPreview />
             </div>
           </div>
@@ -66,26 +70,27 @@ export default function Landing() {
         <section aria-labelledby="how-h" className="py-24">
           <div className={`${wrap} flex flex-col gap-4`}>
             <h2 id="how-h" className="text-3xl">How a Case Moves</h2>
-            <div className="mt-8 grid gap-8 lg:grid-cols-3">
-              <div className="flex min-w-0 flex-col gap-4">
+            <div className="mt-8 grid gap-4 lg:grid-cols-3">
+              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-white/10 bg-glass p-6 shadow-card backdrop-blur-[10px]">
                 <h3>Read It</h3>
                 <p className="max-w-[40ch]">Snap reads every line of the hospital bill and keeps the exact text it rests on.</p>
-                {billClip}
+                {billClip("flag")}
               </div>
-              <div className="flex min-w-0 flex-col gap-4">
+              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-white/10 bg-glass p-6 shadow-card backdrop-blur-[10px]">
                 <h3>Compare It</h3>
                 <p className="max-w-[40ch]">Medicare&apos;s notice for the same visit says this item is included in the CT scan payment.</p>
                 <Clipping
+                  tone="clear"
                   line={`${r.msnLine.n} ${r.msnLine.service.replace(/ \(\d{4}-\d{2}-\d{2}\)$/, "")}`}
                   amount={formatUsd(r.msnLine.youMayBeBilledCents)}
                   source={<><SimulatedBadge /><span>Medicare Summary Notice, line {r.msnLine.n}, you may be billed</span></>}
                 />
                 <p className="text-sm text-ink-2">
-                  The bill asks for <span className={mono}>{formatUsd(r.owesCents)}</span> where Medicare allows{" "}
-                  <span className={mono}>{formatUsd(r.allowedCents)}</span>, a gap of <span className={mono}>{lineAmount}</span>: this one line.
+                  The bill asks for <span className={figure}>{formatUsd(r.owesCents)}</span> where Medicare allows{" "}
+                  <span className={figure}>{formatUsd(r.allowedCents)}</span>, a gap of <span className={figure}>{lineAmount}</span>: this one line.
                 </p>
               </div>
-              <div className="flex min-w-0 flex-col gap-4">
+              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-white/10 bg-glass p-6 shadow-card backdrop-blur-[10px]">
                 <h3>Resolve It</h3>
                 <p className="max-w-[40ch]">You approve the letter before anything is sent, and the hospital&apos;s answer updates the case.</p>
                 <MoneyBlock amountCents={r.estimate.cents} kind="confirmed" note="Confirmed adjustment, letter dated 2026-11-21" />
@@ -100,9 +105,9 @@ export default function Landing() {
             <GroundCard>
               <div className="flex flex-col gap-4">
                 <h3 className="text-xl text-inherit">
-                  A <span className={mono}>{lineAmount}</span> Line Medicare Says the Patient Does Not Owe
+                  A <span className={`${FIGURE_CLASS} text-inherit`}>{lineAmount}</span> Line Medicare Says the Patient Does Not Owe
                 </h3>
-                {billClip}
+                {billClip("ink")}
                 <a
                   href="/sample"
                   rel="nofollow"
