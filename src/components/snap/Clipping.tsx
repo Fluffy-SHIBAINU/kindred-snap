@@ -1,26 +1,46 @@
 import type { ReactNode } from "react";
+import { FIGURE_CLASS } from "./figure";
 
-/** Mint highlighter stroke over the amount or phrase a finding rests on. */
+/** A figure inside a sentence. Serif gold, no filled chip. */
 export function Highlight({ children }: { children: ReactNode }) {
-  return <span className="rounded-[3px] bg-accent-soft px-1 [box-decoration-break:clone]">{children}</span>;
+  return <span className={`${FIGURE_CLASS} text-gold`}>{children}</span>;
 }
 
+type Tone = "flag" | "clear" | "ink";
+
 type Props = {
-  /** the document line, quoted exactly (set in the mono face). Its cell fills the strip, so a block of rows (private mode's evidence pair) can set its own amounts at the right edge; a line of text draws as it always did. */
+  /** the document line. Its cell fills the strip, so a block of rows can set its own amounts at the right edge. */
   line: ReactNode;
-  /** the amount on that line; highlighted on the right. Omit when the highlight sits inside `line`. */
+  /** the amount on that line, in the right-hand column. Omit when the figure sits inside `line`. */
   amount?: string;
   /** "Bill, page 1, line 3 (Q9967), statement Oct 20" — may include a SimulatedBadge */
   source: ReactNode;
+  /** flag: gold edge on the night panel. clear: the notice's zero. ink: follows a ground card's own colour. */
+  tone?: Tone;
 };
 
-/** The signature: a strip of the actual document with its source caption (DESIGN.md §1, §6 `.clip`). Stack two for a discrepancy. */
-export function Clipping({ line, amount, source }: Props) {
+const SHELL: Record<Tone | "plain", string> = {
+  plain: "border-white/10 bg-black/25",
+  flag: "border-[rgba(230,192,123,0.65)] bg-[linear-gradient(90deg,rgba(230,192,123,0.13),rgba(0,0,0,0.2))] shadow-[0_0_34px_-10px_rgba(230,192,123,0.5)]",
+  clear: "border-white/10 bg-black/25",
+  ink: "border-current/25 bg-current/10",
+};
+
+const AMOUNT: Record<Tone | "plain", string> = {
+  plain: "text-gold",
+  flag: "text-gold",
+  clear: "text-[#7fd8b7]",
+  ink: "text-inherit",
+};
+
+/** A document line and its figure (the v2 amount panel). Stack two for a discrepancy. */
+export function Clipping({ line, amount, source, tone }: Props) {
+  const key = tone ?? "plain";
   return (
-    <div className="flex flex-col gap-1 rounded-input border border-rule bg-glass px-4 py-2.5 shadow-card backdrop-blur-[10px]">
-      <div className="flex justify-between gap-3 font-mono text-sm leading-[1.45] text-ink [font-variant-numeric:tabular-nums]">
-        <span className="flex-1">{line}</span>
-        {amount && <Highlight>{amount}</Highlight>}
+    <div className={`flex flex-col gap-1.5 rounded-2xl border px-4 py-3.5 ${SHELL[key]}`}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 text-sm leading-[1.45]">
+        <span className="min-w-0 font-medium">{line}</span>
+        {amount && <span className={`${FIGURE_CLASS} text-xl leading-none ${AMOUNT[key]}`}>{amount}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted">{source}</div>
     </div>
