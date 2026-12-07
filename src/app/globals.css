@@ -7,6 +7,7 @@
 @import "./base.css" layer(base);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -139,5 +140,5 @@ html {
   line-height: 1.5;
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation: none !important; transition-property: none !important; }
 }

@@ -17,6 +17,10 @@ type Props = {
   source: ReactNode;
   /** flag: gold edge on the night panel. clear: the notice's zero. ink: follows a ground card's own colour. */
   tone?: Tone;
+  /** a flagged line, from a real finding */
+  pulse?: boolean;
+  /** that line is matched to a policy tier */
+  connect?: boolean;
 };
 
 const SHELL: Record<Tone | "plain", string> = {
@@ -42,10 +46,12 @@ const SOURCE: Record<Tone | "plain", string> = {
 };
 
 /** A document line and its figure (the v2 amount panel). Stack two for a discrepancy. */
-export function Clipping({ line, amount, source, tone }: Props) {
+export function Clipping({ line, amount, source, tone, pulse, connect }: Props) {
   const key = tone ?? "plain";
   return (
-    <div className={`flex flex-col gap-1.5 rounded-2xl border px-4 py-3.5 ${SHELL[key]}`}>
+    <div className={`motion-lift relative flex flex-col gap-1.5 rounded-2xl border px-4 py-3.5 ${SHELL[key]}`}>
+      {pulse ? <span className="pulse-dot" aria-hidden="true" /> : null}
+      {connect ? <span className="connect-dot" aria-hidden="true" /> : null}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 text-sm leading-[1.45]">
         <span className="min-w-0 font-medium">{line}</span>
         {amount && <span className={`${FIGURE_CLASS} text-xl leading-none ${AMOUNT[key]}`}>{amount}</span>}

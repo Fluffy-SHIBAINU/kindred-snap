@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { ActionBar } from "@/components/snap/ActionBar";
 import { Clipping } from "@/components/snap/Clipping";
+import { FlowRow } from "@/components/snap/FlowSteps";
 import { FIGURE_CLASS } from "@/components/snap/figure";
 import { DueAlert } from "@/components/snap/DueAlert";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
@@ -11,6 +12,7 @@ import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TEXT_CLASS } from "@/components/snap/TextAction";
 import { DEFAULT_GUIDELINE_YEAR, guidelineCents } from "@/lib/fpl";
 import { formatUsd } from "@/lib/money";
+import { flowStep, lineMarks, paperworkReady } from "@/lib/motion";
 import { ACTIONS, CHIPS, DISCOUNT, GUESS_KEYS, H1, H1_LINE, H2, LEFT_OUT, NOTICE_NAME, PROMISES, RESULT, TABLES, fill, peopleWords } from "@/lib/private/copy";
 import type { AssumptionKey, PrivatePolicy, PrivateResult } from "@/lib/private/types";
 import { formatDate } from "@/lib/templates/facts";
@@ -174,6 +176,7 @@ type Props = {
 export function PrivateResultView({ result: r, reader, more, onLetters, erase, notice }: Props) {
   const { outcome, help, policy: p } = r;
   const line = r.findings.find((f) => f.kind === "line_not_patient_responsibility");
+  const flagMarks = lineMarks(line != null, p != null);
   const shown = line ?? r.findings.find((f) => f.kind === "patient_owes_exceeds_notice");
   // evidence with no finding to stand under (no notice yet, nothing to ask about) goes in the workings
   const background = shown ? [] : [...new Set(r.findings.flatMap((f) => f.evidence))];
@@ -216,12 +219,16 @@ export function PrivateResultView({ result: r, reader, more, onLetters, erase, n
   return (
     <>
       <div className="flex flex-col gap-4 px-6 pb-4">
+        <FlowRow step={flowStep("result")} ready={paperworkReady("private", null, r.letters.length)} />
+        <div className="rise-once flex flex-col gap-4">
         {notice}
         <h1 tabIndex={-1}>{withMono(fill(H1[outcome], { amount }))}</h1>
         {assumedHeading && <Chip kind="assumed">{CHIPS.assumed}</Chip>}
         {outcome !== "line_found" && <p>{withMono(named(fill(H1_LINE[outcome], { amount }), r.noticeKind))}</p>}
         {shown && (
           <Clipping
+            pulse={shown === line && flagMarks.pulse}
+            connect={shown === line && flagMarks.connect}
             line={<Evidence lines={shown.evidence} className="text-md" clip short={!!pairedOn} />}
             source={<span>{withMono(pairedOn ? fill(RESULT.clippingCaption, { date: pairedOn }) : RESULT.reading)}</span>}
           />
@@ -411,6 +418,7 @@ export function PrivateResultView({ result: r, reader, more, onLetters, erase, n
         )}
         {reader !== "gemini" && <TalkToPerson />}
         <p className="text-sm text-muted">{PROMISES.S11}</p>
+        </div>
       </div>
       <ActionBar>
         {r.letters.length > 0 ? (

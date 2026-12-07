@@ -2,6 +2,8 @@
 
 import { useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { billIsBeingRead } from "@/lib/motion";
+import { ReadingMarks } from "./ReadingMarks";
 
 const ACCEPT = "image/*,application/pdf";
 
@@ -11,10 +13,10 @@ const ACCEPT = "image/*,application/pdf";
  */
 export const SECONDARY_CLASS =
   "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-pill border border-line bg-line-fill px-5 font-medium text-ink no-underline " +
-  "transition-colors duration-[120ms] ease-out hover:bg-white/10";
+  "motion-lift transition-colors duration-[120ms] ease-out hover:bg-white/10";
 
 /** A 96px glass tray with an icon on the left. */
-export const TILE_CLASS = "flex min-h-24 w-full items-center gap-3.5 rounded-card border border-rule bg-glass p-[18px] text-left text-ink shadow-card backdrop-blur-[10px]";
+export const TILE_CLASS = "motion-lift flex min-h-24 w-full items-center gap-3.5 rounded-card border border-rule bg-glass p-[18px] text-left text-ink shadow-card backdrop-blur-[10px]";
 
 type Props = {
   action: (formData: FormData) => Promise<void>;
@@ -27,13 +29,15 @@ type Props = {
   children: ReactNode;
   /** announced while the action runs, e.g. "Reading the bill…" */
   pendingText: string;
+  /** this form is the bill photo. The scan line shows only while that read is in flight. */
+  bill?: boolean;
 };
 
 /**
  * One file input that submits the moment a file is chosen. The <label> is the visible control (the input itself is
  * screen-reader-only but keyboard focusable: Enter or Space opens the picker); without JavaScript the fallback button submits.
  */
-export function UploadForm({ action, capture, hidden = {}, className, children, pendingText }: Props) {
+export function UploadForm({ action, capture, hidden = {}, className, children, pendingText, bill = false }: Props) {
   const form = useRef<HTMLFormElement>(null);
   return (
     <form ref={form} action={action} className="flex w-full flex-col gap-1">
@@ -54,16 +58,20 @@ export function UploadForm({ action, capture, hidden = {}, className, children, 
       <noscript>
         <button type="submit" className={SECONDARY_CLASS}>Upload</button>
       </noscript>
-      <Pending text={pendingText} />
+      <Pending text={pendingText} bill={bill} />
     </form>
   );
 }
 
-function Pending({ text }: { text: string }) {
+function Pending({ text, bill }: { text: string; bill: boolean }) {
   const { pending } = useFormStatus();
+  const reading = billIsBeingRead({ kind: "bill-form", pending: bill && pending });
   return (
-    <p role="status" aria-live="polite" className="text-sm text-muted">
-      {pending ? text : ""}
-    </p>
+    <>
+      {reading ? <ReadingMarks /> : null}
+      <p role="status" aria-live="polite" className="text-sm text-muted">
+        {pending ? text : ""}
+      </p>
+    </>
   );
 }

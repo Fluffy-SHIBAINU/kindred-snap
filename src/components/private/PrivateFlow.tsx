@@ -5,10 +5,13 @@ import { runPrivate } from "@/app/(caregiver)/private/actions";
 import { ActionBar } from "@/components/snap/ActionBar";
 import { CameraIcon, CheckCircleIcon, ClockIcon, InfoIcon } from "@/components/snap/icons";
 import { CornerMarks, PHOTO_FRAME } from "@/components/snap/SnapMark";
+import { FlowRow } from "@/components/snap/FlowSteps";
 import { PRIMARY_CLASS } from "@/components/snap/PrimaryAction";
+import { ReadingMarks } from "@/components/snap/ReadingMarks";
 import { StepRow } from "@/components/snap/StepRow";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
+import { billIsBeingRead, flowStep } from "@/lib/motion";
 import { ACTIONS, BODY, H1, HELD, REFUSED, SCREEN, STEP_SUMMARIES, STEP_TITLES, STOP, fill, promisesFor } from "@/lib/private/copy";
 import { prepare, toForm, type Held } from "@/lib/private/hygiene";
 import type { ReaderTerms } from "@/lib/private/readerTerms";
@@ -242,6 +245,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
   );
 
   const demo = reader === "fixture";
+  const reading = billIsBeingRead({ kind: "private", preparing, screen, resultReady: result != null });
   const body = promisesFor("body", reader, terms);
   const rows: Step[] = result?.steps ?? STEP_KEYS.map((key, i) => ({ key, title: STEP_TITLES[i], status: i ? "waiting" : "active", summary: i ? "" : STEP_SUMMARIES.reading }));
   // why the check stopped, or that it was erased: above the drop screen's heading, or above a result that a refused file left standing.
@@ -271,10 +275,12 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
       {screen === "drop" && (
         <>
           <div className="flex flex-col gap-3 px-6 pb-4">
+            <FlowRow step={flowStep("upload")} />
             <noscript>
               <p>{SCREEN.noScript}</p>
             </noscript>
             {box}
+            {reading ? <ReadingMarks /> : null}
             {/* a box with no held-pages line under it keeps the mock's distance from the heading (PM5) */}
             <h1 tabIndex={-1} className={notice && !heldCount ? "mt-2" : undefined}>{emTail(H1.drop, "and What Came With It")}</h1>
             <p>{BODY.drop}</p>
@@ -338,6 +344,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
           <div className="flex flex-col gap-4 px-6 pb-4">
             <h1 tabIndex={-1}>{H1.working}</h1>
             <p>{BODY.working}</p>
+            {reading ? <ReadingMarks /> : null}
             {/* the list is the live region: a second copy of a row's words would be read twice */}
             <ol aria-label={SCREEN.stepsLabel} aria-live="polite" className="flex flex-col gap-2">
               {rows.map((s) => (

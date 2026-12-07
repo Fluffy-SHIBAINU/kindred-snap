@@ -24,7 +24,7 @@ export default function GroundCard({ children }: { children: React.ReactNode }) 
         <button
           type="button"
           onClick={() => setI((i + 1) % GROUNDS.length)}
-          className="h-14 w-fit min-w-52 rounded-pill border border-line bg-line-fill px-5 font-medium text-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus transition-colors duration-[120ms] hover:bg-white/10"
+          className="motion-lift h-14 w-fit min-w-52 rounded-pill border border-line bg-line-fill px-5 font-medium text-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus transition-colors duration-[120ms] hover:bg-white/10"
         >
           Change the ground
         </button>

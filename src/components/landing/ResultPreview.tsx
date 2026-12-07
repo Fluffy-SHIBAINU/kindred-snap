@@ -3,6 +3,7 @@ import { tierFor } from "@/lib/eligibility";
 import { loadCaseFixture } from "@/lib/fixtures";
 import { fplPercent } from "@/lib/fpl";
 import { formatUsd } from "@/lib/money";
+import { lineMarks, policyMatches } from "@/lib/motion";
 import { riverbendPolicy } from "@/lib/pipeline";
 import { estimateOpportunity } from "@/lib/savings";
 import type { BillLine, BillTotals, MsnLine, MsnTotals } from "@/lib/types";
@@ -42,6 +43,7 @@ export function demoResult() {
     correctedCents: corrected,
     statementDate: bill.billTotals.statementDate,
     dueDate: bill.billTotals.dueDate,
+    policyMatched: policyMatches(eligibility),
   };
 }
 
@@ -53,6 +55,7 @@ const figure = `${FIGURE_CLASS} text-gold`;
  */
 export default function ResultPreview() {
   const r = demoResult();
+  const flagMarks = lineMarks(true, r.policyMatched);
   const removed = formatUsd(r.billLine.chargeCents);
   const off = formatUsd(r.estimate.cents - r.billLine.chargeCents);
   return (
@@ -69,7 +72,7 @@ export default function ResultPreview() {
           And <span className={figure}>{removed}</span> of This Bill May Not Be Hers to Pay
         </p>
         <div className="flex flex-col gap-2">
-          <Clipping tone="flag" line={`Bill line ${r.billLine.n}, contrast dye`} amount={removed} source={`Bill, page ${r.billLine.source.page}, line ${r.billLine.n} (${r.billLine.code}), statement ${short(r.statementDate)}`} />
+          <Clipping tone="flag" pulse={flagMarks.pulse} connect={flagMarks.connect} line={`Bill line ${r.billLine.n}, contrast dye`} amount={removed} source={`Bill, page ${r.billLine.source.page}, line ${r.billLine.n} (${r.billLine.code}), statement ${short(r.statementDate)}`} />
           <Clipping tone="clear" line={`Medicare line ${r.msnLine.n}, you may be billed`} amount={formatUsd(r.msnLine.youMayBeBilledCents)} source={<><SimulatedBadge /><span>Medicare notice, line {r.msnLine.n} ({r.msnLine.code}): 'may not bill you separately for it.'</span></>} />
         </div>
         <MoneyBlock amountCents={r.estimate.cents} kind="estimated" note={`Estimated. ${r.hospital} decides. ${removed} removed + ${off} off ${formatUsd(r.correctedCents)}.`} />

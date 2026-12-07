@@ -5,16 +5,18 @@ import { DemoNotice } from "@/components/snap/DemoNotice";
 import { Clipping } from "@/components/snap/Clipping";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import GroundCard from "@/components/landing/GroundCard";
+import { HomeGround } from "@/components/landing/HomeGround";
 import ResultPreview, { demoResult } from "@/components/landing/ResultPreview";
 import WindowDust from "@/components/landing/WindowDust";
 import { formatUsd } from "@/lib/money";
+import { lineMarks } from "@/lib/motion";
 import { FIGURE_CLASS } from "@/components/snap/figure";
 import { SnapMark } from "@/components/snap/SnapMark";
 
 export const metadata: Metadata = { title: "Kindred Snap" };
 
 const focus = "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus";
-const btnShape = "inline-flex min-h-14 items-center justify-center rounded-pill px-5 font-medium no-underline transition-transform duration-150 ease-out hover:-translate-y-px active:translate-y-px";
+const btnShape = "motion-lift inline-flex min-h-14 items-center justify-center rounded-pill px-5 font-medium no-underline";
 const btn = `${btnShape} ${focus}`;
 const primary = `${btn} bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] text-on-gold shadow-lift`;
 const secondary = `${btn} border border-line bg-line-fill text-ink hover:bg-white/10`;
@@ -24,9 +26,12 @@ const figure = `${FIGURE_CLASS} text-gold`;
 export default function Landing() {
   const r = demoResult();
   const lineAmount = formatUsd(r.billLine.chargeCents);
+  const flagMarks = lineMarks(true, r.policyMatched);
   const billClip = (tone: "flag" | "ink") => (
     <Clipping
       tone={tone}
+      pulse={tone === "flag" && flagMarks.pulse}
+      connect={tone === "flag" && flagMarks.connect}
       line={`${r.billLine.n} ${r.billLine.code} ${r.billLine.description}`}
       amount={lineAmount}
       source={`Bill, line ${r.billLine.n}, statement dated ${r.statementDate}`}
@@ -34,12 +39,13 @@ export default function Landing() {
   );
 
   return (
-    <div className="flex min-h-dvh flex-col bg-paper text-ink">
+    <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-paper text-ink">
+      <HomeGround />
       <a href="#main" className={`sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-input focus:bg-ink focus:px-4 focus:py-3 focus:font-medium focus:text-paper ${focus}`}>
         Skip to content
       </a>
 
-      <main id="main" className="flex flex-col">
+      <main id="main" className="relative z-10 flex flex-col">
         <div className={`${wrap} flex items-center gap-3 pt-5`}>
           <SnapMark />
           <DemoNotice>Demo: every connection is simulated.</DemoNotice>
@@ -121,7 +127,7 @@ export default function Landing() {
         </section>
       </main>
 
-      <SiteFooter className={wrap} />
+      <SiteFooter className={`${wrap} relative z-10`} />
     </div>
   );
 }

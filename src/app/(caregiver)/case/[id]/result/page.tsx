@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { ActionBar } from "@/components/snap/ActionBar";
 import { SimulatedBadge } from "@/components/snap/Badges";
 import { Clipping, Highlight } from "@/components/snap/Clipping";
+import { FlowRow } from "@/components/snap/FlowSteps";
 import { DemoNotice } from "@/components/snap/DemoNotice";
 import { DueAlert } from "@/components/snap/DueAlert";
 import { CheckIcon } from "@/components/snap/icons";
@@ -12,6 +13,7 @@ import { TextAction } from "@/components/snap/TextAction";
 import { matchLines } from "@/lib/compare";
 import { FIGURE_CLASS } from "@/components/snap/figure";
 import { formatUsd } from "@/lib/money";
+import { flowStep, lineMarks, paperworkReady, policyMatches } from "@/lib/motion";
 import { estimateOpportunity } from "@/lib/savings";
 import { caseAccess } from "@/lib/server/access";
 import { firstName, hrefFor, shortDate } from "@/lib/server/cases";
@@ -46,6 +48,8 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
 
   const approve = approveAndSendAction.bind(null, id, hints);
   const close = closeCaseAction.bind(null, id);
+  const flagMarks = lineMarks(Boolean(flagged), policyMatches(e));
+  const ready = paperworkReady("case", c.state, actions.length);
 
   const body = gap > 0 && billLine && msnLine ? (
     <>
@@ -58,6 +62,8 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
       <div className="flex flex-col gap-2">
         <Clipping
           tone="flag"
+          pulse={flagMarks.pulse}
+          connect={flagMarks.connect}
           line={`Bill line ${billLine.n}, ${billLine.description}`}
           amount={formatUsd(billLine.chargeCents)}
           source={`Bill, page ${billLine.source.page}, line ${billLine.n} (${billLine.code})${bill?.billTotals ? `, statement ${shortDate(bill.billTotals.statementDate)}` : ""}`}
@@ -84,6 +90,8 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   return (
     <>
       <div className="flex flex-col gap-3 px-6 pb-2">
+        <FlowRow step={flowStep("result")} ready={ready} />
+        <div className="rise-once flex flex-col gap-3">
         {body}
         {estimate.cents > 0 && (
           <div className="rounded-card border border-white/10 bg-glass px-5 py-5">
@@ -112,6 +120,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
             Bill due {shortDate(c.dueDate)}.{actions.length > 0 ? ` We ask ${c.hospitalName} to hold the account while they review.` : ""}
           </DueAlert>
         )}
+        </div>
       </div>
       <ActionBar>
         {actions.length > 0 ? (
