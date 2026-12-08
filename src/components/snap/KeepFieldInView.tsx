@@ -3,32 +3,61 @@
 import { useEffect } from "react";
 import { fieldScrollDelta } from "@/lib/field-scroll";
 
-/** Scrolls the caregiver scroller so a focused text field and its label clear the sticky bar. */
+/** The visible control for a focused element. A file input is the 1px screen-reader control; its label is what a person sees. */
+function focusTarget(el: HTMLElement): HTMLElement {
+  if (el instanceof HTMLInputElement && el.type === "file") return el.closest("label") ?? el;
+  return el;
+}
+
+/** Outline sits outside the border box, so the clearance has to include it. */
+function ringExtra(el: HTMLElement): number {
+  const style = getComputedStyle(el);
+  if (style.outlineStyle === "none") return 0;
+  const width = Number.parseFloat(style.outlineWidth);
+  const offset = Number.parseFloat(style.outlineOffset);
+  if (Number.isNaN(width)) return 0;
+  return width + (Number.isNaN(offset) ? 0 : Math.max(0, offset));
+}
+
+/** Scrolls the caregiver scroller so a focused control, and a field's label, clear the sticky bar. */
 export function KeepFieldInView() {
   useEffect(() => {
     const main = document.getElementById("main");
     if (!main) return;
     const place = () => {
       const el = document.activeElement;
-      if (!(el instanceof HTMLInputElement)) return;
-      if (el.type === "hidden" || el.type === "file") return;
-      const bar = main.querySelector("[data-action-bar]");
-      if (!bar) return;
-      const label = el.labels?.[0] ?? el;
+      if (!(el instanceof HTMLElement) || !main.contains(el)) return;
+      if (el instanceof HTMLInputElement && el.type === "hidden") return;
+      const bar = [...main.querySelectorAll<HTMLElement>("[data-action-bar]")].find((node) => node.getBoundingClientRect().height > 20);
+      if (!bar || bar.contains(el)) return;
+      const target = focusTarget(el);
+      if (bar.contains(target)) return;
+      const rect = target.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return;
+      const extra = ringExtra(target);
+      const top = rect.top - extra;
+      const bottom = rect.bottom + extra;
+      const barBox = bar.getBoundingClientRect();
+      // Already above the bar, or sitting below it once the bar has scrolled up with the footer.
+      if (bottom <= barBox.top || top >= barBox.bottom) return;
+      const label = target instanceof HTMLInputElement ? (target.labels?.[0] ?? target) : target;
+      const labelExtra = label === target ? extra : ringExtra(label);
       const delta = fieldScrollDelta({
         mainTop: main.getBoundingClientRect().top,
-        barTop: bar.getBoundingClientRect().top,
-        labelTop: label.getBoundingClientRect().top,
-        fieldBottom: el.getBoundingClientRect().bottom,
+        barTop: barBox.top,
+        labelTop: label.getBoundingClientRect().top - labelExtra,
+        fieldBottom: bottom,
       });
       if (delta !== 0) main.scrollTop += delta;
     };
-    main.addEventListener("focusin", place);
-    const bar = main.querySelector("[data-action-bar]");
-    const watcher = bar ? new ResizeObserver(place) : null;
+    // After the browser's own focus scroll, which aligns a control with the foot and leaves it under the bar.
+    const schedule = () => requestAnimationFrame(place);
+    main.addEventListener("focusin", schedule);
+    const bar = [...main.querySelectorAll<HTMLElement>("[data-action-bar]")].find((node) => node.getBoundingClientRect().height > 20);
+    const watcher = bar ? new ResizeObserver(schedule) : null;
     if (bar && watcher) watcher.observe(bar);
     return () => {
-      main.removeEventListener("focusin", place);
+      main.removeEventListener("focusin", schedule);
       watcher?.disconnect();
     };
   }, []);
