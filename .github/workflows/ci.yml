@@ -1,0 +1,39 @@
+name: CI
+
+# The three checks CLAUDE.md lists under Commands: lint, typecheck and the vitest suite. No secrets are needed:
+# the private vendor/waive-data submodule is not checked out (the atlas tests skip without it) and the tests
+# use the in-memory store and the fixture extractor.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # vendor/waive-data is a private submodule; cloning it needs a credential this workflow does not have.
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The repo states no Node version (no engines, .nvmrc or .node-version); 26 is the current LTS line.
+          node-version: 26
+          cache: npm
+      - id: install
+        run: npm ci
+      - run: npm run lint
+      # The next two run even when an earlier check fails, so one run shows every result. The job still fails.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
