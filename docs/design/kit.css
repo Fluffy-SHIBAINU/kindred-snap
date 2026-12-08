@@ -2,7 +2,7 @@
    Paste whole into each artboard's <helmet><style>. The app uses src/app/tokens.css (same values) instead. */
 :root{
   --color-paper:#fff6e4;--color-paper-2:#fffaf0;--color-paper-3:#fff2d6;--color-ink:#2b2a3a;--color-ink-2:#5b5a6e;--color-muted:#5b5a6e;--color-rule:#eadfc6;
-  --color-accent:#ff6b4a;--color-accent-deep:#c93a1c;--color-accent-soft:#fff2d6;--color-accent-ink:#2b2a3a;--color-focus:#2b2a3a;--color-night:#fff6e4;--color-green-ground:#2fae66;--color-sun:#ffc531;--color-green-ink:#1c7a45;
+  --color-accent:#ff6b4a;--color-accent-deep:#c93a1c;--color-accent-soft:#fff2d6;--color-accent-ink:#2b2a3a;--color-focus:#2b2a3a;--color-night:#fff6e4;--color-green-ground:#2fae66;--color-sun:#ffc531;--color-green-ink:#1a7341;
   --glint:#FFFFFF;--color-white:#FFFFFF;
   --shadow-glint:inset 0 1px 0 rgb(255 255 255 / .25);--shadow-tray:inset 0 1.5px 0 var(--glint),inset 0 -24px 36px -28px rgb(12 28 22 / .10);
   --font-body:"Atkinson Hyperlegible Next",ui-sans-serif,system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,monospace;

@@ -15,7 +15,7 @@
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --color-error: #b3261a;
-  --color-success: #1c7a45;
+  --color-success: #1a7341;
   --color-paper: #fff6e4;
   --color-paper-2: #fffaf0;
   --color-paper-3: #fff2d6;
@@ -38,7 +38,7 @@
   --color-focus: #2b2a3a;
   --color-sun: #ffc531;
   --color-green: #2fae66;
-  --color-green-ink: #1c7a45;
+  --color-green-ink: #1a7341;
   --color-amber: #f2a516;
   --color-red: #ec4b37;
   --color-sky: #5fb8f0;
