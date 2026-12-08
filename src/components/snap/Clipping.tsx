@@ -27,7 +27,7 @@ const SHELL: Record<Tone | "plain", string> = {
   plain: "border-rule bg-white shadow-card",
   flag: "border-accent/40 bg-paper-3 shadow-card",
   clear: "border-rule bg-white shadow-card",
-  ink: "border-current/25 bg-current/10",
+  ink: "border-current/25",
 };
 
 const AMOUNT: Record<Tone | "plain", string> = {

@@ -41,7 +41,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Snap",
-    statusBarStyle: "black",
+    statusBarStyle: "default",
   },
 };
 

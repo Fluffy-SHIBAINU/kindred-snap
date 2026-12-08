@@ -7,6 +7,19 @@
   overflow: hidden;
   pointer-events: none;
 }
+/* A fixed cluster beside a status line. The scan stays in the left of this box; the chip stays in the right. */
+.reading-marks-beside {
+  width: 72px;
+  flex: none;
+}
+.reading-marks-beside .scan-line {
+  right: 44px;
+  background: currentColor;
+}
+.reading-marks-beside .pair-dot,
+.reading-marks-beside .pair-bar {
+  background: currentColor;
+}
 .scan-line {
   position: absolute;
   top: 0;

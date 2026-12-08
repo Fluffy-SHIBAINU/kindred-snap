@@ -10,7 +10,7 @@ import { useState } from "react";
 const GROUNDS = [
   { name: "White paper", bg: "var(--color-day)", ink: "var(--color-ink)", btnBg: "var(--color-accent)", btnInk: "var(--color-ink)" },
   { name: "Green ground", bg: "var(--color-green-ground)", ink: "var(--color-ink)", btnBg: "var(--color-paper)", btnInk: "var(--color-ink)" },
-  { name: "Night", bg: "var(--color-paper-3)", ink: "var(--color-ink)", btnBg: "var(--color-sun)", btnInk: "var(--color-ink)" },
+  { name: "Night", bg: "#2b2a3a", ink: "#fff6e4", btnBg: "var(--color-sun)", btnInk: "var(--color-ink)" },
 ] as const;
 
 export default function GroundCard({ children }: { children: React.ReactNode }) {
