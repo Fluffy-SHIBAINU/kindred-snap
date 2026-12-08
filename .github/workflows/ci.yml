@@ -1,0 +1,41 @@
+name: CI
+
+# Runs two package.json scripts: typecheck and test (the vitest suite). Lint is not run yet; see the note in the steps.
+# No secrets are needed: the private vendor/waive-data submodule is not checked out (the atlas tests skip without it)
+# and the tests use the in-memory store and the fixture extractor.
+on:
+  # main only: a pull request branch is covered by pull_request, so it does not run twice.
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # vendor/waive-data is a private submodule; cloning it needs a credential this workflow does not have.
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The repo states no Node version (no engines, .nvmrc or .node-version); 26 is the current LTS line.
+          node-version: 26
+          cache: npm
+      - id: install
+        run: npm ci
+      # `npm run lint` is not run yet: main has 28 lint errors (12 in UI files the redesign pull requests rewrite,
+      # 16 in vendored video/*/vendor files). It is added here once main lints clean.
+      - run: npm run typecheck
+      # Runs even when typecheck fails, so one run shows both results. The job still fails.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
