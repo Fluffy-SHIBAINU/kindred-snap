@@ -1,6 +1,6 @@
 name: CI
 
-# The three checks CLAUDE.md lists under Commands: lint, typecheck and the vitest suite. No secrets are needed:
+# Three package.json scripts: lint, typecheck and test (the vitest suite). No secrets are needed:
 # the private vendor/waive-data submodule is not checked out (the atlas tests skip without it) and the tests
 # use the in-memory store and the fixture extractor.
 on:
