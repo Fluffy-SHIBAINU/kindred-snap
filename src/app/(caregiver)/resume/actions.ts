@@ -8,7 +8,8 @@ import { getServerStore } from "@/lib/server/store";
 /** Finds the case by its code and sends the caregiver to its current screen. A case this viewer may not open answers as an unknown code. */
 export async function resumeByCode(formData: FormData): Promise<void> {
   const code = normalizeCode(String(formData.get("code") ?? ""));
-  const c = code ? (await (await getServerStore()).listCases()).find((x) => x.code === code) : undefined;
+  const store = await getServerStore();
+  const c = code ? (await store.cases.list({ code }))[0] : undefined;
   if (!c || !canOpenCase(await caseViewer(c.ownerId), c)) redirect("/resume?notfound=1");
   redirect(hrefFor(c));
 }

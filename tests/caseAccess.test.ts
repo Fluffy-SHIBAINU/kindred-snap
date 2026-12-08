@@ -192,6 +192,14 @@ describe("the owner", () => {
     expect(await outcome(() => resumeByCode(form({ code: "snap aaaaaa" })))).toBe("redirect:/case/case-ready/result");
   });
 
+  it("resumes by code without loading every case", async () => {
+    // The Supabase list has a row cap: a full scan can miss a code that exists.
+    const listCases = vi.spyOn(store, "listCases").mockResolvedValue([]);
+    expect(await outcome(() => resumeByCode(form({ code: "SNAP-AAAAAA" })))).toBe("redirect:/case/case-ready/result");
+    expect(store.listCases).not.toHaveBeenCalled();
+    listCases.mockRestore();
+  });
+
   it("sends, then deletes, as themselves", async () => {
     expect(await outcome(() => approveAndSendAction("case-ready"))).toBe("redirect:/case/case-ready/done");
     expect(await stateOf("case-ready")).toBe("sent");
