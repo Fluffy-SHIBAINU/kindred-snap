@@ -79,7 +79,8 @@ describe("as staff", () => {
     const url = target(await outcome(() => recordConfirmed(form({ caseId: "c1", basisDocumentId: "", newBalance: "100.00" }))));
     expect(url.pathname).toBe("/staff/cases/c1");
     expect(url.searchParams.get("tab")).toBe("resolution");
-    expect(url.searchParams.get("error")).toBeTruthy();
+    // the guard's own message: the empty store would give "No case c1" without it
+    expect(url.searchParams.get("error")).toContain("Choose the basis document");
   });
 
   it("deliverResponse with demo controls off comes back to the actions tab and says so", async () => {

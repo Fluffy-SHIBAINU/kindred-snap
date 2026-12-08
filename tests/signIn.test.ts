@@ -101,10 +101,31 @@ describe("verifyCode", () => {
     expect(verifyOtp).not.toHaveBeenCalled();
   });
 
-  it("sends a code that is not 6 to 10 digits back with error=code", async () => {
+  it.each([
+    ["letters", "12ab"],
+    ["5 digits", "12345"],
+    ["11 digits", "12345678901"],
+  ])("sends a code that is not 6 to 10 digits (%s) back with error=code", async (_what, code) => {
     jar.values.set(EMAIL_COOKIE, "helper@example.com");
-    expect(await outcome(() => verifyCode(form({ code: "12ab" })))).toBe("redirect:/sign-in?sent=1&error=code");
+    expect(await outcome(() => verifyCode(form({ code })))).toBe("redirect:/sign-in?sent=1&error=code");
     expect(verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["6 digits", "123456"],
+    ["10 digits", "1234567890"],
+  ])("checks a code at the edge of the range (%s)", async (_what, code) => {
+    jar.values.set(EMAIL_COOKIE, "helper@example.com");
+    expect(await outcome(() => verifyCode(form({ code })))).toBe("redirect:/snap");
+    expect(verifyOtp).toHaveBeenCalledWith({ email: "helper@example.com", token: code, type: "email" });
+  });
+
+  it("says unavailable when there is no Supabase session, and keeps the email cookie", async () => {
+    jar.values.set(EMAIL_COOKIE, "helper@example.com");
+    supabase.session = null;
+    expect(await outcome(() => verifyCode(form({ code: "123456" })))).toBe("redirect:/sign-in?error=unavailable");
+    expect(verifyOtp).not.toHaveBeenCalled();
+    expect(jar.deletes).toEqual([]);
   });
 
   it("sends a code Supabase rejects back with error=code and keeps the email cookie", async () => {
