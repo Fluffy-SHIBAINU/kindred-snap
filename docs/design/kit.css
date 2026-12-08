@@ -1,21 +1,23 @@
 /* Kindred Snap mock kit — the DESIGN.md tokens and components as plain CSS for the Design-canvas artboards.
    Paste whole into each artboard's <helmet><style>. The app uses src/app/tokens.css (same values) instead. */
 :root{
-  --color-paper:#FAF7EF;--color-paper-2:#E9F8EF;--color-paper-3:#D4F0E0;--color-ink:#0C1C16;--color-ink-2:#26342F;--color-muted:#54655D;--color-rule:#CBD6C9;
-  --color-accent:#007948;--color-accent-deep:#005F3A;--color-accent-soft:#A9E8C6;--color-accent-ink:#F8FDFA;--color-focus:#006B38;--color-night:#040807;--color-green-ground:#006B40;
+  --color-paper:#fff6e4;--color-paper-2:#fffaf0;--color-paper-3:#fff2d6;--color-ink:#2b2a3a;--color-ink-2:#5b5a6e;--color-muted:#5b5a6e;--color-rule:#eadfc6;
+  --color-accent:#ff6b4a;--color-accent-deep:#c93a1c;--color-accent-soft:#fff2d6;--color-accent-ink:#2b2a3a;--color-focus:#2b2a3a;--color-night:#fff6e4;--color-green-ground:#2fae66;--color-sun:#ffc531;--color-green-ink:#1c7a45;
   --glint:#FFFFFF;--color-white:#FFFFFF;
   --shadow-glint:inset 0 1px 0 rgb(255 255 255 / .25);--shadow-tray:inset 0 1.5px 0 var(--glint),inset 0 -24px 36px -28px rgb(12 28 22 / .10);
   --font-body:"Atkinson Hyperlegible Next",ui-sans-serif,system-ui,sans-serif;--font-mono:"Atkinson Hyperlegible Mono",ui-monospace,monospace;
   --text-sm:16px;--text-md:18px;--text-lg:22px;--text-xl:26px;--text-2xl:32px;--text-3xl:38px;--text-display:46px;
-  --radius-input:10px;--radius-card:14px;--radius-pill:999px;--radius-phone:28px;
-  --shadow-card:0 1px 2px rgb(12 28 22 / .08),0 24px 48px -24px rgb(12 28 22 / .35);
+  --radius-input:10px;--radius-card:22px;--radius-pill:999px;--radius-phone:28px;
+  --shadow-card:0 4px 18px rgb(120 80 20 / .12);
+  --shadow-lift:0 8px 22px rgb(236 75 55 / .28);
+  --shadow-secondary:0 8px 22px rgb(120 80 20 / .14), inset 0 0 0 2px rgb(255 197 49 / .7);
 }
 body{margin:0;background:var(--color-paper);color:var(--color-ink);font-family:var(--font-body);font-size:var(--text-md);line-height:1.5;-webkit-font-smoothing:antialiased}
 *,*::before,*::after{box-sizing:border-box}
 h1,h2,h3{margin:0;font-weight:700;line-height:1.15;letter-spacing:-0.01em;overflow-wrap:break-word;min-width:0}
 h1{font-size:var(--text-2xl)}h2{font-size:var(--text-xl)}h3{font-size:var(--text-lg)}
 p{margin:0}
-a{color:var(--color-ink);text-decoration-thickness:1px;text-underline-offset:.16em}a:hover{color:var(--color-accent)}
+a{color:var(--color-ink);text-decoration-thickness:1px;text-underline-offset:.16em}a:hover{color:var(--color-accent-deep)}
 button,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}
 .mono,.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
@@ -30,14 +32,13 @@ svg{display:block}
 .actionbar{padding:12px 24px 28px;display:flex;flex-direction:column;gap:8px;background:var(--color-paper);border-top:1px solid var(--color-rule)}
 
 /* controls */
-.btn-primary,.btn-secondary{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 20px;border-radius:var(--radius-input);font-weight:500;font-size:var(--text-md);text-decoration:none;cursor:pointer;border:0;width:100%;transition:transform 120ms cubic-bezier(.16,1,.3,1)}
-.btn-primary{background:var(--color-accent);color:var(--color-accent-ink);box-shadow:var(--shadow-glint),0 0 0 1px var(--color-accent-deep),0 3px 0 var(--color-accent-deep)}
-.btn-primary:hover{background:var(--color-accent-deep)}
-.btn-primary:active{transform:translateY(3px);box-shadow:var(--shadow-glint),0 0 0 1px var(--color-accent-deep)}
-.btn-secondary{background:var(--color-white);color:var(--color-ink);box-shadow:inset 0 1px 0 var(--glint),0 0 0 1px var(--color-rule),0 3px 0 var(--color-rule)}
-.btn-secondary:active{transform:translateY(3px);box-shadow:inset 0 1px 0 var(--glint),0 0 0 1px var(--color-rule)}
-.btn-text{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 8px;background:none;border:0;color:var(--color-ink);font-weight:500;text-decoration:underline;text-underline-offset:.16em;text-decoration-thickness:1px;cursor:pointer;width:100%}
-.btn-text:hover{color:var(--color-accent)}
+.btn-primary,.btn-secondary{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 20px;border-radius:var(--radius-pill);font-weight:600;font-size:var(--text-md);text-decoration:none;cursor:pointer;border:0;width:100%;transition:transform 200ms cubic-bezier(.16,1,.3,1)}
+.btn-primary{background:var(--color-accent);color:var(--color-accent-ink);box-shadow:var(--shadow-lift)}
+.btn-primary:hover{transform:translateY(-2px)}
+.btn-secondary{background:rgb(255 255 255 / .88);color:var(--color-ink);box-shadow:var(--shadow-secondary)}
+.btn-secondary:hover{transform:translateY(-2px)}
+.btn-text{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 8px;background:none;border:0;color:var(--color-ink);font-weight:600;text-decoration:underline;text-underline-offset:.16em;text-decoration-thickness:1px;cursor:pointer;width:100%}
+.btn-text:hover{color:var(--color-accent-deep)}
 
 /* surfaces */
 .card{background:var(--color-white);border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:20px;display:flex;flex-direction:column;gap:12px}
@@ -53,7 +54,7 @@ svg{display:block}
 .step--done{background:var(--color-accent-soft)}
 .step--done .icon{background:var(--color-accent);color:var(--color-accent-ink);box-shadow:none}
 .step--active{background:var(--color-white);box-shadow:0 0 0 2px var(--color-accent),var(--shadow-card)}
-.step--active .icon{color:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent)}
+.step--active .icon{color:var(--color-accent-deep);box-shadow:0 0 0 1px var(--color-accent-deep)}
 .step--waiting{background:var(--color-paper-2);color:var(--color-ink-2)}
 .step--waiting .icon{color:var(--color-muted)}
 .step--needs-you{background:var(--color-white);box-shadow:0 0 0 1px var(--color-rule),var(--shadow-card)}

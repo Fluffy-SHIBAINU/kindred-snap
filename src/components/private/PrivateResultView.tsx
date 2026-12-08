@@ -12,7 +12,7 @@ import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TEXT_CLASS } from "@/components/snap/TextAction";
 import { DEFAULT_GUIDELINE_YEAR, guidelineCents } from "@/lib/fpl";
 import { formatUsd } from "@/lib/money";
-import { flowStep, lineMarks, paperworkReady } from "@/lib/motion";
+import { flowStep, lineMarks, paperworkReady, policyMatches } from "@/lib/motion";
 import { ACTIONS, CHIPS, DISCOUNT, GUESS_KEYS, H1, H1_LINE, H2, LEFT_OUT, NOTICE_NAME, PROMISES, RESULT, TABLES, fill, peopleWords } from "@/lib/private/copy";
 import type { AssumptionKey, PrivatePolicy, PrivateResult } from "@/lib/private/types";
 import { formatDate } from "@/lib/templates/facts";
@@ -176,7 +176,8 @@ type Props = {
 export function PrivateResultView({ result: r, reader, more, onLetters, erase, notice }: Props) {
   const { outcome, help, policy: p } = r;
   const line = r.findings.find((f) => f.kind === "line_not_patient_responsibility");
-  const flagMarks = lineMarks(line != null, p != null);
+  const matched = (r.households ?? []).some((h) => policyMatches({ basis: "policy", status: h.status }));
+  const flagMarks = lineMarks(line != null, matched);
   const shown = line ?? r.findings.find((f) => f.kind === "patient_owes_exceeds_notice");
   // evidence with no finding to stand under (no notice yet, nothing to ask about) goes in the workings
   const background = shown ? [] : [...new Set(r.findings.flatMap((f) => f.evidence))];

@@ -24,16 +24,16 @@ type Props = {
 };
 
 const SHELL: Record<Tone | "plain", string> = {
-  plain: "border-white/10 bg-black/25",
-  flag: "border-[rgba(230,192,123,0.65)] bg-[linear-gradient(90deg,rgba(230,192,123,0.13),rgba(0,0,0,0.2))] shadow-[0_0_34px_-10px_rgba(230,192,123,0.5)]",
-  clear: "border-white/10 bg-black/25",
+  plain: "border-rule bg-white shadow-card",
+  flag: "border-accent/40 bg-paper-3 shadow-card",
+  clear: "border-rule bg-white shadow-card",
   ink: "border-current/25 bg-current/10",
 };
 
 const AMOUNT: Record<Tone | "plain", string> = {
   plain: "text-gold",
   flag: "text-gold",
-  clear: "text-[#7fd8b7]",
+  clear: "text-green-ink",
   ink: "text-inherit",
 };
 
@@ -49,7 +49,7 @@ const SOURCE: Record<Tone | "plain", string> = {
 export function Clipping({ line, amount, source, tone, pulse, connect }: Props) {
   const key = tone ?? "plain";
   return (
-    <div className={`motion-lift relative flex flex-col gap-1.5 rounded-2xl border px-4 py-3.5 ${SHELL[key]}`}>
+    <div className={`relative flex flex-col gap-1.5 rounded-card border py-3.5 ${pulse || connect ? "pr-4 pl-8" : "px-4"} ${SHELL[key]}`}>
       {pulse ? <span className="pulse-dot" aria-hidden="true" /> : null}
       {connect ? <span className="connect-dot" aria-hidden="true" /> : null}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 text-sm leading-[1.45]">

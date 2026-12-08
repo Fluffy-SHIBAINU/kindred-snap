@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import { ActionBar } from "@/components/snap/ActionBar";
 import { Field } from "@/components/snap/Field";
+import { FlowRow } from "@/components/snap/FlowSteps";
 import { DocumentIcon } from "@/components/snap/icons";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TILE_CLASS, UploadForm } from "@/components/snap/UploadForm";
+import { flowStep } from "@/lib/motion";
 import { caseAccess } from "@/lib/server/access";
 import { firstName, hrefFor } from "@/lib/server/cases";
 import { parseWalkHints } from "@/lib/server/walk";
@@ -40,6 +42,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
   return (
     <>
       <div className="flex flex-col gap-5 px-6 pb-4">
+        <FlowRow step={flowStep("income")} />
         <h1>Your Income</h1>
         <p role="status" className={"text-sm" + (error ? "" : " hidden")}>
           {error ? (ERRORS[error] ?? "Something was missing. Check the fields and try again.") : ""}

@@ -13,7 +13,7 @@
   right: 72px;
   left: 0;
   height: 2px;
-  background: var(--color-gold);
+  background: var(--color-accent);
   opacity: 0.9;
 }
 .pair-chip {
@@ -29,12 +29,12 @@
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: var(--color-gold);
+  background: var(--color-accent);
 }
 .pair-bar {
   width: 16px;
   height: 2px;
-  background: var(--color-gold);
+  background: var(--color-accent);
   opacity: 0.75;
 }
 
@@ -49,7 +49,7 @@
 }
 .pulse-dot {
   top: 16px;
-  background: var(--color-gold);
+  background: var(--color-accent);
 }
 .connect-dot {
   top: 28px;
@@ -70,7 +70,7 @@
   width: 24px;
   height: 24px;
   flex: none;
-  color: var(--color-gold);
+  color: var(--color-accent);
 }
 
 .home-ground {
@@ -80,48 +80,28 @@
   overflow: hidden;
   pointer-events: none;
 }
-.home-ring {
+.home-sun {
   position: absolute;
+  top: -18%;
   left: 50%;
-  top: 22%;
+  width: min(880px, 150vw);
+  height: min(880px, 150vw);
+  margin-left: calc(min(880px, 150vw) / -2);
   border-radius: 999px;
-  border: 1px solid rgb(230 192 123 / 0.12);
+  background: radial-gradient(circle, rgb(255 197 49 / 0.16) 0%, rgb(255 197 49 / 0.05) 42%, rgb(255 246 228 / 0) 70%);
+  opacity: 0.8;
 }
-.home-ring-a {
-  width: 520px;
-  height: 520px;
-  margin-top: -260px;
-  margin-left: -260px;
-}
-.home-ring-b {
-  width: 860px;
-  height: 860px;
-  margin-top: -430px;
-  margin-left: -430px;
-  border-color: rgb(244 238 224 / 0.06);
-}
-.home-grid {
+.home-cloud {
   position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background-image:
-    linear-gradient(rgb(244 238 224 / 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(244 238 224 / 0.035) 1px, transparent 1px);
-  background-size: 72px 72px;
-}
-.home-dot {
-  position: absolute;
-  width: 6px;
-  height: 6px;
   border-radius: 999px;
-  background: rgb(230 192 123 / 0.28);
-  opacity: 0.4;
+  background: rgb(255 255 255 / 0.62);
+  box-shadow:
+    28px 8px 0 6px rgb(255 255 255 / 0.48),
+    -26px 10px 0 2px rgb(255 255 255 / 0.42);
 }
-.home-dot-a { left: 14%; top: 28%; }
-.home-dot-b { left: 76%; top: 62%; }
-.home-dot-c { left: 42%; top: 84%; }
+.home-cloud-a { top: 8%; left: 4%; width: 34%; height: 46px; }
+.home-cloud-b { top: 34%; left: 42%; width: 42%; height: 54px; }
+.home-cloud-c { top: 62%; left: 8%; width: 30%; height: 42px; }
 
 @media (prefers-reduced-motion: no-preference) {
   @keyframes scan-travel {
@@ -133,8 +113,8 @@
     to { opacity: 1; }
   }
   @keyframes pulse-dot {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.4; transform: scale(0.7); }
+    0% { opacity: 1; }
+    100% { opacity: 0.25; }
   }
   @keyframes ready-draw {
     from { opacity: 0; transform: scale(0.6); }
@@ -144,40 +124,42 @@
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: none; }
   }
-  @keyframes home-spin {
-    to { transform: rotate(360deg); }
+  @keyframes sun-shimmer {
+    from { opacity: 0.72; }
+    to { opacity: 1; }
   }
-  @keyframes home-drift {
-    from { transform: translate3d(0, 0, 0); }
-    to { transform: translate3d(72px, 48px, 0); }
+  @keyframes cloud-a {
+    from { transform: translateX(0); }
+    to { transform: translateX(28vw); }
   }
-  @keyframes home-glow {
-    from { opacity: 0.2; transform: translateY(0); }
-    to { opacity: 0.55; transform: translateY(-8px); }
+  @keyframes cloud-b {
+    from { transform: translateX(0); }
+    to { transform: translateX(-22vw); }
+  }
+  @keyframes cloud-c {
+    from { transform: translateX(0); }
+    to { transform: translateX(34vw); }
   }
 
   .scan-line { animation: scan-travel var(--dur-reveal) var(--out) infinite; }
   .pair-chip { animation: pair-pulse var(--dur-state) var(--out) infinite alternate; }
-  .pulse-dot { animation: pulse-dot var(--dur-state) var(--out) infinite; }
+  .pulse-dot { animation: pulse-dot 1.6s ease-out infinite; }
   .ready-mark { animation: ready-draw var(--dur-state) var(--out) both; }
   .rise-once { animation: rise-once var(--dur-state) var(--out) both; }
-  .home-ring-a { animation: home-spin calc(var(--dur-reveal) * 48) linear infinite; }
-  .home-ring-b { animation: home-spin calc(var(--dur-reveal) * 72) linear infinite reverse; }
-  .home-grid { animation: home-drift calc(var(--dur-reveal) * 40) linear infinite; }
-  .home-dot { animation: home-glow calc(var(--dur-reveal) * 6) var(--out) infinite alternate; }
+  .home-sun { animation: sun-shimmer 7s ease-in-out infinite alternate; }
+  .home-cloud-a { animation: cloud-a 70s linear infinite alternate; }
+  .home-cloud-b { animation: cloud-b 85s linear infinite alternate; }
+  .home-cloud-c { animation: cloud-c 95s linear infinite alternate; }
+}
 
-  :is(button, .motion-lift, .rounded-card):not(:disabled) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(button, a[href], label.motion-lift):not(:disabled):not(:has(:disabled)) {
     transition-property: transform, color, background-color, border-color, box-shadow;
     transition-duration: var(--dur-press);
-    transition-timing-function: var(--spring), var(--out), var(--out), var(--out), var(--out);
+    transition-timing-function: var(--out);
   }
-  :is(button, .motion-lift):not(:disabled):not(:has(:disabled)):hover,
-  .rounded-card:not(.motion-lift):hover {
+  :is(button, a[href], label.motion-lift):not(:disabled):not(:has(:disabled)):hover {
     transform: translateY(-2px);
-  }
-  :is(button, .motion-lift):not(:disabled):not(:has(:disabled)):active,
-  .rounded-card:not(.motion-lift):active {
-    transform: translateY(1px);
   }
 }
 

@@ -10,7 +10,7 @@ import { advanceDaysAction, deliverResponseAction, recordBasisAction, resetDemoA
 
 export const instant = false;
 
-const BUTTON = "flex min-h-14 w-full items-center justify-center rounded-pill border border-line bg-line-fill px-5 font-medium text-ink transition-colors duration-[120ms] hover:bg-white/10";
+const BUTTON = "motion-lift flex min-h-14 w-full items-center justify-center rounded-pill border border-transparent bg-line-fill px-5 font-semibold text-ink shadow-secondary";
 
 /** Controls for the demo video. Gated by DEMO_CONTROLS (src/lib/server/flags.ts); anyone else sees the not-available page. */
 export default async function DemoPage() {

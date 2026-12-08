@@ -32,7 +32,7 @@ export default async function SnapPage({ searchParams }: Props) {
         <p>Lay it flat, whole page in the box, good light.</p>
         {demoOnly && <DemoNotice />}
         {/* the guide is kept small, with the camera glyph of mocks M01 and PM0, so the private mode link and the row under it sit inside the first screen of a 390 by 844 phone */}
-        <div role="img" aria-label="Camera view with a page guide" className={PHOTO_FRAME}>
+        <div role="img" aria-label="Camera view with a page guide" className={`${PHOTO_FRAME} !min-h-0 !py-4`}>
           <CornerMarks />
           <CameraIcon size={40} />
           <p className="text-sm text-muted">Fit the whole page inside this box</p>

@@ -66,7 +66,7 @@ export default function ResultPreview() {
       </div>
       <div className="flex flex-col gap-3 px-6 pb-2">
         <p className="font-display text-2xl font-normal leading-[1.15] tracking-[-0.018em]">
-          {r.firstName} May Get <em className="text-gold italic">{r.percent}% Off</em>
+          {r.firstName} May Get <em className="accent-word">{r.percent}% Off</em>
         </p>
         <p className="font-display text-xl font-normal leading-[1.15] tracking-[-0.018em]">
           And <span className={figure}>{removed}</span> of This Bill May Not Be Hers to Pay
@@ -82,7 +82,7 @@ export default function ResultPreview() {
         </DueAlert>
       </div>
       <div className="flex flex-col gap-2 px-6 pt-3 pb-6" aria-hidden="true">
-        <span className="flex min-h-14 items-center justify-center rounded-pill bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-5 font-medium text-on-gold shadow-lift">
+        <span className="flex min-h-14 items-center justify-center rounded-pill bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-5 font-semibold text-on-gold shadow-lift">
           Draft the letters and send
         </span>
         <span className="flex min-h-12 items-center justify-center font-medium text-gold underline decoration-1 underline-offset-[0.16em]">Show the letters first</span>

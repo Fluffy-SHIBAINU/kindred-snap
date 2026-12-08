@@ -7,7 +7,7 @@ export const GUEST_LINE = "Without signing in, you can come back to this case on
 export function TalkToPerson({ code, guest = false }: { code?: string; guest?: boolean }) {
   return (
     <>
-      <details className="group w-full rounded-card border border-white/10 bg-glass">
+      <details className="group w-full rounded-card border border-rule bg-glass">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-5 py-3 font-medium [&::-webkit-details-marker]:hidden">
           <span>Talk to a person</span>
           <span className="shrink-0 text-gold group-open:rotate-180">

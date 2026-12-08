@@ -11,7 +11,7 @@ import { ReadingMarks } from "@/components/snap/ReadingMarks";
 import { StepRow } from "@/components/snap/StepRow";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
-import { billIsBeingRead, flowStep } from "@/lib/motion";
+import { billIsBeingRead, flowStep, waitingStep } from "@/lib/motion";
 import { ACTIONS, BODY, H1, HELD, REFUSED, SCREEN, STEP_SUMMARIES, STEP_TITLES, STOP, fill, promisesFor } from "@/lib/private/copy";
 import { prepare, toForm, type Held } from "@/lib/private/hygiene";
 import type { ReaderTerms } from "@/lib/private/readerTerms";
@@ -342,6 +342,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
       {screen === "working" && (
         <>
           <div className="flex flex-col gap-4 px-6 pb-4">
+            <FlowRow step={waitingStep(result != null)} />
             <h1 tabIndex={-1}>{H1.working}</h1>
             <p>{BODY.working}</p>
             {reading ? <ReadingMarks /> : null}

@@ -16,10 +16,10 @@ import { SnapMark } from "@/components/snap/SnapMark";
 export const metadata: Metadata = { title: "Kindred Snap" };
 
 const focus = "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus";
-const btnShape = "motion-lift inline-flex min-h-14 items-center justify-center rounded-pill px-5 font-medium no-underline";
+const btnShape = "motion-lift inline-flex min-h-14 items-center justify-center rounded-pill px-5 font-semibold no-underline";
 const btn = `${btnShape} ${focus}`;
 const primary = `${btn} bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] text-on-gold shadow-lift`;
-const secondary = `${btn} border border-line bg-line-fill text-ink hover:bg-white/10`;
+const secondary = `${btn} border border-transparent bg-line-fill text-ink shadow-secondary`;
 const wrap = "mx-auto w-full max-w-[1280px] px-4 sm:px-8";
 const figure = `${FIGURE_CLASS} text-gold`;
 
@@ -67,7 +67,7 @@ export default function Landing() {
                 <a href="/demo-bill" download className={secondary}>Download a demo bill</a>
               </div>
               </div>
-            <div className="w-full max-w-[390px] justify-self-center overflow-hidden rounded-card border border-white/10 bg-glass shadow-card backdrop-blur-[10px] lg:justify-self-end">
+            <div className="w-full max-w-[390px] justify-self-center overflow-hidden rounded-card border border-rule bg-glass shadow-card-lg backdrop-blur-[10px] lg:justify-self-end">
               <ResultPreview />
             </div>
           </div>
@@ -77,12 +77,12 @@ export default function Landing() {
           <div className={`${wrap} flex flex-col gap-4`}>
             <h2 id="how-h" className="text-3xl">How a Case Moves</h2>
             <div className="mt-8 grid gap-4 lg:grid-cols-3">
-              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-white/10 bg-glass p-6 shadow-card backdrop-blur-[10px]">
+              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-rule bg-glass p-6 shadow-card-lg backdrop-blur-[10px]">
                 <h3>Read It</h3>
                 <p className="max-w-[40ch]">Snap reads every line of the hospital bill and keeps the exact text it rests on.</p>
                 {billClip("flag")}
               </div>
-              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-white/10 bg-glass p-6 shadow-card backdrop-blur-[10px]">
+              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-rule bg-glass p-6 shadow-card-lg backdrop-blur-[10px]">
                 <h3>Compare It</h3>
                 <p className="max-w-[40ch]">Medicare&apos;s notice for the same visit says this item is included in the CT scan payment.</p>
                 <Clipping
@@ -96,7 +96,7 @@ export default function Landing() {
                   <span className={figure}>{formatUsd(r.allowedCents)}</span>, a gap of <span className={figure}>{lineAmount}</span>: this one line.
                 </p>
               </div>
-              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-white/10 bg-glass p-6 shadow-card backdrop-blur-[10px]">
+              <div className="flex min-w-0 flex-col gap-4 rounded-card border border-rule bg-glass p-6 shadow-card-lg backdrop-blur-[10px]">
                 <h3>Resolve It</h3>
                 <p className="max-w-[40ch]">You approve the letter before anything is sent, and the hospital&apos;s answer updates the case.</p>
                 <MoneyBlock amountCents={r.estimate.cents} kind="confirmed" note="Confirmed adjustment, letter dated 2026-11-21" />

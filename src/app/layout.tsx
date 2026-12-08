@@ -1,21 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible_Mono, Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
+import { Atkinson_Hyperlegible_Mono, Caveat, Fraunces, Inter_Tight } from "next/font/google";
 import "./globals.css";
 
-// Display is Instrument Serif at 400 (italic only where the markup already emphasizes). Body is Plus Jakarta Sans.
-// next/font self-hosts both at build, so the page does not call Google at runtime.
-const display = Instrument_Serif({
+// Headings are Fraunces. Body and controls are Inter Tight. Accent words are Caveat.
+// Amounts stay on Atkinson Hyperlegible Mono. next/font self-hosts these, so the page does not call Google at runtime.
+const display = Fraunces({
   subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
+  weight: ["500", "700"],
   variable: "--font-serif",
   display: "swap",
 });
 
-const sans = Plus_Jakarta_Sans({
+const sans = Inter_Tight({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const accent = Caveat({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-caveat",
   display: "swap",
 });
 
@@ -44,13 +50,13 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Never lock zoom: older adults pinch to read.
   maximumScale: 5,
-  // Night ground, the same value as --color-night in tokens.css.
-  themeColor: "#071410",
+  // Cream ground, the same value as --color-paper in tokens.css.
+  themeColor: "#fff6e4",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} ${hyperlegibleMono.variable}`}>
+    <html lang="en" className={`${display.variable} ${sans.variable} ${accent.variable} ${hyperlegibleMono.variable}`}>
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">{children}</body>
     </html>
   );

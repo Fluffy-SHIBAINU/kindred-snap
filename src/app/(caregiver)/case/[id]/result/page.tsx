@@ -94,7 +94,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
         <div className="rise-once flex flex-col gap-3">
         {body}
         {estimate.cents > 0 && (
-          <div className="rounded-card border border-white/10 bg-glass px-5 py-5">
+          <div className="rounded-card border border-rule bg-glass px-5 py-5">
             <MoneyBlock amountCents={estimate.cents} kind="estimated" note={`Estimated. ${c.hospitalName} decides. ${estimateNote}.`} />
           </div>
         )}

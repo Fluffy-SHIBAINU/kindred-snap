@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { billIsBeingRead, flowStep, lineMarks, paperworkReady, policyMatches } from "@/lib/motion";
+import { billIsBeingRead, flowStep, lineMarks, paperworkReady, policyMatches, waitingStep } from "@/lib/motion";
 
 function filesUnder(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -20,11 +20,20 @@ describe("flowStep", () => {
     expect([flowStep("result"), flowStep("result"), flowStep("result")]).toEqual([3, 3, 3]);
   });
 
+  it("lights step 02 on the income screen and nowhere else by itself", () => {
+    expect(flowStep("income")).toBe(2);
+    expect(flowStep("income")).toBe(2);
+    expect(waitingStep(false)).toBe(1);
+    expect(waitingStep(false)).toBe(1);
+    expect(waitingStep(true)).toBe(3);
+  });
+
   it("is never asked for a flags screen", () => {
     const calls = filesUnder("src")
       .flatMap((path) => readFileSync(path, "utf8").match(/flowStep\(\s*["'][^"']+["']\s*\)/g) ?? []);
-    expect(calls.every((call) => call.includes("upload") || call.includes("result"))).toBe(true);
+    expect(calls.every((call) => call.includes("upload") || call.includes("result") || call.includes("income"))).toBe(true);
     expect(calls.some((call) => call.includes("flags"))).toBe(false);
+    expect(calls.some((call) => call.includes("income"))).toBe(true);
   });
 });
 

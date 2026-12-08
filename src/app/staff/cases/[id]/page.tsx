@@ -32,8 +32,8 @@ const KIND_LABEL: Record<FindingKind, string> = {
 const ACTION_LABEL: Record<Action["kind"], string> = { correction_request: "Correction request", information_request: "Information request", assistance_application: "Financial assistance application" };
 const WAITING = "Waiting for the hospital";
 
-const BTN = "inline-flex min-h-12 items-center justify-center rounded-input bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-4 font-medium text-on-gold";
-const BTN2 = "inline-flex min-h-12 items-center justify-center rounded-input border border-line bg-line-fill px-4 font-medium text-ink";
+const BTN = "inline-flex min-h-12 items-center justify-center rounded-input bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-4 font-semibold text-on-gold shadow-lift";
+const BTN2 = "inline-flex min-h-12 items-center justify-center rounded-input border border-transparent bg-line-fill px-4 font-semibold text-ink shadow-secondary";
 const INPUT = "min-h-12 w-full rounded-input border border-rule bg-glass px-3 text-ink";
 const SUMMARY = "inline-flex min-h-12 cursor-pointer list-none items-center font-medium underline decoration-1 underline-offset-[0.16em]";
 

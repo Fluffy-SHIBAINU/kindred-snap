@@ -12,8 +12,8 @@ const ACCEPT = "image/*,application/pdf";
  * link); it stays in this string because a server page receives the export as a client reference and cannot add to it.
  */
 export const SECONDARY_CLASS =
-  "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-pill border border-line bg-line-fill px-5 font-medium text-ink no-underline " +
-  "motion-lift transition-colors duration-[120ms] ease-out hover:bg-white/10";
+  "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-pill border border-transparent bg-line-fill px-5 font-semibold text-ink no-underline " +
+  "motion-lift shadow-secondary";
 
 /** A 96px glass tray with an icon on the left. */
 export const TILE_CLASS = "motion-lift flex min-h-24 w-full items-center gap-3.5 rounded-card border border-rule bg-glass p-[18px] text-left text-ink shadow-card backdrop-blur-[10px]";
@@ -40,7 +40,7 @@ type Props = {
 export function UploadForm({ action, capture, hidden = {}, className, children, pendingText, bill = false }: Props) {
   const form = useRef<HTMLFormElement>(null);
   return (
-    <form ref={form} action={action} className="flex w-full flex-col gap-1">
+    <form ref={form} action={action} className="relative flex w-full flex-col gap-1">
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
@@ -67,11 +67,11 @@ function Pending({ text, bill }: { text: string; bill: boolean }) {
   const { pending } = useFormStatus();
   const reading = billIsBeingRead({ kind: "bill-form", pending: bill && pending });
   return (
-    <>
+    <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 flex flex-col gap-1 pb-1">
       {reading ? <ReadingMarks /> : null}
       <p role="status" aria-live="polite" className="text-sm text-muted">
         {pending ? text : ""}
       </p>
-    </>
+    </div>
   );
 }

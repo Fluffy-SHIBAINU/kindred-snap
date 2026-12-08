@@ -8,9 +8,9 @@ import { useState } from "react";
  * the three named in DESIGN.md §3. Children render inside the card and inherit its colours.
  */
 const GROUNDS = [
-  { name: "White paper", bg: "var(--color-day)", ink: "var(--color-day-ink)", btnBg: "var(--color-day-accent)", btnInk: "var(--color-day-on)" },
-  { name: "Green ground", bg: "var(--color-green-ground)", ink: "var(--color-day-on)", btnBg: "var(--color-day-on)", btnInk: "var(--color-green-ground)" },
-  { name: "Night", bg: "var(--color-night)", ink: "var(--color-ink)", btnBg: "var(--color-gold-lo)", btnInk: "var(--color-on-gold)" },
+  { name: "White paper", bg: "var(--color-day)", ink: "var(--color-ink)", btnBg: "var(--color-accent)", btnInk: "var(--color-ink)" },
+  { name: "Green ground", bg: "var(--color-green-ground)", ink: "var(--color-ink)", btnBg: "var(--color-paper)", btnInk: "var(--color-ink)" },
+  { name: "Night", bg: "var(--color-paper-3)", ink: "var(--color-ink)", btnBg: "var(--color-sun)", btnInk: "var(--color-ink)" },
 ] as const;
 
 export default function GroundCard({ children }: { children: React.ReactNode }) {
@@ -24,7 +24,7 @@ export default function GroundCard({ children }: { children: React.ReactNode }) 
         <button
           type="button"
           onClick={() => setI((i + 1) % GROUNDS.length)}
-          className="motion-lift h-14 w-fit min-w-52 rounded-pill border border-line bg-line-fill px-5 font-medium text-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus transition-colors duration-[120ms] hover:bg-white/10"
+          className="motion-lift h-14 w-fit min-w-52 rounded-pill border border-transparent bg-line-fill px-5 font-semibold text-ink shadow-secondary focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Change the ground
         </button>

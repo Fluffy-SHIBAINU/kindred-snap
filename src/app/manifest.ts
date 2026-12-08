@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
-/** Night ground. Same value as `--color-night` and `--color-paper` in tokens.css. */
-const NIGHT = "#071410";
+/** Cream ground. Same value as `--color-paper` in tokens.css. */
+const CREAM = "#fff6e4";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: NIGHT,
-    theme_color: NIGHT,
+    background_color: CREAM,
+    theme_color: CREAM,
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
