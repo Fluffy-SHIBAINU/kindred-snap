@@ -94,7 +94,8 @@ describe("as staff", () => {
     const url = target(await outcome(() => dismissFinding(form({ caseId: "c1", findingId: "f1", reason: "" }))));
     expect(url.pathname).toBe("/staff/cases/c1");
     expect(url.searchParams.get("tab")).toBe("findings");
-    expect(url.searchParams.get("error")).toBeTruthy();
+    // the guard's own message: the empty store would give "No finding f1 on case c1" without it
+    expect(url.searchParams.get("error")).toContain("A reason is required");
   });
 
   it("an unknown store failure is thrown as it is, not turned into a redirect", async () => {
