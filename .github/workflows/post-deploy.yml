@@ -1,0 +1,83 @@
+name: Post-deploy
+
+# Confirms that production serves main's head commit after Vercel reports a successful deploy.
+# Requests only /healthz, / and /robots.txt. It must never request /sample, /demo-bill, /private, /case/* or
+# /staff/*: a GET of /sample writes a case to the production database.
+on:
+  # Every commit status starts a run (pending, previews, any context); the job condition keeps one kind.
+  status:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit production should serve (default, main's head)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Runs that do the check share one group, so a newer deploy replaces an older check. A run whose job is skipped
+# gets a group of its own, so a preview or pending status cannot cancel a check in progress.
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.context == 'Vercel' && github.event.state == 'success' && github.event.sha == github.sha)) && 'post-deploy' || format('post-deploy-skip-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # On a status event GITHUB_SHA is the default branch's head, so preview deploys are skipped.
+    if: github.event_name == 'workflow_dispatch' || (github.event.context == 'Vercel' && github.event.state == 'success' && github.event.sha == github.sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Production serves the commit
+        env:
+          GH_TOKEN: ${{ github.token }} # gh api needs it
+          TARGET: ${{ inputs.sha || github.sha }}
+          REPO: ${{ github.repository }}
+          SITE: https://snap.kindred-ai.dev
+        run: |
+          if [[ ! "$TARGET" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "target is not a full commit SHA: $TARGET"
+            exit 1
+          fi
+
+          seen="no answer"
+          matched=""
+          # up to 5 minutes, about 10 seconds apart
+          while (( SECONDS < 300 )); do
+            # A curl error, a non-200 or a body that is not this route's JSON means the deploy has not landed yet.
+            if body=$(curl -fsS --max-time 10 "$SITE/healthz" 2>/dev/null) \
+              && commit=$(jq -er 'if .ok == true then (.commit // "null") else empty end' <<<"$body" 2>/dev/null); then
+              if [[ "$commit" == "null" ]]; then
+                echo "VERCEL_GIT_COMMIT_SHA is not exposed to the runtime; enable Vercel system env vars"
+                exit 1
+              fi
+              seen="$commit"
+              if [[ "$commit" == "$TARGET" ]]; then
+                echo "commit matched $TARGET"
+                matched=1
+                break
+              fi
+              # A mismatch: stop quietly when main has moved on, because a newer deploy has its own run.
+              head=$(gh api "repos/$REPO/commits/main" --jq .sha 2>/dev/null) || head=""
+              if [[ "$head" =~ ^[0-9a-f]{40}$ && "$head" != "$TARGET" ]]; then
+                echo "superseded: main is at $head"
+                exit 0
+              fi
+            fi
+            sleep 10
+          done
+
+          if [[ -z "$matched" ]]; then
+            echo "production did not serve $TARGET within 5 minutes; last commit seen: $seen"
+            exit 1
+          fi
+
+          # No -L: a redirect is a failure here and is never followed.
+          fail=0
+          for path in / /robots.txt; do
+            code=$(curl -s -o /dev/null --max-time 20 -w '%{http_code}' "$SITE$path") || code="curl error"
+            echo "GET $path $code"
+            [[ "$code" == "200" ]] || fail=1
+          done
+          exit "$fail"
