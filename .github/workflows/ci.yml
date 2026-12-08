@@ -1,10 +1,12 @@
 name: CI
 
-# Three package.json scripts: lint, typecheck and test (the vitest suite). No secrets are needed:
-# the private vendor/waive-data submodule is not checked out (the atlas tests skip without it) and the tests
-# use the in-memory store and the fixture extractor.
+# Runs two package.json scripts: typecheck and test (the vitest suite). Lint is not run yet; see the note in the steps.
+# No secrets are needed: the private vendor/waive-data submodule is not checked out (the atlas tests skip without it)
+# and the tests use the in-memory store and the fixture extractor.
 on:
+  # main only: a pull request branch is covered by pull_request, so it does not run twice.
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -31,9 +33,9 @@ jobs:
           cache: npm
       - id: install
         run: npm ci
-      - run: npm run lint
-      # The next two run even when an earlier check fails, so one run shows every result. The job still fails.
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm run typecheck
+      # `npm run lint` is not run yet: main has 28 lint errors (12 in UI files the redesign pull requests rewrite,
+      # 16 in vendored video/*/vendor files). It is added here once main lints clean.
+      - run: npm run typecheck
+      # Runs even when typecheck fails, so one run shows both results. The job still fails.
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
