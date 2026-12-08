@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Document, SourceRef } from "@/lib/types";
 import type { ExtractInput, ExtractionResult, Extractor } from "./types";
 
-export const UNKNOWN_BYTES = "Demo only: use the demo bill or a fixture document";
+export const UNKNOWN_BYTES = "This file can't be read yet. Use the practice bill.";
 export const TOO_DARK = "The photo is too dark or blurred to read.";
 
 export type IndexEntry = { sha256: string; kind: string; fixtureKey: string; file: string; unreadable?: boolean };

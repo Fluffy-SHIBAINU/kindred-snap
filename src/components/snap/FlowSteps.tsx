@@ -11,16 +11,16 @@ export function FlowSteps({ step }: { step: 1 | 2 | 3 }) {
       {DIGITS.map((digit, i) => {
         const n = i + 1;
         const current = n === step;
+        const box = `${FIGURE_CLASS} inline-flex h-8 min-w-8 items-center justify-center rounded-pill`;
+        // The outlined step's 1px border is inside the border box and adds 2px to the shrink-to-fit width.
+        // Finished steps have no border, so they take that 2px as padding and keep the same outer box.
+        const look = current
+          ? `${box} bg-accent px-2 text-accent-ink`
+          : n < step
+            ? `${box} bg-green px-[calc(0.5rem+1px)] text-ink`
+            : `${box} border border-line px-2 text-ink`;
         return (
-          <li
-            key={digit}
-            aria-current={current ? "step" : undefined}
-            className={
-              current
-                ? `${FIGURE_CLASS} inline-flex h-8 min-w-8 items-center justify-center rounded-pill bg-accent px-2 text-accent-ink`
-                : `${FIGURE_CLASS} inline-flex h-8 min-w-8 items-center justify-center rounded-pill border border-line px-2 text-ink`
-            }
-          >
+          <li key={digit} aria-current={current ? "step" : undefined} className={look}>
             {digit}
           </li>
         );

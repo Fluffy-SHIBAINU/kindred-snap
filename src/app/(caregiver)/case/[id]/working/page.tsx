@@ -124,7 +124,7 @@ function NeedsNotice({ c, feed, notice, guest }: VariantProps) {
         </UploadForm>
         <form action={retryMedicare}>
           <input type="hidden" name="caseId" value={c.id} />
-          <TextAction type="submit">Connect Medicare (demo)</TextAction>
+          <TextAction type="submit">Connect Medicare</TextAction>
         </form>
         <TalkToPerson code={c.code} guest={guest} />
       </ActionBar>
@@ -142,7 +142,7 @@ function ConnectorUnavailable({ c, feed, notice, guest }: VariantProps) {
         {notice}
         <div role="status" className="flex flex-col gap-1 rounded-card bg-paper-3 px-4 py-3">
           <strong>Step 2, Medicare&rsquo;s notice: not available</strong>
-          <p className="text-sm text-muted">Simulated connection. We try again when you ask.</p>
+          <p className="text-sm text-muted">We try again when you ask.</p>
         </div>
         {feed}
         <p>

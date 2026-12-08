@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { ActionBar } from "@/components/snap/ActionBar";
-import { SimulatedBadge } from "@/components/snap/Badges";
 import { Clipping } from "@/components/snap/Clipping";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
@@ -46,14 +45,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
             <Clipping
               line={`‘${balanceLine}’`}
               amount={formatUsd(letter.newBalanceCents)}
-              source={
-                <>
-                  <SimulatedBadge />
-                  <span>
-                    {c.hospitalName} letter, {shortDate(letter.receivedAt)}
-                  </span>
-                </>
-              }
+              source={`${c.hospitalName} letter, ${shortDate(letter.receivedAt)}`}
             />
           </>
         )}

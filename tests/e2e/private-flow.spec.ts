@@ -102,7 +102,7 @@ test("the demo files: file inputs only and axe on all four screens, the result o
     if (route.request().method() === "POST") await held;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Use the demo files" }).click();
+  await page.getByRole("button", { name: "Use the practice files" }).click();
   await expect(h1(page, "We're On It")).toBeVisible();
   await clean(page, "working");
   await axe(page, "working");
@@ -159,7 +159,7 @@ test("the demo files: file inputs only and axe on all four screens, the result o
 
 test("each demo set picked by hand, and a mixed one, gives the demo files' result byte for byte (T1 to T3)", async ({ page }) => {
   await page.goto("/private");
-  await page.getByRole("button", { name: "Use the demo files" }).click();
+  await page.getByRole("button", { name: "Use the practice files" }).click();
   await expectFullResult(page);
   const demo = await stored(page);
   expect(demo).toContain('"outcome":"line_found"');
@@ -237,7 +237,7 @@ test("keyboard only, from the drop screen to Print or save as PDF", async ({ pag
   });
   await page.goto("/private");
   await expect(drop(page)).toBeVisible();
-  await tabTo("Use the demo files");
+  await tabTo("Use the practice files");
   await page.keyboard.press("Enter");
   await expect(found(page)).toBeVisible();
   await tabTo("Get the letters");

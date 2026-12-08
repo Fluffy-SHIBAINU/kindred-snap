@@ -22,7 +22,7 @@ export const PROMISES: Record<PromiseId, string> = {
   S5: "Kindred keeps no copy of your files and stores no personal details. We count that a private check happened and how it ended, by month, and nothing else.",
   S6: "This is not anonymous. A hospital, a date and an amount can point to one visit, and our web host records that this phone connected: internet address, time and page.",
   S7: "The pictures are read by {service} from {provider}. Its terms, which we read on {readOn}, say it does not train its models on them and may keep them for up to {retentionDays} days. We cannot check that ourselves or shorten it.",
-  S8: "Demo: only the demo files are read. Any other file stays on this phone. Do not drop a real bill.",
+  S8: "This is a preview. Only the practice files are read. Any other file stays on this phone.",
   S9: "We covered the personal details we spotted on this phone before sending. We can miss some.",
   S10: "Where your files didn't show something, we made a best guess and marked it Assumed. Nothing assumed is written in a letter as a fact.",
   S11: "This result, the letters and the pages you dropped are kept in this browser tab, on this phone only, until you tap Erase from this phone or 30 minutes pass without use. Anyone who uses this phone before then can see them.",
@@ -83,7 +83,7 @@ export const BODY = {
 export const ACTIONS = {
   takePhoto: "Take photo",
   pick: "Pick photos or files instead",
-  demoFiles: "Use the demo files",
+  demoFiles: "Use the practice files",
   letters: "Get the letters",
   addFile: "Add another file",
   startOver: "Start over",
@@ -217,7 +217,7 @@ export const CHIPS = {
   worked: "We worked this out",
   assumed: "Assumed",
   quoted: "Quoted",
-  demo: "Demo files",
+  demo: "Practice files",
   estimated: "Estimated",
 };
 
@@ -235,14 +235,14 @@ export const RESULT = {
   dropHospital: "Drop a copy that shows the hospital's name.",
   aboveCeilings: "Above these amounts the policy lists {discounts} discounts. Drop an income letter to see the estimate.",
   matched: "Matched to {hospital}, {city}, {state}.",
-  matchedDemo: "Matched to {hospital}, {city}, {state} (demo hospital).",
+  matchedDemo: "Matched to {hospital}, {city}, {state}.",
   income: { year: "Your income letter shows {amount} a year.", month: "Your income letter shows {amount} a month." },
   coverageNotStated: "The policy we read does not say whether it covers patients who have insurance. The hospital decides.",
   excluded: "The hospital decides who its policy covers. We wrote no help application.",
   excludedWithLetter: "The hospital decides who its policy covers. We wrote the letter about line {n} and no help application.",
   realPolicy: "Real hospital policy, checked {date}",
   policySource: "{hospital}, financial assistance policy, checked {date}",
-  policySourceDemo: "{hospital}, {city}, {state} (demo hospital). Demo policy sentence.",
+  policySourceDemo: "{hospital}, {city}, {state}.",
   otherConditions: "Other Conditions in the Policy",
   worked: "How we worked this out",
   assumed: "What we assumed ({n})",
@@ -362,7 +362,7 @@ export const COVER_SHEET = {
   attachIncome: "Proof of income, if you send the help application",
   whereTitle: "Where it goes",
   where: "Patient Financial Services, at the address printed on the bill.",
-  demoContact: "The demo hospital has no phone number and no form link.",
+  demoContact: "This hospital has no phone number and no form link.",
 };
 
 /** On every printed page. */

@@ -1,6 +1,6 @@
 import { Disclosure } from "@/components/private/Disclosure";
 import { ActionBar } from "@/components/snap/ActionBar";
-import { DemoNotice } from "@/components/snap/DemoNotice";
+import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { CameraIcon } from "@/components/snap/icons";
 import { CornerMarks, PHOTO_FRAME } from "@/components/snap/SnapMark";
 import { FlowRow } from "@/components/snap/FlowSteps";
@@ -30,7 +30,7 @@ export default async function SnapPage({ searchParams }: Props) {
         <FlowRow step={flowStep("upload")} />
         <h1>Take a Photo <em>of the Bill</em></h1>
         <p>Lay it flat, whole page in the box, good light.</p>
-        {demoOnly && <DemoNotice />}
+        {demoOnly && <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>}
         {/* the guide is kept small, with the camera glyph of mocks M01 and PM0, so the private mode link and the row under it sit inside the first screen of a 390 by 844 phone */}
         <div role="img" aria-label="Camera view with a page guide" className={`${PHOTO_FRAME} !min-h-0 !py-4`}>
           <CornerMarks />
@@ -50,7 +50,7 @@ export default async function SnapPage({ searchParams }: Props) {
         </Disclosure>
         <form action={createCaseFromUpload}>
           <input type="hidden" name="demo" value="main" />
-          <TextAction type="submit">Use the demo bill</TextAction>
+          <TextAction type="submit">Use the practice bill</TextAction>
         </form>
       </div>
       <ActionBar>
@@ -78,7 +78,7 @@ function Unreadable({ reason, demoOnly }: { reason: string; demoOnly: boolean })
         <p className="text-sm text-muted">The photo stays on this phone.</p>
         <p>Try again with the page flat on a table, in good light. Hold still.</p>
         <p>Nothing you&rsquo;ve done is lost.</p>
-        {demoOnly && <DemoNotice />}
+        {demoOnly && <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>}
       </div>
       <ActionBar>
         <UploadForm action={createCaseFromUpload} bill capture className={PRIMARY_CLASS} pendingText="Reading the bill…">
@@ -90,7 +90,7 @@ function Unreadable({ reason, demoOnly }: { reason: string; demoOnly: boolean })
         </UploadForm>
         <form action={createCaseFromUpload}>
           <input type="hidden" name="demo" value="main" />
-          <TextAction type="submit">Use the demo bill</TextAction>
+          <TextAction type="submit">Use the practice bill</TextAction>
         </form>
         <TalkToPerson />
       </ActionBar>

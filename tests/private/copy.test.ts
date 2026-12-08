@@ -24,12 +24,24 @@ const fixed = strings([
   COVER_SHEET, PRINT_FOOTER, ERASE, TICK_BOXES,
 ]);
 const section2a = doc.slice(doc.indexOf("### 2a."), doc.indexOf("## 3."));
+
+/** Approved wording that replaced the feature document's lines. The document is left as it was. */
+const approvedNow = new Set([P.S8, ACTIONS.demoFiles, CHIPS.demo, RESULT.matchedDemo, RESULT.policySourceDemo, COVER_SHEET.demoContact]);
+const supersededDoc = new Set([
+  "Demo: only the demo files are read. Any other file stays on this phone. Do not drop a real bill.",
+  "Use the demo files",
+  "Demo files",
+  "Matched to {hospital}, {city}, {state} (demo hospital).",
+  "{hospital}, {city}, {state} (demo hospital). Demo policy sentence.",
+  "The demo hospital has no phone number and no form link.",
+]);
 const places = ["snap", "body", "details", "erased", "stop", "failed"] as const;
 
 describe("private copy", () => {
   it("holds every promise sentence S1 to S16 exactly as the feature document writes it", () => {
     expect(Object.keys(P)).toEqual(Array.from({ length: 16 }, (_, i) => `S${i + 1}`));
-    for (const [id, sentence] of Object.entries(P)) expect(doc.includes(sentence), id).toBe(true);
+    expect(P.S8).toBe("This is a preview. Only the practice files are read. Any other file stays on this phone.");
+    for (const [id, sentence] of Object.entries(P)) if (id !== "S8") expect(doc.includes(sentence), id).toBe(true);
     expect(doc).toContain(STAFF_REVIEW_SENTENCE);
   });
 
@@ -39,7 +51,13 @@ describe("private copy", () => {
   });
 
   it("holds every other fixed string as the feature document writes it, slots filled with its examples", () => {
-    for (const s of fixed) expect(EXAMPLES.some((e) => doc.includes(fill(s, e))), s).toBe(true);
+    expect(ACTIONS.demoFiles).toBe("Use the practice files");
+    expect(CHIPS.demo).toBe("Practice files");
+    expect(RESULT.matchedDemo).toBe("Matched to {hospital}, {city}, {state}.");
+    expect(RESULT.policySourceDemo).toBe("{hospital}, {city}, {state}.");
+    expect(COVER_SHEET.demoContact).toBe("This hospital has no phone number and no form link.");
+    expect(REFUSED.demo_only).toBe(P.S8);
+    for (const s of fixed) if (!approvedNow.has(s)) expect(EXAMPLES.some((e) => doc.includes(fill(s, e))), s).toBe(true);
     // the document writes the Medicare heading elided
     expect(doc).toContain("…Who Have Medicare");
     expect(medicareH2).toBe(H2.insured_not_covered.replace(/Insurance$/, "Medicare"));
@@ -49,11 +67,11 @@ describe("private copy", () => {
     const { reading, ...rows } = STEP_SUMMARIES;
     expect(doc).toContain(reading);
     const settled = strings([rows, DISCOUNT, LEFT_OUT, HELD, TABLES, LETTER_TITLES, COVER_SHEET, PRINT_FOOTER]);
-    for (const s of settled) expect(section2a.includes(s), s).toBe(true);
+    for (const s of settled) if (!approvedNow.has(s)) expect(section2a.includes(s), s).toBe(true);
     // the other way round: nothing the section quotes is missing from copy.ts
     const quoted = [...section2a.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     expect(quoted.length).toBeGreaterThan(70);
-    for (const q of quoted) expect(fixed, q).toContain(q);
+    for (const q of quoted) if (!supersededDoc.has(q)) expect(fixed, q).toContain(q);
   });
 
   it("holds the same-tier heading for a discount, for free care and for no discount, as section 2 lists them", () => {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { SimulatedBadge } from "@/components/snap/Badges";
 import { SiteFooter } from "@/components/snap/SiteFooter";
-import { DemoNotice } from "@/components/snap/DemoNotice";
+import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
+import { CameraIcon, PersonIcon } from "@/components/snap/icons";
 import { Clipping } from "@/components/snap/Clipping";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import GroundCard from "@/components/landing/GroundCard";
@@ -20,6 +20,7 @@ const btnShape = "motion-lift inline-flex min-h-14 items-center justify-center r
 const btn = `${btnShape} ${focus}`;
 const primary = `${btn} bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] text-on-gold shadow-lift`;
 const secondary = `${btn} border border-transparent bg-line-fill text-ink shadow-secondary`;
+const download = `inline-flex min-h-11 w-full items-center text-base font-semibold text-gold underline decoration-1 underline-offset-[0.16em] sm:w-auto ${focus}`;
 const wrap = "mx-auto w-full max-w-[1280px] px-4 sm:px-8";
 const figure = `${FIGURE_CLASS} text-gold`;
 
@@ -46,14 +47,17 @@ export default function Landing() {
       </a>
 
       <main id="main" className="relative z-10 flex flex-col">
-        <div className={`${wrap} flex items-center gap-3 pt-5`}>
+        <div className={`${wrap} flex items-center justify-between gap-3 pt-5`}>
           <SnapMark />
-          <DemoNotice>Demo: every connection is simulated.</DemoNotice>
+          <a href="/account" aria-label="Account" className={`inline-flex size-11 shrink-0 items-center justify-center text-gold ${focus}`}>
+            <PersonIcon />
+          </a>
         </div>
         <section aria-labelledby="hero-h" className="relative flex items-center overflow-hidden">
           <WindowDust />
           <div className={`${wrap} relative grid items-center gap-10 py-8 lg:grid-cols-[minmax(0,1fr)_390px] lg:py-12`}>
             <div className="flex min-w-0 flex-col gap-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-[250ms]">
+              <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>
               <h1 id="hero-h" className="max-w-[15ch] text-3xl leading-[1.15] tracking-[-0.02em] lg:text-display">
                 Hospital Bills, Handled for <em>Your Parent.</em>
               </h1>
@@ -61,10 +65,13 @@ export default function Landing() {
               <p className="max-w-[48ch] text-ink-2">
                 Every finding shows the bill line it rests on, and the hospital&apos;s own assistance policy is quoted, not summarised.
               </p>
-              <div className="flex flex-wrap gap-2.5">
-                <a href="/snap" className={primary}>Snap a bill</a>
-                <a href="/sample" rel="nofollow" className={secondary}>See a case</a>
-                <a href="/demo-bill" download className={secondary}>Download a demo bill</a>
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+                <a href="/snap" className={`${primary} w-full gap-2 sm:w-auto`}>
+                  <CameraIcon size={22} />
+                  Snap a bill
+                </a>
+                <a href="/sample" rel="nofollow" className={`${secondary} w-full sm:w-auto`}>See a case</a>
+                <a href="/demo-bill" download className={download}>Download a practice bill</a>
               </div>
               </div>
             <div className="w-full max-w-[390px] justify-self-center overflow-hidden rounded-card border border-rule bg-glass shadow-card-lg backdrop-blur-[10px] lg:justify-self-end">
@@ -89,7 +96,7 @@ export default function Landing() {
                   tone="clear"
                   line={`${r.msnLine.n} ${r.msnLine.service.replace(/ \(\d{4}-\d{2}-\d{2}\)$/, "")}`}
                   amount={formatUsd(r.msnLine.youMayBeBilledCents)}
-                  source={<><SimulatedBadge /><span>Medicare Summary Notice, line {r.msnLine.n}, you may be billed</span></>}
+                  source={`Medicare Summary Notice, line ${r.msnLine.n}, you may be billed`}
                 />
                 <p className="text-sm text-ink-2">
                   The bill asks for <span className={figure}>{formatUsd(r.owesCents)}</span> where Medicare allows{" "}
@@ -100,7 +107,6 @@ export default function Landing() {
                 <h3>Resolve It</h3>
                 <p className="max-w-[40ch]">You approve the letter before anything is sent, and the hospital&apos;s answer updates the case.</p>
                 <MoneyBlock amountCents={r.estimate.cents} kind="confirmed" note="Confirmed adjustment, letter dated 2026-11-21" />
-                <SimulatedBadge />
               </div>
             </div>
           </div>

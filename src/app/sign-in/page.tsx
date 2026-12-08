@@ -5,7 +5,7 @@ const ERRORS: Record<string, string> = {
   send: "We could not send a code. Try again in a minute.",
   code: "That code did not work. Check the email and try again.",
   expired: "The code request expired. Enter your email again.",
-  unavailable: "Sign-in is not set up on this demo.",
+  unavailable: "Sign-in is not set up.",
 };
 
 const field = "min-h-14 w-full rounded-input border border-ink/30 bg-transparent px-4 text-ink";

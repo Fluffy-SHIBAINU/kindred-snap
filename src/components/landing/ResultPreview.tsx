@@ -7,7 +7,7 @@ import { lineMarks, policyMatches } from "@/lib/motion";
 import { riverbendPolicy } from "@/lib/pipeline";
 import { estimateOpportunity } from "@/lib/savings";
 import type { BillLine, BillTotals, MsnLine, MsnTotals } from "@/lib/types";
-import { DemoBadge, SimulatedBadge } from "@/components/snap/Badges";
+
 import { Clipping } from "@/components/snap/Clipping";
 import { FIGURE_CLASS } from "@/components/snap/figure";
 import { DueAlert } from "@/components/snap/DueAlert";
@@ -62,7 +62,6 @@ export default function ResultPreview() {
     <figure className="m-0 flex flex-col text-ink" aria-label={`Preview of a case result: ${r.firstName} may get ${r.percent}% off`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-6 pt-6 pb-1">
         <span className="text-lg font-extrabold tracking-[-0.01em]">Kindred Snap</span>
-        <DemoBadge>Sample case · Dorothy and Riverbend are demo data</DemoBadge>
       </div>
       <div className="flex flex-col gap-3 px-6 pb-2">
         <p className="font-display text-2xl font-normal leading-[1.15] tracking-[-0.018em]">
@@ -73,7 +72,7 @@ export default function ResultPreview() {
         </p>
         <div className="flex flex-col gap-2">
           <Clipping tone="flag" pulse={flagMarks.pulse} connect={flagMarks.connect} line={`Bill line ${r.billLine.n}, contrast dye`} amount={removed} source={`Bill, page ${r.billLine.source.page}, line ${r.billLine.n} (${r.billLine.code}), statement ${short(r.statementDate)}`} />
-          <Clipping tone="clear" line={`Medicare line ${r.msnLine.n}, you may be billed`} amount={formatUsd(r.msnLine.youMayBeBilledCents)} source={<><SimulatedBadge /><span>Medicare notice, line {r.msnLine.n} ({r.msnLine.code}): 'may not bill you separately for it.'</span></>} />
+          <Clipping tone="clear" line={`Medicare line ${r.msnLine.n}, you may be billed`} amount={formatUsd(r.msnLine.youMayBeBilledCents)} source={`Medicare notice, line ${r.msnLine.n} (${r.msnLine.code}): 'may not bill you separately for it.'`} />
         </div>
         <MoneyBlock amountCents={r.estimate.cents} kind="estimated" note={`Estimated. ${r.hospital} decides. ${removed} removed + ${off} off ${formatUsd(r.correctedCents)}.`} />
         <p className="text-sm text-muted">In a real case, one tap sends both letters to {r.hospital}.</p>

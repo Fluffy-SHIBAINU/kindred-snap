@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
 import { ActionBar } from "@/components/snap/ActionBar";
-import { SimulatedBadge } from "@/components/snap/Badges";
 import { Clipping, Highlight } from "@/components/snap/Clipping";
 import { FlowRow } from "@/components/snap/FlowSteps";
-import { DemoNotice } from "@/components/snap/DemoNotice";
+import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { DueAlert } from "@/components/snap/DueAlert";
 import { CheckIcon } from "@/components/snap/icons";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
@@ -72,14 +71,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
           tone="clear"
           line={`Medicare line ${msnLine.n}, you may be billed`}
           amount={formatUsd(msnLine.youMayBeBilledCents)}
-          source={
-            <>
-              <SimulatedBadge />
-              <span>
-                Medicare notice, line {msnLine.n} ({msnLine.code}){msnLine.note ? `: ‘${msnLine.note}’` : ""}
-              </span>
-            </>
-          }
+          source={`Medicare notice, line ${msnLine.n} (${msnLine.code})${msnLine.note ? `: ‘${msnLine.note}’` : ""}`}
         />
       </div>
     </>
@@ -128,7 +120,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
             <form action={approve}>
               <PrimaryAction>{gap > 0 ? "Draft the letters and send" : "Check the help program"}</PrimaryAction>
             </form>
-            <DemoNotice>Demo: nothing is sent to a hospital.</DemoNotice>
+            <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>
           </>
         ) : (
           <form action={close}>
@@ -149,10 +141,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
 function Letter({ action }: { action: Action }) {
   return (
     <article className="flex flex-col gap-2 rounded-card border border-rule bg-glass px-4 py-3 shadow-card backdrop-blur-[10px]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg leading-[1.15]">{action.title}</h3>
-        <SimulatedBadge />
-      </div>
+      <h3 className="text-lg leading-[1.15]">{action.title}</h3>
       <pre className="whitespace-pre-wrap font-body text-sm leading-[1.5] text-ink-2">{action.draft}</pre>
     </article>
   );
@@ -174,12 +163,9 @@ function NoDiscrepancy({ c, bill, msn }: { c: Case; bill?: Document; msn?: Docum
             key={m.bill!.n}
             line={`Line ${m.bill!.n}: ${m.bill!.description} (${m.bill!.code})`}
             source={
-              <>
-                <SimulatedBadge />
-                <span>
-                  Billed {formatUsd(m.msn!.billedCents)}. Medicare approved {formatUsd(m.msn!.approvedCents)}; your share <Highlight>{formatUsd(m.msn!.youMayBeBilledCents)}</Highlight>.
-                </span>
-              </>
+              <span>
+                Billed {formatUsd(m.msn!.billedCents)}. Medicare approved {formatUsd(m.msn!.approvedCents)}; your share <Highlight>{formatUsd(m.msn!.youMayBeBilledCents)}</Highlight>.
+              </span>
             }
           />
         ))}
