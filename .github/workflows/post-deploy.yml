@@ -16,10 +16,11 @@ on:
 permissions:
   contents: read
 
-# Runs that do the check share one group, so a newer deploy replaces an older check. A run whose job is skipped
-# gets a group of its own, so a preview or pending status cannot cancel a check in progress.
+# Only a Vercel success status on main's head joins the shared group, so a newer deploy replaces an older check.
+# Every other run gets a group of its own: a preview or pending status cannot cancel a check in progress, and a
+# manual run never cancels a check or gets cancelled by one.
 concurrency:
-  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.context == 'Vercel' && github.event.state == 'success' && github.event.sha == github.sha)) && 'post-deploy' || format('post-deploy-skip-{0}', github.run_id) }}
+  group: ${{ (github.event_name == 'status' && github.event.context == 'Vercel' && github.event.state == 'success' && github.event.sha == github.sha) && 'post-deploy' || format('post-deploy-skip-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:
