@@ -27,7 +27,6 @@ function back(caseId: string, tab: Tab, error?: string): never {
 }
 
 export async function editField(fd: FormData): Promise<void> {
-  await requireStaff();
   const caseId = str(fd, "caseId");
   let error: string | undefined;
   try {
