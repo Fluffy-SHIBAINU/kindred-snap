@@ -80,7 +80,7 @@ export async function extractDocument(caseId: string, kind: ExtractKind, up: Upl
 
 export async function storeDocument(store: Store, doc: Document, actor: Actor): Promise<void> {
   await store.documents.put(doc);
-  await store.appendAudit(doc.caseId, { at: doc.uploadedAt, actor: actor.id, role: actor.role, action: "document.uploaded", details: { documentId: doc.id, kind: doc.kind, fileName: doc.fileName } });
+  await store.appendAudit(doc.caseId, { at: doc.uploadedAt, actor: actor.id, role: actor.role, action: "document.uploaded", details: { documentId: doc.id, kind: doc.kind } });
 }
 
 export const fieldValue = (fields: ExtractedField[], key: string) => fields.find((f) => f.key === key)?.value;
