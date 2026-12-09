@@ -59,8 +59,11 @@ function entries(file: string, onlyHttp: boolean): { found: Entry[]; problems: s
     if (!/^export\b/.test(line) || /^export\s+type\b/.test(line)) return;
     const m = line.match(/^export\s+(?:async\s+)?function\s+(\w+)/);
     if (!m) {
-      // a route file may export config (dynamic, revalidate); a use-server file may export only async functions
-      if (!onlyHttp) problems.push(`${file}:${i + 1} export this test cannot read: ${line.trim()}`);
+      // a route file may export config (dynamic, revalidate) but a handler only as a function; a use-server file may export only async functions
+      const named = line.match(/^export\s+(?:const|let|var)\s+(\w+)/)?.[1];
+      const list = lines.slice(i).join("\n").match(/^export\s*\{([^}]*)\}/)?.[1].split(",").map((s) => s.trim().split(/\s+as\s+/).pop() ?? "") ?? [];
+      const handler = [named, ...list].some((n) => n && HTTP.includes(n));
+      if (!onlyHttp || handler) problems.push(`${file}:${i + 1} export this test cannot read: ${line.trim()}`);
       return;
     }
     const name = m[1];
