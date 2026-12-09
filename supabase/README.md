@@ -10,8 +10,14 @@ migration `kindred_snap_init`. The file mirrors what is live; change both togeth
 ## Apply to a new project
 
 - Supabase MCP: `apply_migration` with name `kindred_snap_init` and the file's contents as the query.
-- Supabase CLI: `supabase link --project-ref <ref>` then `supabase db push` (reads `supabase/migrations/`).
+- Supabase CLI, only for a new, empty project: `supabase link --project-ref <ref>` then `supabase db push` (reads every file in `supabase/migrations/`).
 - Or paste the file into the dashboard SQL editor.
+
+## 0002: case_id indexes
+
+`migrations/0002_case_id_indexes.sql` adds indexes on `case_id` for documents, findings, actions,
+responses and audit events. It is not yet applied to the live project. The owner applies it on its own:
+the dashboard SQL editor, or MCP `apply_migration` with that file only. Never with `supabase db push`.
 
 ## Environment
 
