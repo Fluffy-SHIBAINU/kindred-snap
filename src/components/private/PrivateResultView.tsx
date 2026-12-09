@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 import { ActionBar } from "@/components/snap/ActionBar";
-import { Clipping, Highlight } from "@/components/snap/Clipping";
+import { Clipping } from "@/components/snap/Clipping";
+import { FlowRow } from "@/components/snap/FlowSteps";
+import { FIGURE_CLASS } from "@/components/snap/figure";
 import { DueAlert } from "@/components/snap/DueAlert";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import { PRIMARY_CLASS } from "@/components/snap/PrimaryAction";
@@ -10,6 +12,7 @@ import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TEXT_CLASS } from "@/components/snap/TextAction";
 import { DEFAULT_GUIDELINE_YEAR, guidelineCents } from "@/lib/fpl";
 import { formatUsd } from "@/lib/money";
+import { flowStep, lineMarks, paperworkReady, policyMatches } from "@/lib/motion";
 import { ACTIONS, CHIPS, DISCOUNT, GUESS_KEYS, H1, H1_LINE, H2, LEFT_OUT, NOTICE_NAME, PROMISES, RESULT, TABLES, fill, peopleWords } from "@/lib/private/copy";
 import type { AssumptionKey, PrivatePolicy, PrivateResult } from "@/lib/private/types";
 import { formatDate } from "@/lib/templates/facts";
@@ -19,8 +22,9 @@ type Household = NonNullable<PrivateResult["households"]>[number];
 type TierRow = { a: Household["size"]; b: Household["size"]; h: Household };
 type Sourced = { sourceUrl: string | null; checkedOn: string | null };
 
-// a figure never breaks across two lines
+// a figure never breaks across two lines. Money is serif gold; a date stays mono.
 export const MONO = "whitespace-nowrap font-mono [font-variant-numeric:tabular-nums]";
+const MONEY = `${FIGURE_CLASS} text-gold`;
 // a link that stands alone on its line is a control: 48px tall (DESIGN.md §9)
 export const LINK = "inline-flex min-h-12 items-center";
 const DATE = /[A-Z][a-z]{2} \d{1,2}, \d{4}/;
@@ -29,16 +33,19 @@ const TABLE = "w-full border-collapse text-left text-sm";
 const TH = "bg-paper-3 px-2 py-2 font-medium";
 const TD = "border-b border-rule px-2 py-2";
 const CHIP = {
-  plain: "bg-white text-ink-2 ring-1 ring-inset ring-rule",
+  plain: "border border-rule bg-glass text-ink-2",
   assumed: "border border-dashed border-ink text-ink",
   quoted: "bg-paper-3 text-ink",
 };
 // the assumption keys that say a value was missing from the files: with none of them, nothing we needed was covered
 const NOT_SHOWN: AssumptionKey[] = ["hospital", "service_date", "line_code", "line_charge", "line_patient", "statement_date", "due_date", "no_notice", "notice_lines_sum", "no_income", "income_period"];
 
-/** Text with its amounts and dates set in the mono face (DESIGN.md §4). */
+/** Text with its amounts in serif gold and its dates in the mono face. */
 export function withMono(text: string): ReactNode[] {
-  return text.split(FIGURE).map((part, i) => (i % 2 ? <span key={i} className={MONO}>{part}</span> : part));
+  return text.split(FIGURE).map((part, i) => {
+    if (i % 2 === 0) return part;
+    return <span key={i} className={part.startsWith("$") ? MONEY : MONO}>{part}</span>;
+  });
 }
 
 /** kit.css `.chip-src`: one per block, naming where the block comes from. */
@@ -80,11 +87,11 @@ function Evidence({ lines, className, clip, short }: { lines: string[]; classNam
       {lines.map((e) => {
         const m = e.match(/^(.*?),?\s(\$[\d,]+\.\d{2})$/);
         const text = m ? m[1] : e;
-        const amount = m && <span className={MONO}>{m[2]}</span>;
+        const amount = m && <span className={clip ? `${MONEY} text-xl leading-none` : MONEY}>{m[2]}</span>;
         return (
           <span key={e} className="flex items-baseline justify-between gap-3">
             <span>{withMono(short ? shortened(text) : text)}</span>
-            {clip ? amount && <Highlight>{amount}</Highlight> : amount}
+            {amount}
           </span>
         );
       })}
@@ -169,6 +176,8 @@ type Props = {
 export function PrivateResultView({ result: r, reader, more, onLetters, erase, notice }: Props) {
   const { outcome, help, policy: p } = r;
   const line = r.findings.find((f) => f.kind === "line_not_patient_responsibility");
+  const matched = (r.households ?? []).some((h) => policyMatches({ basis: "policy", status: h.status }));
+  const flagMarks = lineMarks(line != null, matched);
   const shown = line ?? r.findings.find((f) => f.kind === "patient_owes_exceeds_notice");
   // evidence with no finding to stand under (no notice yet, nothing to ask about) goes in the workings
   const background = shown ? [] : [...new Set(r.findings.flatMap((f) => f.evidence))];
@@ -211,12 +220,16 @@ export function PrivateResultView({ result: r, reader, more, onLetters, erase, n
   return (
     <>
       <div className="flex flex-col gap-4 px-6 pb-4">
+        <FlowRow step={flowStep("result")} ready={paperworkReady("private", null, r.letters.length)} />
+        <div className="rise-once flex flex-col gap-4">
         {notice}
         <h1 tabIndex={-1}>{withMono(fill(H1[outcome], { amount }))}</h1>
         {assumedHeading && <Chip kind="assumed">{CHIPS.assumed}</Chip>}
         {outcome !== "line_found" && <p>{withMono(named(fill(H1_LINE[outcome], { amount }), r.noticeKind))}</p>}
         {shown && (
           <Clipping
+            pulse={shown === line && flagMarks.pulse}
+            connect={shown === line && flagMarks.connect}
             line={<Evidence lines={shown.evidence} className="text-md" clip short={!!pairedOn} />}
             source={<span>{withMono(pairedOn ? fill(RESULT.clippingCaption, { date: pairedOn }) : RESULT.reading)}</span>}
           />
@@ -265,7 +278,7 @@ export function PrivateResultView({ result: r, reader, more, onLetters, erase, n
               {households.map((h) => (
                 <tr key={h.size}>
                   <td className={TD}>{h.size}</td>
-                  <td className={TD + " " + MONO}>{h.incomeUpToCents === null ? "" : formatUsd(h.incomeUpToCents)}</td>
+                  <td className={TD + " " + MONEY}>{h.incomeUpToCents === null ? "" : formatUsd(h.incomeUpToCents)}</td>
                 </tr>
               ))}
             </tbody>
@@ -319,7 +332,7 @@ export function PrivateResultView({ result: r, reader, more, onLetters, erase, n
                   {parts.map((part) => (
                     <li key={part.label} className="flex justify-between gap-3">
                       <span>{part.label}</span>
-                      <span className={MONO}>{formatUsd(part.cents)}</span>
+                      <span className={MONEY}>{formatUsd(part.cents)}</span>
                     </li>
                   ))}
                 </ul>
@@ -381,7 +394,7 @@ export function PrivateResultView({ result: r, reader, more, onLetters, erase, n
                         {households.map((h) => (
                           <tr key={h.size}>
                             <td className={TD}>{h.size}</td>
-                            <td className={TD + " " + MONO}>{formatUsd(Math.round((guidelineCents(h.size) * t.maxFplInclusive) / 100))}</td>
+                            <td className={TD + " " + MONEY}>{formatUsd(Math.round((guidelineCents(h.size) * t.maxFplInclusive) / 100))}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -406,6 +419,7 @@ export function PrivateResultView({ result: r, reader, more, onLetters, erase, n
         )}
         {reader !== "gemini" && <TalkToPerson />}
         <p className="text-sm text-muted">{PROMISES.S11}</p>
+        </div>
       </div>
       <ActionBar>
         {r.letters.length > 0 ? (

@@ -1,28 +1,62 @@
 import type { ReactNode } from "react";
+import { FIGURE_CLASS } from "./figure";
 
-/** Mint highlighter stroke over the amount or phrase a finding rests on. */
+/** A figure inside a sentence. Serif gold, no filled chip. */
 export function Highlight({ children }: { children: ReactNode }) {
-  return <span className="rounded-[3px] bg-accent-soft px-1 [box-decoration-break:clone]">{children}</span>;
+  return <span className={`${FIGURE_CLASS} text-gold`}>{children}</span>;
 }
 
+type Tone = "flag" | "clear" | "ink";
+
 type Props = {
-  /** the document line, quoted exactly (set in the mono face). Its cell fills the strip, so a block of rows (private mode's evidence pair) can set its own amounts at the right edge; a line of text draws as it always did. */
+  /** the document line. Its cell fills the strip, so a block of rows can set its own amounts at the right edge. */
   line: ReactNode;
-  /** the amount on that line; highlighted on the right. Omit when the highlight sits inside `line`. */
+  /** the amount on that line, in the right-hand column. Omit when the figure sits inside `line`. */
   amount?: string;
   /** "Bill, page 1, line 3 (Q9967), statement Oct 20" — may include a SimulatedBadge */
   source: ReactNode;
+  /** flag: gold edge on the night panel. clear: the notice's zero. ink: follows a ground card's own colour. */
+  tone?: Tone;
+  /** a flagged line, from a real finding */
+  pulse?: boolean;
+  /** that line is matched to a policy tier */
+  connect?: boolean;
 };
 
-/** The signature: a strip of the actual document with its source caption (DESIGN.md §1, §6 `.clip`). Stack two for a discrepancy. */
-export function Clipping({ line, amount, source }: Props) {
+const SHELL: Record<Tone | "plain", string> = {
+  plain: "border-rule bg-white shadow-card",
+  flag: "border-accent/40 bg-paper-3 shadow-card",
+  clear: "border-rule bg-white shadow-card",
+  ink: "border-current/25",
+};
+
+const AMOUNT: Record<Tone | "plain", string> = {
+  plain: "text-gold",
+  flag: "text-gold",
+  clear: "text-green-ink",
+  ink: "text-inherit",
+};
+
+/** `text-muted` is the night caption. On a ground card it stays cream, so it vanishes on white paper. */
+const SOURCE: Record<Tone | "plain", string> = {
+  plain: "text-muted",
+  flag: "text-muted",
+  clear: "text-muted",
+  ink: "text-inherit",
+};
+
+/** A document line and its figure (the v2 amount panel). Stack two for a discrepancy. */
+export function Clipping({ line, amount, source, tone, pulse, connect }: Props) {
+  const key = tone ?? "plain";
   return (
-    <div className="flex flex-col gap-1 rounded-input bg-white px-4 py-2.5 shadow-card">
-      <div className="flex justify-between gap-3 font-mono text-sm leading-[1.45] text-ink [font-variant-numeric:tabular-nums]">
-        <span className="flex-1">{line}</span>
-        {amount && <Highlight>{amount}</Highlight>}
+    <div className={`relative flex flex-col gap-1.5 rounded-card border py-3.5 ${pulse || connect ? "pr-4 pl-8" : "px-4"} ${SHELL[key]}`}>
+      {pulse ? <span className="pulse-dot" aria-hidden="true" /> : null}
+      {connect ? <span className="connect-dot" aria-hidden="true" /> : null}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 text-sm leading-[1.45]">
+        <span className="min-w-0 font-medium">{line}</span>
+        {amount && <span className={`${FIGURE_CLASS} text-xl leading-none ${AMOUNT[key]}`}>{amount}</span>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted">{source}</div>
+      <div className={`flex flex-wrap items-center gap-2 text-sm ${SOURCE[key]}`}>{source}</div>
     </div>
   );
 }

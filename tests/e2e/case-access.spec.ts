@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 test("a demo walk opens for the browser that started it and for no other", async ({ page, browser }) => {
   await page.goto("/snap");
-  await page.getByRole("button", { name: "Use the demo bill" }).click();
+  await page.getByRole("button", { name: "Use the practice bill" }).click();
   await page.waitForURL(/\/case\/walk-[A-Za-z0-9]{6}\/income$/);
   await expect(page.getByRole("heading", { level: 1, name: "Your Income" })).toBeVisible();
   const url = page.url();
@@ -47,7 +47,7 @@ test("See a case gives this browser its own copy, and a send on the shared showc
 test("a guest case reopens in the same browser after leaving it, and the browser keeps its id across restarts", async ({ page, context }) => {
   const guestLine = "Without signing in, you can come back to this case only in this browser, on this device.";
   await page.goto("/snap");
-  await page.getByRole("button", { name: "Use the demo bill" }).click();
+  await page.getByRole("button", { name: "Use the practice bill" }).click();
   await page.waitForURL(/\/case\/walk-[A-Za-z0-9]{6}\/income$/);
   await expect(page.getByText(guestLine)).toBeVisible();
   const url = page.url();

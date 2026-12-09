@@ -2,20 +2,13 @@
 
 import { useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { billIsBeingRead } from "@/lib/motion";
+import { PENDING_LABEL, SECONDARY_CLASS, TILE_CLASS } from "./classes";
+import { ReadingMarks } from "./ReadingMarks";
+
+export { SECONDARY_CLASS, TILE_CLASS };
 
 const ACCEPT = "image/*,application/pdf";
-
-/**
- * kit.css `.btn-secondary`: white, rule ring, 3px drop. `no-underline` is for a link that wears it (Snap's private mode
- * link); it stays in this string because a server page receives the export as a client reference and cannot add to it.
- */
-export const SECONDARY_CLASS =
-  "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-input bg-white px-5 font-medium text-ink no-underline " +
-  "shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_0_0_1px_var(--color-rule),0_3px_0_var(--color-rule)] " +
-  "transition-transform duration-[120ms] ease-out active:translate-y-[3px] active:shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_0_0_1px_var(--color-rule)]";
-
-/** kit.css `.tile`: a 96px white tray with an icon on the left. */
-export const TILE_CLASS = "flex min-h-24 w-full items-center gap-3.5 rounded-card bg-white p-[18px] text-left text-ink shadow-[inset_0_0_0_1px_var(--color-rule)]";
 
 type Props = {
   action: (formData: FormData) => Promise<void>;
@@ -28,16 +21,18 @@ type Props = {
   children: ReactNode;
   /** announced while the action runs, e.g. "Reading the bill…" */
   pendingText: string;
+  /** this form is the bill photo. The scan line shows only while that read is in flight. */
+  bill?: boolean;
 };
 
 /**
  * One file input that submits the moment a file is chosen. The <label> is the visible control (the input itself is
  * screen-reader-only but keyboard focusable: Enter or Space opens the picker); without JavaScript the fallback button submits.
  */
-export function UploadForm({ action, capture, hidden = {}, className, children, pendingText }: Props) {
+export function UploadForm({ action, capture, hidden = {}, className, children, pendingText, bill = false }: Props) {
   const form = useRef<HTMLFormElement>(null);
   return (
-    <form ref={form} action={action} className="flex w-full flex-col gap-1">
+    <form ref={form} action={action} className="relative flex w-full flex-col gap-1">
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
@@ -50,21 +45,32 @@ export function UploadForm({ action, capture, hidden = {}, className, children, 
           className="sr-only"
           onChange={() => form.current?.requestSubmit()}
         />
-        {children}
+        {/* `contents` keeps the icon and the label as flex items, so the control's box does not change while it is pending.
+            The label stays unpositioned: the file input's box is already taken from this form. */}
+        <HideWhenPending>{children}</HideWhenPending>
       </label>
       <noscript>
         <button type="submit" className={SECONDARY_CLASS}>Upload</button>
       </noscript>
-      <Pending text={pendingText} />
+      <Pending text={pendingText} bill={bill} />
     </form>
   );
 }
 
-function Pending({ text }: { text: string }) {
+function HideWhenPending({ children }: { children: ReactNode }) {
   const { pending } = useFormStatus();
+  return <span className={pending ? "contents " + PENDING_LABEL : "contents"}>{children}</span>;
+}
+
+function Pending({ text, bill }: { text: string; bill: boolean }) {
+  const { pending } = useFormStatus();
+  const reading = billIsBeingRead({ kind: "bill-form", pending: bill && pending });
   return (
-    <p role="status" aria-live="polite" className="text-sm text-muted">
-      {pending ? text : ""}
-    </p>
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 overflow-hidden px-5 text-ink">
+      {reading ? <ReadingMarks beside /> : null}
+      <p role="status" aria-live="polite" className="min-w-0 text-sm">
+        {pending ? text : ""}
+      </p>
+    </div>
   );
 }

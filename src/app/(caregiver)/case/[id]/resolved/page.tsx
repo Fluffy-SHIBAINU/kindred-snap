@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { ActionBar } from "@/components/snap/ActionBar";
-import { SimulatedBadge } from "@/components/snap/Badges";
 import { Clipping } from "@/components/snap/Clipping";
+import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
@@ -46,17 +46,11 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
             <Clipping
               line={`‘${balanceLine}’`}
               amount={formatUsd(letter.newBalanceCents)}
-              source={
-                <>
-                  <SimulatedBadge />
-                  <span>
-                    {c.hospitalName} letter, {shortDate(letter.receivedAt)}
-                  </span>
-                </>
-              }
+              source={`${c.hospitalName} letter, ${shortDate(letter.receivedAt)}`}
             />
           </>
         )}
+        <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>
         {res && !deleted && (
           <div className="grid grid-cols-2 gap-x-3 gap-y-2">
             <MoneyBlock amountCents={res.estimatedOpportunityCents} kind="estimated" label="Estimated" />
@@ -80,7 +74,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
             <form action={remove} className="mt-1 flex flex-col gap-3 rounded-card bg-paper-2 px-4 py-3">
               <p className="text-sm">{DELETE_TEXT}</p>
               <p className="text-sm">It cannot be undone.</p>
-              <button type="submit" className="flex min-h-14 w-full items-center justify-center rounded-input bg-white px-5 font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-ink)]">
+              <button type="submit" className="flex min-h-14 w-full items-center justify-center rounded-input border border-ink bg-transparent px-5 font-medium text-ink">
                 Delete them
               </button>
             </form>

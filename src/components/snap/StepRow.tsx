@@ -2,18 +2,18 @@ import type { ReactNode } from "react";
 import type { Step, StepStatus } from "@/lib/types";
 import { CheckIcon, SpinnerIcon } from "./icons";
 
-/** DESIGN.md §3: done = mint + check + the word; active = accent ring + "working"; waiting = paper-2 + "Next"; needs you = white tray. */
+/** Done = gold wash + check + the word; active = gold ring; waiting = paper-2 + "Next"; needs you = glass tray. */
 const ROW: Record<StepStatus, string> = {
   done: "bg-accent-soft",
-  active: "bg-white shadow-[0_0_0_2px_var(--color-accent),var(--shadow-card)]",
+  active: "border border-gold bg-glass shadow-card",
   waiting: "bg-paper-2 text-ink-2",
-  needs_you: "bg-white shadow-[0_0_0_1px_var(--color-rule),var(--shadow-card)]",
+  needs_you: "border border-rule bg-glass shadow-card",
 };
 const ICON: Record<StepStatus, string> = {
   done: "bg-accent text-accent-ink",
-  active: "bg-white text-accent shadow-[0_0_0_1px_var(--color-accent)]",
-  waiting: "bg-white text-muted shadow-[0_0_0_1px_var(--color-rule)]",
-  needs_you: "bg-white text-ink shadow-[0_0_0_1px_var(--color-rule)]",
+  active: "border border-gold bg-glass text-gold",
+  waiting: "border border-rule bg-glass text-muted",
+  needs_you: "border border-rule bg-glass text-ink",
 };
 
 type Props = {

@@ -8,9 +8,9 @@ import { useState } from "react";
  * the three named in DESIGN.md §3. Children render inside the card and inherit its colours.
  */
 const GROUNDS = [
-  { name: "White paper", bg: "var(--color-paper)", ink: "var(--color-ink)", btnBg: "var(--color-accent)", btnInk: "var(--color-accent-ink)" },
-  { name: "Green ground", bg: "var(--color-green-ground)", ink: "var(--color-accent-ink)", btnBg: "var(--color-accent-ink)", btnInk: "var(--color-accent-deep)" },
-  { name: "Night", bg: "var(--color-night)", ink: "var(--color-accent-ink)", btnBg: "var(--color-accent-soft)", btnInk: "var(--color-ink)" },
+  { name: "White paper", bg: "var(--color-day)", ink: "var(--color-ink)", btnBg: "var(--color-accent)", btnInk: "var(--color-ink)" },
+  { name: "Green ground", bg: "var(--color-green-ground)", ink: "var(--color-ink)", btnBg: "var(--color-paper)", btnInk: "var(--color-ink)" },
+  { name: "Night", bg: "#2b2a3a", ink: "#fff6e4", btnBg: "var(--color-sun)", btnInk: "var(--color-ink)" },
 ] as const;
 
 export default function GroundCard({ children }: { children: React.ReactNode }) {
@@ -24,14 +24,15 @@ export default function GroundCard({ children }: { children: React.ReactNode }) 
         <button
           type="button"
           onClick={() => setI((i + 1) % GROUNDS.length)}
-          className="h-14 w-fit min-w-52 rounded-input focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus bg-white px-5 font-medium shadow-[inset_0_1px_0_#fff,0_0_0_1px_var(--color-rule),0_3px_0_var(--color-rule)] transition-transform duration-[120ms] active:translate-y-[3px]"
+          className="motion-lift h-14 w-fit min-w-52 rounded-pill border border-transparent bg-line-fill px-5 font-semibold text-ink shadow-secondary focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Change the ground
         </button>
         <p role="status" aria-atomic="true" className="text-muted">Ground: {g.name}</p>
       </div>
       <div
-        className="rounded-card p-6 shadow-card transition-colors duration-[220ms]"
+        data-ground={g.name === "Night" ? "night" : undefined}
+        className="rounded-card p-6 shadow-card ring-1 ring-current/25 transition-colors duration-[220ms] data-[ground=night]:[&_a]:focus-visible:outline-[#fff6e4]"
         style={{ background: g.bg, color: g.ink, ["--card-btn-bg" as string]: g.btnBg, ["--card-btn-ink" as string]: g.btnInk }}
       >
         {children}

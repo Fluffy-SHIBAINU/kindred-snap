@@ -1,0 +1,205 @@
+/* Shared motion. Durations and curves live in tokens.css. Transform and opacity only.
+   Loops exist only while their element is mounted, and only when motion is allowed. */
+
+.reading-marks {
+  position: relative;
+  height: 28px;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* A fixed cluster beside a status line. The scan stays in the left of this box; the chip stays in the right. */
+.reading-marks-beside {
+  width: 72px;
+  flex: none;
+}
+.reading-marks-beside .scan-line {
+  right: 44px;
+  background: currentColor;
+}
+.reading-marks-beside .pair-dot,
+.reading-marks-beside .pair-bar {
+  background: currentColor;
+}
+.scan-line {
+  position: absolute;
+  top: 0;
+  right: 72px;
+  left: 0;
+  height: 2px;
+  background: var(--color-accent);
+  opacity: 0.9;
+}
+.pair-chip {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 8px;
+}
+.pair-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+.pair-bar {
+  width: 16px;
+  height: 2px;
+  background: var(--color-accent);
+  opacity: 0.75;
+}
+
+.pulse-dot,
+.connect-dot {
+  position: absolute;
+  left: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.pulse-dot {
+  top: 16px;
+  background: var(--color-accent);
+}
+.connect-dot {
+  top: 28px;
+  background: var(--color-ink);
+}
+.connect-dot::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 3px;
+  width: 1px;
+  height: 8px;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.ready-mark {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--color-gold);
+}
+
+.home-ground {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.home-sun {
+  position: absolute;
+  top: -18%;
+  left: 50%;
+  width: min(880px, 150vw);
+  height: min(880px, 150vw);
+  margin-left: calc(min(880px, 150vw) / -2);
+  border-radius: 999px;
+  background: radial-gradient(circle, rgb(255 197 49 / 0.16) 0%, rgb(255 197 49 / 0.05) 42%, rgb(255 246 228 / 0) 70%);
+  opacity: 0.8;
+}
+.home-cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.62);
+  box-shadow:
+    28px 8px 0 6px rgb(255 255 255 / 0.48),
+    -26px 10px 0 2px rgb(255 255 255 / 0.42);
+}
+.home-cloud-a { top: 8%; left: 4%; width: 34%; height: 46px; }
+.home-cloud-b { top: 34%; left: 42%; width: 42%; height: 54px; }
+.home-cloud-c { top: 62%; left: 8%; width: 30%; height: 42px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes scan-travel {
+    from { transform: translateY(0); }
+    to { transform: translateY(24px); }
+  }
+  @keyframes pair-pulse {
+    from { opacity: 0.45; }
+    to { opacity: 1; }
+  }
+  @keyframes pulse-dot {
+    0% { opacity: 1; }
+    100% { opacity: 0.25; }
+  }
+  @keyframes ready-draw {
+    from { opacity: 0; transform: scale(0.6); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes rise-once {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes sun-shimmer {
+    from { opacity: 0.72; }
+    to { opacity: 1; }
+  }
+  @keyframes cloud-a {
+    from { transform: translateX(0); }
+    to { transform: translateX(28vw); }
+  }
+  @keyframes cloud-b {
+    from { transform: translateX(0); }
+    to { transform: translateX(-22vw); }
+  }
+  @keyframes cloud-c {
+    from { transform: translateX(0); }
+    to { transform: translateX(34vw); }
+  }
+
+  .scan-line { animation: scan-travel var(--dur-reveal) var(--out) infinite; }
+  .pair-chip { animation: pair-pulse var(--dur-state) var(--out) infinite alternate; }
+  .pulse-dot { animation: pulse-dot 1.6s ease-out infinite; }
+  .ready-mark { animation: ready-draw var(--dur-state) var(--out) both; }
+  .rise-once { animation: rise-once var(--dur-state) var(--out) both; }
+  .home-sun { animation: sun-shimmer 7s ease-in-out infinite alternate; }
+  .home-cloud-a { animation: cloud-a 70s linear infinite alternate; }
+  .home-cloud-b { animation: cloud-b 85s linear infinite alternate; }
+  .home-cloud-c { animation: cloud-c 95s linear infinite alternate; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)) {
+    transition-property: transform;
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--out);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(button, a[href], label.motion-lift):not(:disabled):not(:has(:disabled)) {
+    transition-property: transform, color, background-color, border-color, box-shadow;
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--out);
+  }
+  :is(button, a[href], label.motion-lift):not(:disabled):not(:has(:disabled)):hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)):active {
+    transform: scale(.97);
+    transition-duration: var(--dur-press-in);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.keep-motion),
+  *:not(.keep-motion)::before,
+  *:not(.keep-motion)::after {
+    animation: none !important;
+    transition-property: none !important;
+    scroll-behavior: auto !important;
+  }
+  :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)):active {
+    filter: brightness(0.96);
+  }
+}

@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 /** Exported so a file-upload label (UploadForm) and a <details> summary can look like a text action. */
 export const TEXT_CLASS =
-  "inline-flex min-h-12 w-full items-center justify-center px-2 font-medium text-ink underline decoration-1 underline-offset-[0.16em] hover:text-accent";
+  "motion-lift inline-flex min-h-12 w-full items-center justify-center px-2 font-medium text-ink underline decoration-1 underline-offset-[0.16em] hover:text-ink";
 
 type Props = { href?: string; children: ReactNode } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">;
 

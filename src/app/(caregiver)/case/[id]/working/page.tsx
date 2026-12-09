@@ -5,6 +5,7 @@ import { Clipping } from "@/components/snap/Clipping";
 import { DueAlert } from "@/components/snap/DueAlert";
 import { CameraIcon } from "@/components/snap/icons";
 import { Poller } from "@/components/snap/Poller";
+import { ReadingMarks } from "@/components/snap/ReadingMarks";
 import { PRIMARY_CLASS, PrimaryAction } from "@/components/snap/PrimaryAction";
 import { StepRow } from "@/components/snap/StepRow";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
@@ -13,6 +14,7 @@ import { UploadForm } from "@/components/snap/UploadForm";
 import { screenFor } from "@/lib/case/route";
 import { WORKING_STATES } from "@/lib/case/state";
 import { formatUsd } from "@/lib/money";
+import { billIsBeingRead } from "@/lib/motion";
 import { buildSteps } from "@/lib/progress";
 import { caseAccess } from "@/lib/server/access";
 import { daysLeft, daysLeftText, hrefFor, shortDate } from "@/lib/server/cases";
@@ -61,6 +63,7 @@ export default async function WorkingPage({ params, searchParams }: Props) {
         <div className="flex flex-col gap-4 px-6 pb-4">
           <h1>We&rsquo;re On It</h1>
           <p>Nothing for you to do yet. This page updates on its own.</p>
+          {billIsBeingRead({ kind: "case", state: c.state }) ? <ReadingMarks /> : null}
           {current && <p role="status" className="sr-only">{current.title}. {current.summary}</p>}
           {c.dueDate && c.balanceCents != null && (
             <DueAlert note={`${daysLeftText(daysLeft(c.dueDate))}. Saved as ${c.code}.`}>
@@ -121,7 +124,7 @@ function NeedsNotice({ c, feed, notice, guest }: VariantProps) {
         </UploadForm>
         <form action={retryMedicare}>
           <input type="hidden" name="caseId" value={c.id} />
-          <TextAction type="submit">Connect Medicare (demo)</TextAction>
+          <TextAction type="submit">Connect Medicare</TextAction>
         </form>
         <TalkToPerson code={c.code} guest={guest} />
       </ActionBar>
@@ -139,7 +142,7 @@ function ConnectorUnavailable({ c, feed, notice, guest }: VariantProps) {
         {notice}
         <div role="status" className="flex flex-col gap-1 rounded-card bg-paper-3 px-4 py-3">
           <strong>Step 2, Medicare&rsquo;s notice: not available</strong>
-          <p className="text-sm text-muted">Simulated connection. We try again when you ask.</p>
+          <p className="text-sm text-muted">We try again when you ask.</p>
         </div>
         {feed}
         <p>

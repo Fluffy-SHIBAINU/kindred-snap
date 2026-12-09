@@ -47,6 +47,16 @@ export function InfoIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+/** The Account link on Home. */
+export function PersonIcon({ size = 24 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} {...stroke} aria-hidden="true">
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5.5 19.5c.8-3.2 3.2-4.5 6.5-4.5s5.7 1.3 6.5 4.5" />
+    </svg>
+  );
+}
+
 export function CameraIcon({ size = 24 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} {...stroke} aria-hidden="true">

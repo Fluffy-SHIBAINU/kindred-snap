@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ActionBar } from "@/components/snap/ActionBar";
-import { SimulatedBadge } from "@/components/snap/Badges";
+import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { DueAlert } from "@/components/snap/DueAlert";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
@@ -44,11 +44,10 @@ export default async function DonePage({ params, searchParams }: { params: Promi
         <h1>{answered ? `${c.hospitalName} Answered` : "Done! You Will Hear Back in 2 to 4 Weeks"}</h1>
         <ol aria-label={`Sent: ${sent.length}, with your OK`} className="m-0 flex list-none flex-col gap-2 p-0">
           {sent.map((a) => (
-            <StepRow key={a.id} step={{ key: a.id, title: a.title, status: "done", summary: `Sent ${formatDate(a.sentAt!.slice(0, 10))}` }}>
-              <SimulatedBadge />
-            </StepRow>
+            <StepRow key={a.id} step={{ key: a.id, title: a.title, status: "done", summary: `Sent ${formatDate(a.sentAt!.slice(0, 10))}` }} />
           ))}
         </ol>
+        <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>
         {answered ? (
           <p role="status">
             Their letter arrived {formatDate(letter.receivedAt.slice(0, 10))}. Your case code: <span className="font-mono">{c.code}</span>.

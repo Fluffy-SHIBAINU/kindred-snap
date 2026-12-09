@@ -14,31 +14,51 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --color-error: oklch(52% 0.19 27);
-  --color-success: oklch(50% 0.12 150);
-  --color-paper: oklch(97.6% 0.011 88);
-  --color-paper-2: oklch(96.5% 0.02 160);
-  --color-paper-3: oklch(93% 0.036 160);
-  --color-ink: oklch(21% 0.025 170);
-  --color-ink-2: oklch(31% 0.02 170);
-  --color-muted: oklch(49% 0.024 165);
-  --color-rule: oklch(86.5% 0.022 140);
-  --color-accent: oklch(50% 0.13 160);
-  --color-accent-deep: oklch(42% 0.11 162);
-  --color-accent-soft: oklch(88% 0.08 160);
-  --color-accent-ink: oklch(99% 0.006 160);
-  --color-focus: oklch(45% 0.14 160);
-  --color-night: oklch(13% 0.01 170);
-  --color-green-ground: oklch(46% 0.12 160);
-  --font-display: var(--font-sans), "Atkinson Hyperlegible Next", ui-sans-serif, sans-serif;
-  --font-body: var(--font-sans), "Atkinson Hyperlegible Next", ui-sans-serif, sans-serif;
+  --color-error: #b3261a;
+  --color-success: #1a7341;
+  --color-paper: #fff6e4;
+  --color-paper-2: #fffaf0;
+  --color-paper-3: #fff2d6;
+  --color-ink: #2b2a3a;
+  --color-ink-2: #5b5a6e;
+  --color-muted: #5b5a6e;
+  --color-rule: #eadfc6;
+  --color-glass: #ffffff;
+  --color-line: #eadfc6;
+  --color-line-fill: rgb(255 255 255 / 0.88);
+  /* Gold is the text accent (deep coral). The hi/lo pair is the flat coral fill, so an existing gradient paints one colour. */
+  --color-gold: #c93a1c;
+  --color-gold-hi: #ff6b4a;
+  --color-gold-lo: #ff6b4a;
+  --color-on-gold: #2b2a3a;
+  --color-accent: #ff6b4a;
+  --color-accent-deep: #c93a1c;
+  --color-accent-soft: #fff2d6;
+  --color-accent-ink: #2b2a3a;
+  --color-focus: #2b2a3a;
+  --color-sun: #ffc531;
+  --color-green: #2fae66;
+  --color-green-ink: #1a7341;
+  --color-amber: #f2a516;
+  --color-red: #ec4b37;
+  --color-sky: #5fb8f0;
+  --color-night: #fff6e4;
+  --color-green-ground: #2fae66;
+  --color-day: #ffffff;
+  --color-day-ink: #2b2a3a;
+  --color-day-accent: #ff6b4a;
+  --color-day-on: #2b2a3a;
+  --font-display: var(--font-serif), "Iowan Old Style", Georgia, serif;
+  --font-body: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --font-outlier: var(--font-mono), "Atkinson Hyperlegible Mono", ui-monospace, monospace;
-  --radius-card: 14px;
+  --radius-card: 22px;
   --radius-input: 10px;
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px oklch(30% 0.03 165 / 0.08), 0 24px 48px -24px oklch(40% 0.08 165 / 0.35);
-  --shadow-lift: 0 1px 1px oklch(30% 0.03 165 / 0.10), 8px 18px 28px -14px oklch(36% 0.06 165 / 0.32), 18px 40px 60px -30px oklch(40% 0.08 165 / 0.30);
-  --tracking-display: -0.03em;
+  --shadow-card: 0 4px 18px rgb(120 80 20 / 0.12);
+  --shadow-card-lg: 0 12px 30px rgb(140 90 20 / 0.12);
+  --shadow-lift: 0 8px 22px rgb(236 75 55 / 0.28);
+  --shadow-secondary: 0 8px 22px rgb(120 80 20 / 0.14), inset 0 0 0 2px rgb(255 197 49 / 0.7);
+  --tracking-display: -0.018em;
 }
 :root {
   color-scheme: light;
@@ -55,6 +75,12 @@
   --dur-micro: 120ms;
   --dur-short: 220ms;
   --dur-long: 420ms;
+  --spring: cubic-bezier(.34,1.56,.64,1);
+  --out: cubic-bezier(.16,1,.3,1);
+  --dur-press: 200ms;
+  --dur-press-in: 90ms;
+  --dur-state: 600ms;
+  --dur-reveal: 900ms;
   --container: 1440px;
   --gutter: 64px;
   --gap-columns: 32px;
@@ -79,7 +105,7 @@
   --light: oklch(99.4% 0.016 84);
   --glint: oklch(100% 0 0);
   --rule-hair: 1px;
-  --display-weight: 700;
+  --display-weight: 500;
 }
 @media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
 @media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }
