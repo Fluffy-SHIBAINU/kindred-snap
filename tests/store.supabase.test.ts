@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SupabaseStore, type SupabaseLike } from "@/lib/adapters/store/supabase";
 import type { Case, Document, Finding } from "@/lib/types";
 import { billLines, billTotals } from "./helpers/synthetic";
@@ -135,5 +135,26 @@ describe("supabase store (fake client)", () => {
   it("create() refuses to start without the service-role key", () => {
     expect(() => SupabaseStore.create({ NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co" })).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
     expect(SupabaseStore.create({ NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "test" })).toBeInstanceOf(SupabaseStore);
+  });
+
+  it("a stalled Supabase request is aborted by the client timeout, once and without a retry", async () => {
+    vi.useFakeTimers();
+    // never answers; rejects only when its signal aborts, like a real fetch
+    const stalled = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    }));
+    vi.stubGlobal("fetch", stalled);
+    try {
+      const store = SupabaseStore.create({ NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.test", SUPABASE_SERVICE_ROLE_KEY: "test-key" });
+      let outcome: unknown = "pending";
+      void store.listCases().then(() => { outcome = "resolved"; }, (e: unknown) => { outcome = e; });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(outcome).toBeInstanceOf(Error);
+      expect((outcome as Error).message).toMatch(/^supabase cases: .*abort/i);
+      expect(stalled).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });
