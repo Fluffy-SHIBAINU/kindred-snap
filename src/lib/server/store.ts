@@ -2,17 +2,38 @@ import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
 import { getStore, seedDemo, type Store } from "@/lib/adapters/store/index";
 import { defaultPolicyFor, runInvestigation } from "@/lib/pipeline";
 
+type Globals = typeof globalThis & { __snapStore?: Store; __snapSeeded?: Promise<void> };
+
 /**
  * One store per process, seeded from fixtures/cases on first use (synthetic patients only).
  * The demo case is investigated at seed time so /case/demo lands on the result screen for visitors.
  */
 export async function getServerStore() {
-  const g = globalThis as typeof globalThis & { __snapStore?: Store; __snapSeeded?: Promise<void> };
+  const g = globalThis as Globals;
   // getStore() caches on the same global, so another caller may have created the store first; seeding is tracked separately.
-  g.__snapStore ??= getStore();
-  g.__snapSeeded ??= seedDemo(g.__snapStore).then(() => prepareDemoCase(g.__snapStore as Store));
-  await g.__snapSeeded;
-  return g.__snapStore as Store;
+  const store = (g.__snapStore ??= getStore());
+  await (g.__snapSeeded ??= seedAndPrepare(g, store));
+  return store;
+}
+
+/** A failed seed is not kept: the next call seeds again, instead of every call failing until the instance is recycled. */
+function seedAndPrepare(g: Globals, store: Store): Promise<void> {
+  const p: Promise<void> = seedDemo(store)
+    .then(() => prepareDemoCase(store))
+    .catch((e) => {
+      // only this attempt is cleared: a demo reset or a newer retry may have replaced it
+      if (g.__snapSeeded === p) g.__snapSeeded = undefined;
+      console.error("demo seed failed, will retry:", (e as Error).message);
+      throw e;
+    });
+  return p;
+}
+
+/** Drops the store and its seed record, so the next getServerStore() builds and seeds a new one. */
+export function resetServerStore(): void {
+  const g = globalThis as Globals;
+  g.__snapStore = undefined;
+  g.__snapSeeded = undefined;
 }
 
 /**

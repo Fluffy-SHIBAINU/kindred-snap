@@ -107,7 +107,8 @@ export class SupabaseStore implements Store {
     const key = env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url) throw new Error("STORE=supabase needs NEXT_PUBLIC_SUPABASE_URL");
     if (!key) throw new Error("STORE=supabase needs SUPABASE_SERVICE_ROLE_KEY (server only; from the Supabase dashboard, Project Settings → API Keys)");
-    const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: noMemoFetch } });
+    // db.timeout aborts a stalled PostgREST call after 10 s, well before the 60 s function limit; noMemoFetch's own signal never fires
+    const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: noMemoFetch }, db: { timeout: 10_000 } });
     // the real builder's generics are wider than SupabaseLike; the calls used are the same
     return new SupabaseStore(client as unknown as SupabaseLike);
   }

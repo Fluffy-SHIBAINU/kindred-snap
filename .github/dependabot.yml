@@ -1,0 +1,64 @@
+# Dependabot opens update pull requests once a week. It merges nothing by itself.
+#
+# npm: checks package.json and package-lock.json at the repository root.
+#   - group "ui": minor and patch updates of the UI libraries, in one PR.
+#     The UI redesign is in progress, so this group waits for the owner.
+#   - group "other": minor and patch updates of everything else, in one PR.
+#     next, react, react-dom and eslint-config-next are framework, not UI,
+#     so they land here.
+# github-actions: checks the actions in .github/workflows (pinned by SHA),
+#   minor and patch updates in one PR.
+#
+# A major update is never grouped: each one arrives as its own PR and waits
+# for the owner.
+#
+# docs/BUILD.md:20 once installed with --legacy-peer-deps. If a Dependabot run
+# fails on peer dependencies, report it; do not fix it by adding an .npmrc,
+# because an .npmrc would change the Vercel install.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      ui:
+        patterns:
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "lucide-react"
+          - "@base-ui/react"
+          - "shadcn"
+          - "tw-animate-css"
+          - "class-variance-authority"
+          - "cn"
+        update-types:
+          - "minor"
+          - "patch"
+      other:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "lucide-react"
+          - "@base-ui/react"
+          - "shadcn"
+          - "tw-animate-css"
+          - "class-variance-authority"
+          - "cn"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

@@ -2,6 +2,18 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Viewer } from "./authz";
 
+/** fetch with a 10 s limit, joined with the caller's own signal; the timer is cleared once the request settles. */
+async function limitedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  const signal = init?.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal;
+  try {
+    return await fetch(input, { ...init, signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The session client: publishable key plus the request's cookies. Null when Supabase is not configured (memory demo). */
 export async function supabaseSession() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -9,6 +21,8 @@ export async function supabaseSession() {
   if (!url || !key) return null;
   const jar = await cookies();
   return createServerClient(url, key, {
+    // global.fetch aborts a stalled auth or PostgREST call after 10 s, well before the 60 s function limit
+    global: { fetch: limitedFetch },
     cookies: {
       getAll: () => jar.getAll(),
       setAll: (list) => {

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import type { Store } from "@/lib/adapters/store/types";
 import { DEMO_CASE_ID, deliverResponse, demoClockFor, recordBasisLetter } from "@/lib/caseFlow";
 import { demoControlsEnabled } from "@/lib/server/flags";
-import { getServerStore } from "@/lib/server/store";
+import { getServerStore, resetServerStore } from "@/lib/server/store";
 
 const DEMO_STAFF = { id: "demo-staff", role: "staff" } as const;
 
@@ -17,7 +17,7 @@ async function gated(): Promise<Store> {
 /** Drops the in-process store (cases, clock offset, audit) and reseeds it from the fixtures. */
 export async function resetDemoAction(): Promise<void> {
   await gated();
-  globalThis.__snapStore = undefined;
+  resetServerStore();
   await getServerStore();
   refresh();
 }

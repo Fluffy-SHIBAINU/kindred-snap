@@ -14,7 +14,7 @@ export class WrongState extends Error {}
 
 const DAY_MS = 86_400_000;
 
-/** Writes the new value, keeps the original, stamps who and when, and audits `field.edited` with both values. */
+/** Writes the new value, keeps the original, stamps who and when, and audits `field.edited` with the document id and field key only (never the values: the audit log outlives deleted case data). */
 export async function editField(store: Store, input: { caseId: string; documentId: string; key: string; value: string; actor: Actor; now: string }): Promise<Document> {
   const value = input.value.trim();
   if (!value) throw new ReasonRequired("Enter a value");
@@ -22,13 +22,12 @@ export async function editField(store: Store, input: { caseId: string; documentI
   if (!doc || doc.caseId !== input.caseId) throw new NotFoundInCase(`No document ${input.documentId} on case ${input.caseId}`);
   const field = doc.fields.find((f) => f.key === input.key);
   if (!field) throw new NotFoundInCase(`No field ${input.key} on document ${input.documentId}`);
-  const from = field.value;
   const next: Document = {
     ...doc,
     fields: doc.fields.map((f) => (f.key === input.key ? { ...f, value, editedBy: input.actor.id, editedAt: input.now } : f)),
   };
   await store.documents.put(next);
-  await store.appendAudit(input.caseId, { at: input.now, actor: input.actor.id, role: input.actor.role, action: "field.edited", details: { documentId: doc.id, key: input.key, from, to: value } });
+  await store.appendAudit(input.caseId, { at: input.now, actor: input.actor.id, role: input.actor.role, action: "field.edited", details: { documentId: doc.id, key: input.key } });
   return next;
 }
 

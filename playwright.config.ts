@@ -9,7 +9,12 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3100", viewport: { width: 390, height: 844 } },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
-    { name: "webkit", use: { browserName: "webkit" } },
+    {
+      name: "webkit",
+      use: { browserName: "webkit" },
+      // WebKit on Linux drops Secure cookies over http://localhost; under `next start` the visitor cookie is Secure (src/lib/server/access.ts:58), so case-access runs in chromium only. Production is https.
+      testIgnore: /case-access\.spec\.ts/,
+    },
   ],
   webServer: [
     // 3100: the demo reader, today's production setting

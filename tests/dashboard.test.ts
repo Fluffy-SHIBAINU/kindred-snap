@@ -40,4 +40,16 @@ describe("staff dashboard data", () => {
     const dues = d.queue.slice(1).map((r) => r.dueDate ?? "9999");
     expect(dues).toEqual([...dues].sort());
   });
+
+  it("takes the savings figure from the case with the demo id, not a walk case that sorts ahead of it", async () => {
+    const store = await seeded();
+    const demo = await store.cases.get("demo");
+    expect(demo?.fixtureKey).toBe("main");
+    // a walk-through copy also carries fixtureKey "main"; needs_review puts it first in the queue
+    await store.cases.put({ ...demo!, id: "walk-abc123", code: "SNAP-ABC123", state: "needs_review", dueDate: "2026-01-01" });
+    await store.resolutions.put({ caseId: "walk-abc123", estimatedOpportunityCents: 12345, confirmedAdjustmentCents: null, actualSavingsCents: null, basisDocumentId: null });
+    const d = await dashboardData(store);
+    expect(d.queue[0].id).toBe("walk-abc123");
+    expect(d.savings).toEqual({ estimatedCents: 0, confirmedCents: null, actualCents: null });
+  });
 });

@@ -1,0 +1,96 @@
+name: Post-deploy
+
+# Confirms that production serves main's head commit after Vercel reports a successful deploy.
+# Requests only /healthz, / and /robots.txt. It must never request /sample, /demo-bill, /private, /case/* or
+# /staff/*: a GET of /sample writes a case to the production database.
+on:
+  # Every commit status starts a run (pending, previews, any context); the job condition keeps one kind.
+  status:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA production should serve (empty means main's head at the time of the run, not the ref picked above)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Only a Vercel success status on main's head joins the shared group, so a newer deploy replaces an older check.
+# Every other run gets a group of its own: a preview or pending status cannot cancel a check in progress, and a
+# manual run never cancels a check or gets cancelled by one.
+concurrency:
+  group: ${{ (github.event_name == 'status' && github.event.context == 'Vercel' && github.event.state == 'success' && github.event.sha == github.sha) && 'post-deploy' || format('post-deploy-skip-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # On a status event GITHUB_SHA is the default branch's head, so preview deploys are skipped.
+    if: github.event_name == 'workflow_dispatch' || (github.event.context == 'Vercel' && github.event.state == 'success' && github.event.sha == github.sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Production serves the commit
+        env:
+          GH_TOKEN: ${{ github.token }} # gh api needs it
+          EVENT: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+          EVENT_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          SITE: https://snap.kindred-ai.dev
+        run: |
+          # On a manual run github.sha is the ref picked in the dispatch form, so an empty input means main's head.
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            TARGET="${INPUT_SHA:-$(gh api "repos/$REPO/commits/main" --jq .sha)}"
+          else
+            TARGET="$EVENT_SHA"
+          fi
+          if [[ ! "$TARGET" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "target is not a full commit SHA: $TARGET"
+            exit 1
+          fi
+
+          seen="no answer"
+          matched=""
+          # up to 5 minutes, about 10 seconds apart
+          while (( SECONDS < 300 )); do
+            # A curl error, a non-200 or a body that is not this route's JSON means the deploy has not landed yet.
+            if body=$(curl -fsS --max-time 10 "$SITE/healthz" 2>/dev/null) \
+              && commit=$(jq -er 'if .ok == true then (.commit // "null") else empty end' <<<"$body" 2>/dev/null); then
+              # A null commit may come from the old deployment still aliased for a moment, so it counts as not yet.
+              seen="$commit"
+              if [[ "$commit" == "$TARGET" ]]; then
+                echo "commit matched $TARGET"
+                matched=1
+                break
+              fi
+              # Stop quietly only when a newer deploy really landed: production serves main's current head, which has
+              # its own run. Any other mismatch (a manual run, or a newer merge whose build failed) keeps polling.
+              if [[ "$EVENT" == "status" && "$commit" != "null" ]]; then
+                head=$(gh api "repos/$REPO/commits/main" --jq .sha 2>/dev/null) || head=""
+                if [[ "$head" =~ ^[0-9a-f]{40}$ && "$commit" == "$head" ]]; then
+                  echo "superseded: production serves main's head $head"
+                  exit 0
+                fi
+              fi
+            fi
+            sleep 10
+          done
+
+          if [[ -z "$matched" && "$seen" == "null" ]]; then
+            echo "VERCEL_GIT_COMMIT_SHA is not exposed to the runtime; enable Vercel system env vars"
+            exit 1
+          fi
+          if [[ -z "$matched" ]]; then
+            echo "production did not serve $TARGET within 5 minutes; last commit seen: $seen"
+            exit 1
+          fi
+
+          # No -L: a redirect is a failure here and is never followed.
+          fail=0
+          for path in / /robots.txt; do
+            code=$(curl -s -o /dev/null --max-time 20 -w '%{http_code}' "$SITE$path") || code="curl error"
+            echo "GET $path $code"
+            [[ "$code" == "200" ]] || fail=1
+          done
+          exit "$fail"

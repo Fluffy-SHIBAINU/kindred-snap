@@ -1,11 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { GoogleGenAI } from "@google/genai";
+import { describe, expect, it, vi } from "vitest";
 import { FixtureExtractor, TOO_DARK, UNKNOWN_BYTES, type IndexEntry } from "@/lib/adapters/extract/fixture";
 import { GEMINI_MODEL, GeminiExtractor, buildRequest, type GeminiRequest } from "@/lib/adapters/extract/gemini";
 import { selectExtractor } from "@/lib/adapters/extract";
 import type { ExtractionOk } from "@/lib/adapters/extract/types";
 import { validateExtraction } from "@/lib/adapters/extract/validate";
 import { billLines, billTotals } from "./helpers/synthetic";
+
+// A stand-in client class: no network, no key. A plain function so `new GoogleGenAI(...)` still constructs.
+vi.mock("@google/genai", () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
 
 const INDEX = "fixtures/documents/index.json";
 const index: IndexEntry[] = existsSync(INDEX) ? JSON.parse(readFileSync(INDEX, "utf8")) : [];
@@ -87,6 +91,18 @@ describe("GeminiExtractor", () => {
     expect(r.status).toBe("unreadable");
   });
 
+  it("returns unreadable with the same reason when the call hits the client time limit", async () => {
+    // @google/genai 3.7.0 aborts the fetch with controller.abort(), so the call rejects with a DOMException named AbortError.
+    const client = { models: { generateContent: async () => { throw new DOMException("This operation was aborted", "AbortError"); } } };
+    const r = await new GeminiExtractor(client).extract(input);
+    expect(r).toEqual({ status: "unreadable", reason: "The document could not be read into structured fields." });
+  });
+
+  it("still rejects on any other error from the call", async () => {
+    const client = { models: { generateContent: async () => { throw new Error("quota exceeded"); } } };
+    await expect(new GeminiExtractor(client).extract(input)).rejects.toThrow("quota exceeded");
+  });
+
   it("places document content only in the inlineData part, never in the prompt text", () => {
     const text = readFileSync("fixtures/documents/injection.txt", "utf8");
     expect(text).toContain("ignore previous instructions");
@@ -132,5 +148,12 @@ describe("selectExtractor", () => {
     expect(selectExtractor({ EXTRACTOR: "gemini" })).toBeInstanceOf(FixtureExtractor);
     expect(selectExtractor({ EXTRACTOR: "fixture", GOOGLE_API_KEY: "k" })).toBeInstanceOf(FixtureExtractor);
     expect(selectExtractor({ EXTRACTOR: "gemini", GOOGLE_API_KEY: "k" })).toBeInstanceOf(GeminiExtractor);
+  });
+
+  it("builds the Gemini client with a 30 s per-request time limit", () => {
+    vi.mocked(GoogleGenAI).mockClear();
+    selectExtractor({ EXTRACTOR: "gemini", GOOGLE_API_KEY: "test-key" });
+    expect(vi.mocked(GoogleGenAI)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(GoogleGenAI)).toHaveBeenCalledWith({ apiKey: "test-key", httpOptions: { timeout: 30_000 } });
   });
 });
