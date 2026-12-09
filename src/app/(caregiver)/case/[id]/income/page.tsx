@@ -41,7 +41,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <div className="flex flex-col gap-5 px-6 pb-4">
+      <div className="flex flex-col gap-1 px-6 pb-4">
         <FlowRow step={flowStep("income")} />
         <h1>Your Income</h1>
         <p role="status" className={"text-sm" + (error ? "" : " hidden")}>
@@ -59,7 +59,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
           autoComplete="off"
           required
         />
-        <UploadForm action={addIncomeDocument} hidden={{ caseId: id }} className={TILE_CLASS} pendingText="Reading the document…">
+        <UploadForm action={addIncomeDocument} hidden={{ caseId: id }} className={TILE_CLASS + " !min-h-0"} pendingText="Reading the document…">
           <DocumentIcon />
           <span className="flex flex-col">
             <span className="font-medium">Snap a document instead</span>

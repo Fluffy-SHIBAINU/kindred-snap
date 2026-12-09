@@ -3,7 +3,7 @@ import type { InputHTMLAttributes } from "react";
 /** 56px glass field, rule hairline, gold focus, 18px text. Add `font-mono` for amounts. */
 export const INPUT_CLASS =
   "min-h-14 w-full rounded-input border border-rule bg-glass px-4 text-[length:var(--text-md)] text-ink " +
-  "focus:border-gold focus:outline-3 focus:outline-offset-2 focus:outline-focus";
+  "placeholder:text-muted focus:border-gold focus:outline-3 focus:outline-offset-2 focus:outline-focus";
 
 type Props = { id: string; label: string; help?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className">;
 

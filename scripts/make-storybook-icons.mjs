@@ -95,8 +95,13 @@ function draw(size) {
   return png;
 }
 
-for (const size of [192, 512]) {
-  const path = `public/icon-${size}.png`;
+const targets = [
+  ["public/icon-192.png", 192],
+  ["public/icon-512.png", 512],
+  ["src/app/apple-icon.png", 180],
+  ["src/app/icon.png", 32],
+];
+for (const [path, size] of targets) {
   writeFileSync(path, draw(size));
   console.log(path, size);
 }

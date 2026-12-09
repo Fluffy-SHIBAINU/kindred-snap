@@ -25,6 +25,8 @@ import { PrivateResultView } from "./PrivateResultView";
 
 type Props = { reader: "fixture" | "stub" | "gemini"; demoHashes: Record<string, string>; demoSet: string[]; terms: ReaderTerms };
 type Screen = "drop" | "working" | "result" | "letters";
+/** Which control started the check. The pending face is drawn inside that control only. */
+type Arm = "camera" | "library" | "demo" | "frame" | "more";
 /** The box above the drop screen: why the check stopped, or that it was erased. */
 type Notice = { erased?: boolean; lines: string[] };
 
@@ -47,26 +49,40 @@ const FOCUS = " cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visibl
 // while a pick is being prepared the control waits, and looks as a disabled button does
 const WAITING = " has-[:disabled]:cursor-default has-[:disabled]:opacity-60";
 
-/** A file input whose label is the visible control, as in Snap's UploadForm but with no form: the files go straight to `onFiles`. */
-function FilePick({ onFiles, camera, disabled, className, children }: { onFiles: (files: File[]) => void; camera?: boolean; disabled: boolean; className: string; children: ReactNode }) {
+/** Marks beside the status line, stacked in the same grid cell as the control so the control's box does not change. */
+function PendingFace({ text }: { text: string }) {
   return (
-    <label className={className + FOCUS + WAITING}>
-      <input
-        type="file"
-        className="sr-only"
-        disabled={disabled}
-        accept={camera ? "image/*" : "image/*,application/pdf"}
-        capture={camera ? "environment" : undefined}
-        multiple={!camera}
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          // so the same file can be picked again
-          e.target.value = "";
-          onFiles(files);
-        }}
-      />
-      {children}
-    </label>
+    <span className="pointer-events-none col-start-1 row-start-1 flex items-center justify-center gap-2 overflow-hidden px-5 text-ink">
+      <ReadingMarks beside />
+      <p role="status" aria-live="polite" className="min-w-0 text-sm">{text}</p>
+    </span>
+  );
+}
+
+/** A file input whose label is the visible control, as in Snap's UploadForm but with no form: the files go straight to `onFiles`.
+ * The label is not positioned, so the file input keeps the bar as its box. Pending paints in the grid cell beside it. */
+function FilePick({ onFiles, camera, disabled, pending, className, children }: { onFiles: (files: File[]) => void; camera?: boolean; disabled: boolean; pending: boolean; className: string; children: ReactNode }) {
+  return (
+    <span className="grid w-full">
+      <label className={className + " col-start-1 row-start-1" + FOCUS + (pending ? "" : WAITING)}>
+        <input
+          type="file"
+          className="sr-only"
+          disabled={disabled}
+          accept={camera ? "image/*" : "image/*,application/pdf"}
+          capture={camera ? "environment" : undefined}
+          multiple={!camera}
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            // so the same file can be picked again
+            e.target.value = "";
+            onFiles(files);
+          }}
+        />
+        <span className={pending ? "invisible contents" : "contents"}>{children}</span>
+      </label>
+      {pending ? <PendingFace text={STEP_SUMMARIES.reading} /> : null}
+    </span>
   );
 }
 
@@ -83,6 +99,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
   // from a pick until its files are prepared on the phone: drawing a PDF's pages takes a moment, and a second pick in
   // that time would replace the first without a word
   const [preparing, setPreparing] = useState(false);
+  const [armed, setArmed] = useState<Arm | null>(null);
   const [, startTransition] = useTransition();
   const held = useRef<Held>(NOTHING);
   // a check that was erased or timed out while its request ran is dropped when it answers
@@ -98,6 +115,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
     held.current = NOTHING;
     setHeldCount(0);
     setPreparing(false);
+    setArmed(null);
     setResult(null);
     setNotice(to);
     setScreen("drop");
@@ -196,16 +214,18 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
   }
 
   /** One check: the files are prepared on the phone, and once the pick is accepted the working rows show and the single request follows. */
-  function check(pick: () => Promise<Awaited<ReturnType<typeof prepare>>>) {
+  function check(which: Arm, pick: () => Promise<Awaited<ReturnType<typeof prepare>>>) {
     const id = ++run.current;
+    setArmed(which);
     setPreparing(true);
-    // the line that says so stands where a reason would, above the heading
+    // the pressed control is in the bar, which stays on screen, or in the guide box at the top of the drop screen
     root.current?.closest("main")?.scrollTo(0, 0);
     startTransition(async () => {
       const prepared = await pick();
       if (id !== run.current) return;
-      // in one step with what follows, so the box that takes the line's place is there when focus looks for it
+      // a newer check owns `armed`; only this one clears it
       setPreparing(false);
+      setArmed(null);
       // refused on the phone: nothing was sent and the held pages are as they were, so the screen stays, a result included, with the reason above it
       if ("refused" in prepared) return setNotice({ lines: [REFUSED[prepared.refused]] });
       held.current = prepared.held;
@@ -231,8 +251,8 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
     });
   }
 
-  const onFiles = (files: File[]) => {
-    if (files.length && !preparing) check(() => prepare(files, held.current, { reader, demoHashes }));
+  const onFiles = (which: Arm) => (files: File[]) => {
+    if (files.length && !preparing) check(which, () => prepare(files, held.current, { reader, demoHashes }));
   };
   const erase = (
     <Erase
@@ -249,12 +269,8 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
   const body = promisesFor("body", reader, terms);
   const rows: Step[] = result?.steps ?? STEP_KEYS.map((key, i) => ({ key, title: STEP_TITLES[i], status: i ? "waiting" : "active", summary: i ? "" : STEP_SUMMARIES.reading }));
   // why the check stopped, or that it was erased: above the drop screen's heading, or above a result that a refused file left standing.
-  // While a pick is prepared, the one line that says so stands there instead: never two status boxes at once.
-  const box = preparing ? (
-    <p role="status" className="rounded-card bg-paper-3 px-4 py-3">
-      {STEP_SUMMARIES.reading}
-    </p>
-  ) : notice && (
+  // While a pick is prepared, that line is inside the pressed control, so this box stays put and the page does not jump.
+  const box = notice && (
     <div role="status" tabIndex={-1} data-notice className="flex flex-col gap-2">
       <div className="flex items-start gap-3 rounded-card border-2 border-ink bg-glass px-4 py-3.5">
         <span className="shrink-0">{notice.erased ? <CheckCircleIcon size={24} /> : <InfoIcon size={24} />}</span>
@@ -280,7 +296,6 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
               <p>{SCREEN.noScript}</p>
             </noscript>
             {box}
-            {reading ? <ReadingMarks /> : null}
             {/* a box with no held-pages line under it keeps the mock's distance from the heading (PM5) */}
             <h1 tabIndex={-1} className={notice && !heldCount ? "mt-2" : undefined}>{emTail(H1.drop, "and What Came With It")}</h1>
             <p>{BODY.drop}</p>
@@ -299,12 +314,20 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                onFiles(Array.from(e.dataTransfer.files));
+                onFiles("frame")(Array.from(e.dataTransfer.files));
               }}
             >
               <CornerMarks />
-              <CameraIcon size={40} />
-              <p className="text-sm text-muted">{SCREEN.guide}</p>
+              <span className={preparing && armed === "frame" ? "invisible contents" : "contents"}>
+                <CameraIcon size={40} />
+                <p className="text-sm text-muted">{SCREEN.guide}</p>
+              </span>
+              {preparing && armed === "frame" ? (
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 px-6 text-ink">
+                  <ReadingMarks beside />
+                  <p role="status" aria-live="polite" className="min-w-0 text-sm">{STEP_SUMMARIES.reading}</p>
+                </span>
+              ) : null}
             </div>
             {demo ? (
               <div className="flex flex-col gap-2 text-sm">
@@ -323,17 +346,25 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
             </Disclosure>
           </div>
           <ActionBar>
-            <FilePick camera onFiles={onFiles} disabled={preparing} className={PRIMARY_CLASS}>
+            <FilePick camera onFiles={onFiles("camera")} disabled={preparing} pending={preparing && armed === "camera"} className={PRIMARY_CLASS}>
               <CameraIcon />
               {ACTIONS.takePhoto}
             </FilePick>
-            <FilePick onFiles={onFiles} disabled={preparing} className={SECONDARY_CLASS}>
+            <FilePick onFiles={onFiles("library")} disabled={preparing} pending={preparing && armed === "library"} className={SECONDARY_CLASS}>
               {ACTIONS.pick}
             </FilePick>
             {demo && (
-              <button type="button" className={SECONDARY_CLASS} disabled={preparing} onClick={() => check(async () => ({ held: { pages: [], demoIds: [...demoSet] } }))}>
-                {ACTIONS.demoFiles}
-              </button>
+              <span className="grid w-full">
+                <button
+                  type="button"
+                  className={SECONDARY_CLASS + " col-start-1 row-start-1" + (preparing && armed === "demo" ? " disabled:opacity-100" : "")}
+                  disabled={preparing}
+                  onClick={() => check("demo", async () => ({ held: { pages: [], demoIds: [...demoSet] } }))}
+                >
+                  <span className={preparing && armed === "demo" ? "invisible" : undefined}>{ACTIONS.demoFiles}</span>
+                </button>
+                {preparing && armed === "demo" ? <PendingFace text={STEP_SUMMARIES.reading} /> : null}
+              </span>
             )}
           </ActionBar>
         </>
@@ -342,10 +373,16 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
       {screen === "working" && (
         <>
           <div className="flex flex-col gap-4 px-6 pb-4">
-            <FlowRow step={waitingStep(result != null)} />
+            <div className="relative">
+              <FlowRow step={waitingStep(result != null)} />
+              {reading ? (
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center text-ink">
+                  <ReadingMarks beside />
+                </div>
+              ) : null}
+            </div>
             <h1 tabIndex={-1}>{H1.working}</h1>
             <p>{BODY.working}</p>
-            {reading ? <ReadingMarks /> : null}
             {/* the list is the live region: a second copy of a row's words would be read twice */}
             <ol aria-label={SCREEN.stepsLabel} aria-live="polite" className="flex flex-col gap-2">
               {rows.map((s) => (
@@ -370,7 +407,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
           erase={erase}
           more={(className) =>
             heldCount > 0 ? (
-              <FilePick onFiles={onFiles} disabled={preparing} className={className}>
+              <FilePick onFiles={onFiles("more")} disabled={preparing} pending={preparing && armed === "more"} className={className}>
                 {ACTIONS.addFile}
               </FilePick>
             ) : (

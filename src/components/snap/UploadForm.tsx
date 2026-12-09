@@ -53,7 +53,9 @@ export function UploadForm({ action, capture, hidden = {}, className, children, 
           className="sr-only"
           onChange={() => form.current?.requestSubmit()}
         />
-        {children}
+        {/* `contents` keeps the icon and the label as flex items, so the control's box does not change while it is pending.
+            The label stays unpositioned: the file input's box is already taken from this form. */}
+        <HideWhenPending>{children}</HideWhenPending>
       </label>
       <noscript>
         <button type="submit" className={SECONDARY_CLASS}>Upload</button>
@@ -63,13 +65,18 @@ export function UploadForm({ action, capture, hidden = {}, className, children, 
   );
 }
 
+function HideWhenPending({ children }: { children: ReactNode }) {
+  const { pending } = useFormStatus();
+  return <span className={pending ? "invisible contents" : "contents"}>{children}</span>;
+}
+
 function Pending({ text, bill }: { text: string; bill: boolean }) {
   const { pending } = useFormStatus();
   const reading = billIsBeingRead({ kind: "bill-form", pending: bill && pending });
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 flex flex-col gap-1 pb-1">
-      {reading ? <ReadingMarks /> : null}
-      <p role="status" aria-live="polite" className="text-sm text-muted">
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 overflow-hidden px-5 text-ink">
+      {reading ? <ReadingMarks beside /> : null}
+      <p role="status" aria-live="polite" className="min-w-0 text-sm">
         {pending ? text : ""}
       </p>
     </div>
