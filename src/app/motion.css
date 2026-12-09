@@ -165,6 +165,14 @@
   .home-cloud-c { animation: cloud-c 95s linear infinite alternate; }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)) {
+    transition-property: transform;
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--out);
+  }
+}
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :is(button, a[href], label.motion-lift):not(:disabled):not(:has(:disabled)) {
     transition-property: transform, color, background-color, border-color, box-shadow;
@@ -176,6 +184,13 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)):active {
+    transform: scale(.97);
+    transition-duration: var(--dur-press-in);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *:not(.keep-motion),
   *:not(.keep-motion)::before,
@@ -183,5 +198,8 @@
     animation: none !important;
     transition-property: none !important;
     scroll-behavior: auto !important;
+  }
+  :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)):active {
+    filter: brightness(0.96);
   }
 }

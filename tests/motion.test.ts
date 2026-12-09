@@ -98,4 +98,73 @@ describe("motion source", () => {
     expect(beforeReduce).toContain("prefers-reduced-motion: no-preference");
     expect(beforeReduce).toContain("@keyframes");
   });
+
+  it("presses with a transform only when motion is allowed", () => {
+    const css = readFileSync("src/app/motion.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(activeTransformsOutsideNoPreference("a:active { transform: scale(.97); }")).toEqual(["a:active"]);
+    expect(activeTransformsOutsideNoPreference("@media (prefers-reduced-motion: no-preference) { a:active { transform: scale(.97); } }")).toEqual([]);
+    expect(activeTransformsOutsideNoPreference("@media (prefers-reduced-motion: reduce) { a:active { transform: scale(.97); } }")).toEqual(["a:active"]);
+    expect(activeTransformsOutsideNoPreference(css)).toEqual([]);
+    const reduce = css.slice(css.indexOf("prefers-reduced-motion: reduce"));
+    expect(reduce).toContain("animation: none");
+    expect(reduce).toContain("transition-property: none");
+  });
 });
+
+/** Selectors of `:active` rules that set `transform` outside `prefers-reduced-motion: no-preference`. */
+function activeTransformsOutsideNoPreference(css: string): string[] {
+  const bad: string[] = [];
+  let i = 0;
+  const endOfBlock = (open: number) => {
+    let depth = 0;
+    for (let j = open; j < css.length; j++) {
+      if (css[j] === "{") depth++;
+      else if (css[j] === "}") {
+        depth--;
+        if (depth === 0) return j;
+      }
+    }
+    return css.length - 1;
+  };
+  const scan = (body: string, allowed: boolean) => {
+    let k = 0;
+    while (k < body.length) {
+      const brace = body.indexOf("{", k);
+      if (brace === -1) return;
+      const at = body.slice(k, brace);
+      const mediaAt = at.search(/@media\b/);
+      const open = brace;
+      const close = (() => {
+        let depth = 0;
+        for (let j = open; j < body.length; j++) {
+          if (body[j] === "{") depth++;
+          else if (body[j] === "}") {
+            depth--;
+            if (depth === 0) return j;
+          }
+        }
+        return body.length - 1;
+      })();
+      const inner = body.slice(open + 1, close);
+      if (mediaAt !== -1 && mediaAt < brace - k) {
+        const query = at.slice(mediaAt);
+        scan(inner, allowed || /prefers-reduced-motion:\s*no-preference/.test(query));
+      } else if (!allowed && /:active/.test(at) && /(?:^|;|{)\s*transform\s*:/.test(";" + inner)) {
+        bad.push(at.trim());
+      }
+      k = close + 1;
+    }
+  };
+  while (i < css.length) {
+    const brace = css.indexOf("{", i);
+    if (brace === -1) break;
+    const at = css.slice(i, brace);
+    const close = endOfBlock(brace);
+    const inner = css.slice(brace + 1, close);
+    const mediaAt = at.search(/@media\b/);
+    if (mediaAt !== -1) scan(inner, /prefers-reduced-motion:\s*no-preference/.test(at.slice(mediaAt)));
+    else if (/:active/.test(at) && /(?:^|;|{)\s*transform\s*:/.test(";" + inner)) bad.push(at.trim());
+    i = close + 1;
+  }
+  return bad;
+}
