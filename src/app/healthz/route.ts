@@ -8,5 +8,3 @@ export async function GET() {
     { headers: { "Cache-Control": "no-store" } },
   );
 }
-
-export const POST = async () => new Response();
