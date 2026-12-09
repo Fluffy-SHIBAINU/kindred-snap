@@ -3,20 +3,12 @@
 import { useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { billIsBeingRead } from "@/lib/motion";
+import { SECONDARY_CLASS, TILE_CLASS } from "./classes";
 import { ReadingMarks } from "./ReadingMarks";
 
+export { SECONDARY_CLASS, TILE_CLASS };
+
 const ACCEPT = "image/*,application/pdf";
-
-/**
- * Line button on the night ground: hairline, cream label. `no-underline` is for a link that wears it (Snap's private mode
- * link); it stays in this string because a server page receives the export as a client reference and cannot add to it.
- */
-export const SECONDARY_CLASS =
-  "flex min-h-14 w-full items-center justify-center gap-2.5 rounded-pill border border-transparent bg-line-fill px-5 font-semibold text-ink no-underline " +
-  "motion-lift shadow-secondary";
-
-/** A 96px glass tray with an icon on the left. */
-export const TILE_CLASS = "motion-lift flex min-h-24 w-full items-center gap-3.5 rounded-card border border-rule bg-glass p-[18px] text-left text-ink shadow-card backdrop-blur-[10px]";
 
 type Props = {
   action: (formData: FormData) => Promise<void>;

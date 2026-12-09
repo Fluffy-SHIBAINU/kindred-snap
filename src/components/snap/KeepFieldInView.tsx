@@ -46,6 +46,7 @@ export function KeepFieldInView() {
         mainTop: main.getBoundingClientRect().top,
         barTop: barBox.top,
         labelTop: label.getBoundingClientRect().top - labelExtra,
+        fieldTop: top,
         fieldBottom: bottom,
       });
       if (delta !== 0) main.scrollTop += delta;
