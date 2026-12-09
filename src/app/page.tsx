@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SimulatedBadge } from "@/components/snap/Badges";
+import { Account } from "@/components/snap/Account";
 import { SiteFooter } from "@/components/snap/SiteFooter";
 import { DemoNotice } from "@/components/snap/DemoNotice";
 import { Clipping } from "@/components/snap/Clipping";
@@ -37,8 +38,9 @@ export default function Landing() {
       </a>
 
       <main id="main" className="flex flex-col">
-        <div className={`${wrap} pt-4`}>
+        <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-4 pt-4`}>
           <DemoNotice>Demo: every connection is simulated.</DemoNotice>
+          <Account />
         </div>
         <section aria-labelledby="hero-h" className="relative flex items-center overflow-hidden lg:min-h-[900px]">
           <WindowDust />

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Viewer } from "./authz";
+import { COOKIE, verifySession, type Verifier } from "./kindred-auth";
 
 /** fetch with a 10 s limit, joined with the caller's own signal; the timer is cleared once the request settles. */
 async function limitedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -33,12 +34,17 @@ export async function supabaseSession() {
   });
 }
 
-/** The signed-in viewer with the role from `profiles` (default helper), or null. */
+/** The viewer a Kindred session names, or null. Every Google account is a helper; staff stay on the env gate (auth.ts). */
+export async function viewerFrom(token: string | undefined, verify: Verifier): Promise<Viewer | null> {
+  const user = await verify(token);
+  // the prefix keeps an account subject apart from a visitor id or an older Supabase user id in cases.owner_id
+  return user ? { id: "kindred:" + user.sub, role: "helper" } : null;
+}
+
+/**
+ * The signed-in viewer: the Kindred ID session cookie (Google sign-in at id.kindred-ai.dev), checked here against the
+ * Issuer's published keys. Cases kept under an older emailed-code (Supabase) account are not reached from it.
+ */
 export async function getViewer(): Promise<Viewer | null> {
-  const supabase = await supabaseSession();
-  if (!supabase) return null;
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-  const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  return { id: user.id, role: (data?.role as Viewer["role"] | undefined) ?? "helper" };
+  return viewerFrom((await cookies()).get(COOKIE)?.value, verifySession);
 }
