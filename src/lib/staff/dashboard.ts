@@ -1,5 +1,6 @@
 import type { Store } from "@/lib/adapters/store/types";
 import type { CaseState } from "@/lib/case/state";
+import { DEMO_CASE_ID } from "@/lib/caseFlow";
 import { estimateOpportunity } from "@/lib/savings";
 import type { Case } from "@/lib/types";
 
@@ -42,7 +43,7 @@ export type QueueRow = { id: string; code: string; patientName: string; hospital
 export type Dashboard = {
   counts: { queue: number; awaitingApproval: number; needsReview: number; confirmed: number };
   byState: Array<{ label: string; count: number }>;
-  /** the demo case (fixtureKey 'main'); null when the store has none */
+  /** the demo case (the one with id DEMO_CASE_ID); null when the store has none */
   savings: { estimatedCents: number; confirmedCents: number | null; actualCents: number | null } | null;
   queue: QueueRow[];
 };
@@ -66,7 +67,7 @@ export async function dashboardData(store: Store): Promise<Dashboard> {
   };
   const byState = STATE_ORDER.map((s) => ({ label: STATE_LABELS[s], count: open.filter((c) => c.state === s).length })).filter((r) => r.count > 0);
 
-  const demo = open.find((c) => c.fixtureKey === "main");
+  const demo = open.find((c) => c.id === DEMO_CASE_ID);
   let savings: Dashboard["savings"] = null;
   if (demo) {
     const res = await store.resolutions.get(demo.id);
