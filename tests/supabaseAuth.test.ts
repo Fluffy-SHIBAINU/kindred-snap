@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getViewer } from "@/lib/server/supabaseAuth";
+import { supabaseSession } from "@/lib/server/supabaseAuth";
+
+/** The signed-in user through the session client, null when signed out or unreachable. */
+const currentUser = async () => (await (await supabaseSession())!.auth.getUser()).data.user?.id ?? null;
 
 /**
  * The session client's time limit: a stand-in fetch and a stand-in cookie jar holding a synthetic, unexpired session,
@@ -32,7 +35,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("getViewer time limit", () => {
+describe("session client time limit", () => {
   it("a stalled auth call gives up and reads as signed out", async () => {
     // never answers; rejects only when its signal aborts
     const fetchStub = vi.fn(
@@ -44,7 +47,7 @@ describe("getViewer time limit", () => {
     vi.stubGlobal("fetch", fetchStub);
 
     let settled = false;
-    const viewer = getViewer().finally(() => (settled = true));
+    const viewer = currentUser().finally(() => (settled = true));
     await vi.advanceTimersByTimeAsync(20_000);
 
     expect(settled).toBe(true);
@@ -55,12 +58,12 @@ describe("getViewer time limit", () => {
   it("a prompt answer leaves no timer behind", async () => {
     const fetchStub = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input instanceof Request ? input.url : input);
-      return url.includes("/auth/v1/user") ? json(USER) : json([{ role: "staff" }]);
+      return url.includes("/auth/v1/user") ? json(USER) : new Response(null, { status: 404 });
     });
     vi.stubGlobal("fetch", fetchStub);
 
-    expect(await getViewer()).toEqual({ id: "user-standin", role: "staff" });
-    expect(fetchStub).toHaveBeenCalledTimes(2);
+    expect(await currentUser()).toBe("user-standin");
+    expect(fetchStub).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 });
