@@ -49,6 +49,8 @@ for (const line of sql.split("\n").map((l) => l.trim())) {
   }
 }
 
+checks["cases.state"] = checks["cases.state"].filter((s) => s !== "closed"); // TEMP drift check (b)
+
 /** Records the row of every upsert and insert, per table. */
 function recordingClient() {
   const written: Record<string, Set<string>> = {};
