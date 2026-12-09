@@ -413,14 +413,17 @@ describe("delete: the words on the screen match what goes and what stays", () =>
     expect(await store.documentsFor(id!)).toHaveLength(0);
     expect(await store.findingsFor(id!)).toHaveLength(0);
     expect(await store.responses.list({ caseId: id! })).toHaveLength(0);
-    // what the words say stays: the case existed, the savings amounts, the log of actions with file names
+    // what the words say stays: the case existed, the savings amounts, the log of actions
     const tomb = (await store.cases.get(id!))!;
     expect(tomb).toMatchObject({ id, deletedAt: expect.any(String) });
     expect(tomb.patientName).not.toMatch(/Dorothy/);
     expect(await store.resolutions.get(id!)).toMatchObject({ estimatedOpportunityCents: res.estimatedOpportunityCents, confirmedAdjustmentCents: res.confirmedAdjustmentCents });
     const log = await store.audit(id!);
-    expect(log.find((e) => e.action === "document.uploaded")?.details).toMatchObject({ fileName: "bill-main.png" });
+    expect(log.find((e) => e.action === "document.uploaded")?.details).toEqual({ documentId: expect.any(String), kind: "bill" });
     expect(log.some((e) => e.action === "case.deleted")).toBe(true);
+    expect(JSON.stringify(await store.audit(id!))).not.toContain("bill-main.png");
+    expect(DELETE_TEXT).not.toContain("file name");
+    expect(DELETED_TEXT).not.toContain("file name");
 
     const after = textOf(await ResolvedPage(props(id!)));
     expect(after).toContain(DELETED_TEXT);
