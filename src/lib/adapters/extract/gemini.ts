@@ -60,12 +60,20 @@ export class GeminiExtractor implements Extractor {
   constructor(private readonly client: GeminiClient) {}
 
   async extract(input: ExtractInput): Promise<ExtractionResult> {
-    const res = await this.client.models.generateContent(buildRequest(input));
+    const unreadable = { status: "unreadable", reason: "The document could not be read into structured fields." } as const;
+    let res: { text?: string };
+    try {
+      res = await this.client.models.generateContent(buildRequest(input));
+    } catch (e) {
+      // @google/genai aborts a call that passes httpOptions.timeout; fetch then rejects with an AbortError.
+      if (e instanceof Error && e.name === "AbortError") return unreadable;
+      throw e;
+    }
     let raw: Raw;
     try {
       raw = JSON.parse(res.text ?? "") as Raw;
     } catch {
-      return { status: "unreadable", reason: "The document could not be read into structured fields." };
+      return unreadable;
     }
     const documentId = input.documentId ?? "doc-" + input.kind;
     const missing: string[] = [];
