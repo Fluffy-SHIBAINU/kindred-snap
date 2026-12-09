@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * exported action or HTTP handler calls none of the guards below, unless PUBLIC names it with a reason.
  *
  * shortcut: this scans text and does not parse code. A body runs from the `export` line to the first line that is
- * exactly "}", a guard counts when its name is called anywhere in that body (comments stripped, strings not), and an
+ * exactly "}" (or is the export line itself when that line ends in "}"), a guard counts when its name is called anywhere in that body (comments stripped, strings not), and an
  * inline "use server" inside a function is not scanned. Upgrade to the TypeScript compiler API when a guard must be
  * the first statement, when bodies stop ending in a bare "}" line, or when inline server actions appear.
  */
@@ -65,9 +65,10 @@ function entries(file: string, onlyHttp: boolean): { found: Entry[]; problems: s
     }
     const name = m[1];
     if (onlyHttp && !HTTP.includes(name)) return;
-    const end = lines.findIndex((l, j) => j > i && l === "}");
+    // a one-line function is its own body
+    const end = /}\s*$/.test(line) ? i + 1 : lines.findIndex((l, j) => j > i && l === "}");
     if (end < 0) problems.push(`${file}#${name} has no closing "}" line`);
-    else found.push({ key: `${file}#${name}`, body: stripComments(lines.slice(i + 1, end).join("\n")) });
+    else found.push({ key: `${file}#${name}`, body: stripComments(lines.slice(end === i + 1 ? i : i + 1, end).join("\n")) });
   });
   if (!found.length && !problems.length) problems.push(`${file} exports no function this test can read`);
   return { found, problems };
