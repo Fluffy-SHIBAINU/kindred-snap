@@ -10,6 +10,7 @@ import { PRIMARY_CLASS } from "@/components/snap/PrimaryAction";
 import { ReadingMarks } from "@/components/snap/ReadingMarks";
 import { StepRow } from "@/components/snap/StepRow";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
+import { PENDING_LABEL } from "@/components/snap/classes";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
 import { billIsBeingRead, flowStep, waitingStep } from "@/lib/motion";
 import { ACTIONS, BODY, H1, HELD, REFUSED, SCREEN, STEP_SUMMARIES, STEP_TITLES, STOP, fill, promisesFor } from "@/lib/private/copy";
@@ -54,7 +55,7 @@ function PendingFace({ text }: { text: string }) {
   return (
     <span className="pointer-events-none col-start-1 row-start-1 flex items-center justify-center gap-2 overflow-hidden px-5 text-ink">
       <ReadingMarks beside />
-      <p data-reading className="min-w-0 text-sm">{text}</p>
+      <p data-reading className="min-w-0 text-[length:var(--text-md)] leading-[1.55]">{text}</p>
     </span>
   );
 }
@@ -79,7 +80,7 @@ function FilePick({ onFiles, camera, disabled, pending, className, children }: {
             onFiles(files);
           }}
         />
-        <span className={pending ? "invisible contents" : "contents"}>{children}</span>
+        <span className={pending ? "contents " + PENDING_LABEL : "contents"}>{children}</span>
       </label>
       {pending ? <PendingFace text={STEP_SUMMARIES.reading} /> : null}
     </span>
@@ -345,14 +346,14 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
               }}
             >
               <CornerMarks />
-              <span className={preparing && armed === "frame" ? "invisible contents" : "contents"}>
+              <span className={preparing && armed === "frame" ? "contents " + PENDING_LABEL : "contents"}>
                 <CameraIcon size={40} />
                 <p className="text-sm text-muted">{SCREEN.guide}</p>
               </span>
               {preparing && armed === "frame" ? (
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 px-6 text-ink">
                   <ReadingMarks beside />
-                  <p data-reading className="min-w-0 text-sm">{STEP_SUMMARIES.reading}</p>
+                  <p data-reading className="min-w-0 text-[length:var(--text-md)] leading-[1.55]">{STEP_SUMMARIES.reading}</p>
                 </span>
               ) : null}
             </div>
@@ -388,7 +389,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
                   disabled={preparing}
                   onClick={() => check("demo", async () => ({ held: { pages: [], demoIds: [...demoSet] } }))}
                 >
-                  <span className={preparing && armed === "demo" ? "invisible" : undefined}>{ACTIONS.demoFiles}</span>
+                  <span className={preparing && armed === "demo" ? PENDING_LABEL : undefined}>{ACTIONS.demoFiles}</span>
                 </button>
                 {preparing && armed === "demo" ? <PendingFace text={STEP_SUMMARIES.reading} /> : null}
               </span>

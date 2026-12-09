@@ -31,3 +31,14 @@ export function fieldScrollDelta(box: {
   if (seen(box.fieldTop - delta, box.fieldBottom - delta) < seen(box.fieldTop, box.fieldBottom)) return 0;
   return delta;
 }
+
+/** A pointer press focuses a button, link or summary without :focus-visible, so that press must not scroll.
+ * A text field scrolls on a tap as well as on the keyboard. The keyboard matches :focus-visible for every control. */
+export function scrollsForFocus(focusVisible: boolean, textField: boolean): boolean {
+  return focusVisible || textField;
+}
+
+/** How far a footer link's focus ring hangs past the scroller. The ring is drawn outside the border box. */
+export function footerRingDelta(ringBottom: number, mainBottom: number): number {
+  return Math.max(0, ringBottom - mainBottom);
+}

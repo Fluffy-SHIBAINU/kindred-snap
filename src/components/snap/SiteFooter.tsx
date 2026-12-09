@@ -9,7 +9,7 @@ export function SiteFooter({ className = "" }: { className?: string }) {
     <footer className={`border-t border-rule py-4 text-sm ${className}`}>
       <nav aria-label="Kindred AI" className="flex flex-wrap items-center gap-x-4">
         {LINKS.map((l) => (
-          <a key={l.href} href={l.href} className="inline-flex min-h-12 items-center font-medium underline hover:text-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus">
+          <a key={l.href} href={l.href} className="inline-flex min-h-12 scroll-mb-[5px] items-center font-medium underline hover:text-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus">
             {l.label}
           </a>
         ))}

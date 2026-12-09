@@ -10,3 +10,7 @@ export const SECONDARY_CLASS =
 
 /** A glass tray with an icon on the left. */
 export const TILE_CLASS = "motion-lift flex min-h-24 w-full items-center gap-3.5 rounded-card border border-rule bg-glass p-[18px] text-left text-ink shadow-card backdrop-blur-[10px]";
+
+/** Hides a pending label without `visibility: hidden`, which drops it from the accessibility tree.
+ * The words stay in the flow, so the control's box does not change. */
+export const PENDING_LABEL = "text-transparent [&_*]:text-transparent";

@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { billIsBeingRead } from "@/lib/motion";
-import { SECONDARY_CLASS, TILE_CLASS } from "./classes";
+import { PENDING_LABEL, SECONDARY_CLASS, TILE_CLASS } from "./classes";
 import { ReadingMarks } from "./ReadingMarks";
 
 export { SECONDARY_CLASS, TILE_CLASS };
@@ -59,7 +59,7 @@ export function UploadForm({ action, capture, hidden = {}, className, children, 
 
 function HideWhenPending({ children }: { children: ReactNode }) {
   const { pending } = useFormStatus();
-  return <span className={pending ? "invisible contents" : "contents"}>{children}</span>;
+  return <span className={pending ? "contents " + PENDING_LABEL : "contents"}>{children}</span>;
 }
 
 function Pending({ text, bill }: { text: string; bill: boolean }) {
