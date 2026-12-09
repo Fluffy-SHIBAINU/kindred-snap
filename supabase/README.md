@@ -17,7 +17,7 @@ migration `kindred_snap_init`. The file mirrors what is live; change both togeth
 ## 0002: case_id indexes
 
 `migrations/0002_case_id_indexes.sql` adds indexes on `case_id` for documents, findings, actions,
-responses and audit events. It is not yet applied to the live project. The owner applies it on its own:
+responses and audit events. It was applied to the live project on 2026-12-09. Apply it on its own:
 the dashboard SQL editor, or MCP `apply_migration` with name `case_id_indexes` and that file only. Never
 with `supabase db push` on the live project: its history holds the MCP-recorded `kindred_snap_init`, which
 has no matching local file.
