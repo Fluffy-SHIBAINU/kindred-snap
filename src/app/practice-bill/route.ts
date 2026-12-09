@@ -11,7 +11,7 @@ export async function GET() {
   return new Response(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "image/png",
-      "Content-Disposition": 'attachment; filename="kindred-snap-demo-bill.png"',
+      "Content-Disposition": 'attachment; filename="kindred-snap-practice-bill.png"',
       "Cache-Control": "public, max-age=3600",
     },
   });

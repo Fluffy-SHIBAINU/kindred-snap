@@ -71,7 +71,7 @@ export default function Landing() {
                   Snap a bill
                 </a>
                 <a href="/sample" rel="nofollow" className={`${secondary} w-full sm:w-auto`}>See a case</a>
-                <a href="/demo-bill" download className={download}>Download a practice bill</a>
+                <a href="/practice-bill" download className={download}>Download a practice bill</a>
               </div>
               </div>
             <div className="w-full max-w-[390px] justify-self-center overflow-hidden rounded-card border border-rule bg-glass shadow-card-lg backdrop-blur-[10px] lg:justify-self-end">
