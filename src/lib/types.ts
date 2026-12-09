@@ -156,4 +156,5 @@ export type Case = {
   updatedAt: string;
   /** set on the tombstone `deleteCaseData` leaves behind; personal fields are blank from then on */
   deletedAt?: string;
+  driftProbe?: string;
 };
