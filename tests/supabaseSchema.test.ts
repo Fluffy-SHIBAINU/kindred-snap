@@ -76,7 +76,7 @@ const sampleCase: Required<Case> = {
   income: { annualCents: 1, householdSize: 1, source: "typed" }, dueDate: "2026-12-01", balanceCents: 1,
   eligibility: { fplPercent: 100, status: "discount", discountPercent: 50, quote: "q", sourceUrl: "https://example.test", hospitalCcn: "000000", basis: "synthetic_policy" },
   steps: [{ key: "read", title: "t", status: "done", summary: "s" }], sentAt: "2026-11-09T00:00:00.000Z",
-  createdAt: "2026-11-09T00:00:00.000Z", updatedAt: "2026-11-09T00:00:00.000Z", deletedAt: "2026-11-09T00:00:00.000Z", driftProbe: "x",
+  createdAt: "2026-11-09T00:00:00.000Z", updatedAt: "2026-11-09T00:00:00.000Z", deletedAt: "2026-11-09T00:00:00.000Z",
 };
 const sampleDocument: Required<Document> = {
   id: "d1", caseId: "c1", kind: "bill", fileName: "bill.png", pages: 1,
