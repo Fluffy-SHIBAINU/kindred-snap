@@ -23,7 +23,7 @@ Hackathon build, started 2026-11-09 10:40 KST. Fresh code only: nothing is copie
 
 ## Stack
 
-Next.js 16 App Router (TypeScript, Server Actions) · Tailwind v4 + shadcn/ui (`src/components/ui`) · Atkinson Hyperlegible Next and Mono via `next/font` · Hallmark tokens in `src/app/tokens.css` (`@theme`) and `src/app/base.css` · vitest for unit tests · Playwright + axe for accessibility · Supabase free tier (email one-time code, Postgres, private storage) behind a store interface with an in-memory implementation for dev and tests · Gemini (`@google/genai`) for extraction and letter drafting behind an adapter with a fixture implementation · Vercel Hobby for hosting.
+Next.js 16 App Router (TypeScript, Server Actions) · Tailwind v4 + shadcn/ui (`src/components/ui`) · Atkinson Hyperlegible Next and Mono via `next/font` · Hallmark tokens in `src/app/tokens.css` (`@theme`) and `src/app/base.css` · vitest for unit tests · Playwright + axe for accessibility · Supabase free tier (Postgres, private storage) · sign-in with Google through Kindred ID (`kindred_session` cookie from id.kindred-ai.dev, checked in `src/lib/server/kindred-auth.ts`) behind a store interface with an in-memory implementation for dev and tests · Gemini (`@google/genai`) for extraction and letter drafting behind an adapter with a fixture implementation · Vercel Hobby for hosting.
 
 ## Commands
 

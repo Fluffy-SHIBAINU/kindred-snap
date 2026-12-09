@@ -62,7 +62,7 @@ describe("return address", () => {
   });
 
   it("anything that could leave Snap goes to the start page", () => {
-    for (const raw of ["//evil.example/x", "/\\evil.example", "https://evil.example/", "javascript:alert(1)", "evil.example", "/a b", "/a\nb", "", undefined, ["/snap"], "/" + "a".repeat(2000)]) {
+    for (const raw of ["//evil.example/x", "/.//evil.example", "/..//evil.example", "/%2e//evil.example", "/./%2e//evil.example", "/\\evil.example", "https://evil.example/", "javascript:alert(1)", "evil.example", "/a b", "/a\nb", "", undefined, ["/snap"], "/" + "a".repeat(2000)]) {
       expect(returnPath(raw)).toBe("/");
     }
   });

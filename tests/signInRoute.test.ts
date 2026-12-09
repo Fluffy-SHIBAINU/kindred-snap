@@ -34,5 +34,7 @@ describe("sign-in route", () => {
     session.viewer = { id: "kindred:s", role: "helper" };
     expect(await target("?next=%2Fsnap")).toBe("https://snap.kindred-ai.dev/snap");
     expect(await target("?next=%2F%2Fevil.example")).toBe("https://snap.kindred-ai.dev/");
+    expect(await target("?next=%2F.%2F%2Fevil.example")).toBe("https://snap.kindred-ai.dev/");
+    expect(await target("?next=%2F..%2F%2Fevil.example")).toBe("https://snap.kindred-ai.dev/");
   });
 });

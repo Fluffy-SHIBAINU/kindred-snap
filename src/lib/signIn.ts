@@ -16,7 +16,8 @@ export function returnPath(raw: unknown): string {
   } catch {
     return "/";
   }
-  if (u.origin !== SNAP_ORIGIN || u.pathname.startsWith("/sign-in") || u.pathname.startsWith("/private")) return "/";
+  // checked after parsing too: dot segments ("/.//host") collapse into a "//host" path that would leave Snap
+  if (u.origin !== SNAP_ORIGIN || u.pathname.startsWith("//") || u.pathname.startsWith("/sign-in") || u.pathname.startsWith("/private")) return "/";
   return u.pathname + u.search;
 }
 
