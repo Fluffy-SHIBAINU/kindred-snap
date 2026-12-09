@@ -15,6 +15,9 @@ const eslintConfig = defineConfig([
     // private mode's browser files, copied from node_modules by scripts/copy-private-assets.mjs
     "public/pdf/**",
     "public/ocr/**",
+    // vendored third-party bundles (video/*/vendor, e.g. gsap.min.js) and the private vendor/waive-data submodule
+    "video/*/vendor/**",
+    "vendor/**",
   ]),
 ]);
 
