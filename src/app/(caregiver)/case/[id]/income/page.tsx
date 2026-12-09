@@ -44,7 +44,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
     <>
       <div className="flex flex-col px-6 pb-4">
         <FlowRow step={flowStep("income")} />
-        <h1>Your Income</h1>
+        <h1 className="my-1">Your Income</h1>
         <p role="status" className={"mt-1 text-sm" + (error ? "" : " hidden")}>
           {error ? (ERRORS[error] ?? "Something was missing. Check the fields and try again.") : ""}
         </p>
@@ -60,15 +60,13 @@ export default async function IncomePage({ params, searchParams }: Props) {
           autoComplete="off"
           required
         />
-        <div className="mt-2">
-          <UploadForm action={addIncomeDocument} hidden={{ caseId: id }} className={TILE_CLASS + " !min-h-0"} pendingText="Reading the document…">
-            <DocumentIcon />
-            <span className="flex flex-col">
-              <span className="font-medium">Snap a document instead</span>
-              <span className="text-sm text-muted">A tax form or benefit letter</span>
-            </span>
-          </UploadForm>
-        </div>
+        <UploadForm action={addIncomeDocument} hidden={{ caseId: id }} className={TILE_CLASS + " !min-h-0"} pendingText="Reading the document…">
+          <DocumentIcon />
+          <span className="flex flex-col">
+            <span className="font-medium">Snap a document instead</span>
+            <span className="text-sm text-muted">A tax form or benefit letter</span>
+          </span>
+        </UploadForm>
         <div className="mt-1">
           <Field id="household" name="household" form="income-form" label={`People in ${first}'s home`} type="number" inputMode="numeric" min={1} max={20} step={1} defaultValue={household} required />
         </div>

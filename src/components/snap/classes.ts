@@ -13,4 +13,4 @@ export const TILE_CLASS = "motion-lift flex min-h-24 w-full items-center gap-3.5
 
 /** Hides a pending label without `visibility: hidden`, which drops it from the accessibility tree.
  * The words stay in the flow, so the control's box does not change. */
-export const PENDING_LABEL = "text-transparent [&_*]:text-transparent";
+export const PENDING_LABEL = "text-transparent [&_*]:text-transparent forced-color-adjust-none";
