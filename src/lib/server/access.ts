@@ -48,6 +48,15 @@ function viewerOf({ signedIn, visitor, bypass }: Who, ownerId?: string): Viewer 
 /** The viewer of this request for a case owned by `ownerId`. */
 export const caseViewer = async (ownerId?: string) => viewerOf(await who(), ownerId);
 
+/** Owner ids Account may list: the signed-in user, and this browser when its visitor cookie is present and valid. */
+export async function accountOwnerIds(): Promise<string[]> {
+  const [signedIn, visitor] = await Promise.all([getViewer(), visitorId()]);
+  const ids: string[] = [];
+  if (signedIn) ids.push(signedIn.id);
+  if (visitor && !ids.includes(visitor)) ids.push(visitor);
+  return ids;
+}
+
 /** The owner of a case this request starts: the signed-in user, else this browser's visitor id, minted here. Server actions only: it writes a cookie. */
 export async function newCaseOwner(): Promise<string> {
   const signedIn = await getViewer();
