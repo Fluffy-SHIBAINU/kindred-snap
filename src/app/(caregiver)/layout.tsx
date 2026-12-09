@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { KeepFieldInView } from "@/components/snap/KeepFieldInView";
+import { Account } from "@/components/snap/Account";
 import { SiteFooter } from "@/components/snap/SiteFooter";
 import { SnapMark } from "@/components/snap/SnapMark";
 
@@ -24,6 +25,7 @@ export default function CaregiverLayout({ children }: { children: ReactNode }) {
             <SnapMark />
             Kindred Snap
           </Link>
+          <Account />
         </header>
         <main id="main" className="flex min-h-0 flex-1 flex-col overflow-y-auto [&_h1]:text-2xl [&_h1]:leading-[1.15] [&_h2]:text-xl [&_h2]:leading-[1.15]">
           <KeepFieldInView />

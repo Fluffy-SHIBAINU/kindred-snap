@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Account } from "@/components/snap/Account";
 import { SiteFooter } from "@/components/snap/SiteFooter";
 import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { CameraIcon, PersonIcon } from "@/components/snap/icons";
@@ -49,9 +50,12 @@ export default function Landing() {
       <main id="main" className="relative z-10 flex flex-col">
         <div className={`${wrap} flex items-center justify-between gap-3 pt-5`}>
           <SnapMark />
-          <a href="/account" aria-label="Account" className={`inline-flex size-11 shrink-0 items-center justify-center text-gold ${focus}`}>
-            <PersonIcon />
-          </a>
+          <span className="inline-flex items-center gap-3">
+            <Account />
+            <a href="/account" aria-label="Account" className={`inline-flex size-11 shrink-0 items-center justify-center text-gold ${focus}`}>
+              <PersonIcon />
+            </a>
+          </span>
         </div>
         <section aria-labelledby="hero-h" className="relative flex items-center overflow-hidden">
           <WindowDust />

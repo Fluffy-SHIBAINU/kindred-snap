@@ -13,7 +13,7 @@ import { getViewer } from "./supabaseAuth";
 import { ensureWalkCase, isWalkId, type WalkHints } from "./walk";
 
 /**
- * Who may open a case on the caregiver screens. A signed-in viewer is their Supabase user; anyone else is the anonymous
+ * Who may open a case on the caregiver screens. A signed-in viewer is their Kindred ID account (supabaseAuth.ts getViewer); anyone else is the anonymous
  * id this browser was given when it started its first case. Staff are the profile role, or STAFF_BYPASS (auth.ts).
  */
 

@@ -30,6 +30,7 @@ const PUBLIC: Record<string, string> = {
   "src/app/sign-in/actions.ts#sendCode": "sign-in step 1: emails a one-time code to whoever asks",
   "src/app/sign-in/actions.ts#verifyCode": "sign-in step 2: checks the code; Supabase decides",
   "src/app/auth/callback/route.ts#GET": "sign-in email link: exchanges the code for a session",
+  "src/app/sign-in/route.ts#GET": "redirects to Kindred ID's Google login, or back to a checked Snap path when already signed in",
   "src/app/practice-bill/route.ts#GET": "downloads the synthetic practice bill fixture",
   "src/app/healthz/route.ts#GET": "health check: returns ok and the deployed commit only",
 };
