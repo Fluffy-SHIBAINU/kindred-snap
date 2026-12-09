@@ -54,7 +54,7 @@ describe("FlowSteps", () => {
 });
 
 describe("preview sentence", () => {
-  it("is the same constant on Home, Snap, the result screen and the done screen", () => {
+  it("is the same constant on Home, Snap, the result screen, the done screen and the resolved screen", () => {
     expect(PREVIEW_SENTENCE).toBe("This is a preview. Real bills are not read and nothing is sent to a hospital yet.");
     expect(renderToStaticMarkup(createElement(DemoNotice))).toContain(PREVIEW_SENTENCE);
     for (const file of [
@@ -62,6 +62,7 @@ describe("preview sentence", () => {
       "src/app/(caregiver)/snap/page.tsx",
       "src/app/(caregiver)/case/[id]/result/page.tsx",
       "src/app/(caregiver)/case/[id]/done/page.tsx",
+      "src/app/(caregiver)/case/[id]/resolved/page.tsx",
     ]) {
       expect(readFileSync(file, "utf8")).toContain("PREVIEW_SENTENCE");
     }

@@ -1,4 +1,4 @@
-/** The one preview sentence. Home, Snap, the result screen and the done screen all use it. */
+/** The one preview sentence. Home, Snap, the result screen, the done screen and the resolved screen all use it. */
 export const PREVIEW_SENTENCE = "This is a preview. Real bills are not read and nothing is sent to a hospital yet.";
 
 /** The quiet notice. `children` overrides the sentence where a page needs its own wording. */

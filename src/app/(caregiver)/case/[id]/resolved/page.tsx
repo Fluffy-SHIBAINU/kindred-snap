@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ActionBar } from "@/components/snap/ActionBar";
 import { Clipping } from "@/components/snap/Clipping";
+import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
@@ -49,6 +50,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
             />
           </>
         )}
+        <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>
         {res && !deleted && (
           <div className="grid grid-cols-2 gap-x-3 gap-y-2">
             <MoneyBlock amountCents={res.estimatedOpportunityCents} kind="estimated" label="Estimated" />
