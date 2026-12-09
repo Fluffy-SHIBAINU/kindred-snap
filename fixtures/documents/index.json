@@ -6,13 +6,13 @@
     "file": "bill-main.png"
   },
   {
-    "sha256": "5ea8e07d2caa13e1bb5aba8e20fa2b24101c344b199205c1b311091b3cae7838",
+    "sha256": "fb582eb51dc6417f6620a8111ea360806093a29398f712e3226166becc912e11",
     "kind": "msn",
     "fixtureKey": "main",
     "file": "msn-main.png"
   },
   {
-    "sha256": "9dc37c5343eb9ffa6629af3daf7c87405f6545dc44c612d9dce3efb2ab191685",
+    "sha256": "8b28e9be038bef5141cf53a9e90d4a3ce425d05019a520ca354e055d36610874",
     "kind": "income",
     "fixtureKey": "main",
     "file": "income-letter.png"
@@ -24,7 +24,7 @@
     "file": "bill-caseb.png"
   },
   {
-    "sha256": "e90709602af2970c0bfc3500a8d7d6fe796a45899b6f761283aa25df97928707",
+    "sha256": "b8f0bf324bd426f8e6228cd2d9bd7bfba69de5d29658dad3a4e251de9a8281fd",
     "kind": "msn",
     "fixtureKey": "edge-no-discrepancy",
     "file": "msn-caseb.png"
@@ -36,7 +36,7 @@
     "file": "bill-ekg.png"
   },
   {
-    "sha256": "3ad4e4b915574b638302219e45664803b988d02d996b09ce87c0820440764c32",
+    "sha256": "fef02f07fef625023a3f1a3a59f1c1bf52877866cb998adcfd3d33e9c508c34a",
     "kind": "msn",
     "fixtureKey": "edge-needs-review",
     "file": "msn-ekg.png"
