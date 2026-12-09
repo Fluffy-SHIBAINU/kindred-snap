@@ -92,5 +92,3 @@ export async function recordConfirmed(fd: FormData): Promise<void> {
   }
   back(caseId, "resolution", error);
 }
-
-export async function driftCheckB(): Promise<void> {}
