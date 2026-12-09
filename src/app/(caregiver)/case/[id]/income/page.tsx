@@ -5,7 +5,8 @@ import { FlowRow } from "@/components/snap/FlowSteps";
 import { DocumentIcon } from "@/components/snap/icons";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
-import { TILE_CLASS, UploadForm } from "@/components/snap/UploadForm";
+import { TILE_CLASS } from "@/components/snap/classes";
+import { UploadForm } from "@/components/snap/UploadForm";
 import { flowStep } from "@/lib/motion";
 import { caseAccess } from "@/lib/server/access";
 import { firstName, hrefFor } from "@/lib/server/cases";
@@ -41,10 +42,10 @@ export default async function IncomePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <div className="flex flex-col gap-1 px-6 pb-4">
+      <div className="flex flex-col px-6 pb-4">
         <FlowRow step={flowStep("income")} />
-        <h1>Your Income</h1>
-        <p role="status" className={"text-sm" + (error ? "" : " hidden")}>
+        <h1 className="my-1">Your Income</h1>
+        <p role="status" className={"mt-1 text-sm" + (error ? "" : " hidden")}>
           {error ? (ERRORS[error] ?? "Something was missing. Check the fields and try again.") : ""}
         </p>
         <Field
@@ -66,11 +67,13 @@ export default async function IncomePage({ params, searchParams }: Props) {
             <span className="text-sm text-muted">A tax form or benefit letter</span>
           </span>
         </UploadForm>
-        <Field id="household" name="household" form="income-form" label={`People in ${first}'s home`} type="number" inputMode="numeric" min={1} max={20} step={1} defaultValue={household} required />
-        <p className="text-sm text-muted">
+        <div className="mt-1">
+          <Field id="household" name="household" form="income-form" label={`People in ${first}'s home`} type="number" inputMode="numeric" min={1} max={20} step={1} defaultValue={household} required />
+        </div>
+        <p className="mt-1 text-sm text-muted">
           By continuing you let Kindred handle this bill for {first} and prepare the letters. Nothing is sent until you tap Send.
         </p>
-        <form id="income-form" action={setIncomeAndStart}>
+        <form id="income-form" className="mt-1" action={setIncomeAndStart}>
           <input type="hidden" name="caseId" value={id} />
         </form>
       </div>

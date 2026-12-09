@@ -31,7 +31,8 @@ export default function GroundCard({ children }: { children: React.ReactNode }) 
         <p role="status" aria-atomic="true" className="text-muted">Ground: {g.name}</p>
       </div>
       <div
-        className="rounded-card p-6 shadow-card ring-1 ring-current/25 transition-colors duration-[220ms]"
+        data-ground={g.name === "Night" ? "night" : undefined}
+        className="rounded-card p-6 shadow-card ring-1 ring-current/25 transition-colors duration-[220ms] data-[ground=night]:[&_a]:focus-visible:outline-[#fff6e4]"
         style={{ background: g.bg, color: g.ink, ["--card-btn-bg" as string]: g.btnBg, ["--card-btn-ink" as string]: g.btnInk }}
       >
         {children}

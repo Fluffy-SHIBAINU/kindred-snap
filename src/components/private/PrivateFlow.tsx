@@ -10,6 +10,7 @@ import { PRIMARY_CLASS } from "@/components/snap/PrimaryAction";
 import { ReadingMarks } from "@/components/snap/ReadingMarks";
 import { StepRow } from "@/components/snap/StepRow";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
+import { PENDING_LABEL } from "@/components/snap/classes";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
 import { billIsBeingRead, flowStep, waitingStep } from "@/lib/motion";
 import { ACTIONS, BODY, H1, HELD, REFUSED, SCREEN, STEP_SUMMARIES, STEP_TITLES, STOP, fill, promisesFor } from "@/lib/private/copy";
@@ -54,7 +55,7 @@ function PendingFace({ text }: { text: string }) {
   return (
     <span className="pointer-events-none col-start-1 row-start-1 flex items-center justify-center gap-2 overflow-hidden px-5 text-ink">
       <ReadingMarks beside />
-      <p role="status" aria-live="polite" className="min-w-0 text-sm">{text}</p>
+      <p data-reading className="min-w-0 text-[length:var(--text-md)] leading-[1.55]">{text}</p>
     </span>
   );
 }
@@ -79,7 +80,7 @@ function FilePick({ onFiles, camera, disabled, pending, className, children }: {
             onFiles(files);
           }}
         />
-        <span className={pending ? "invisible contents" : "contents"}>{children}</span>
+        <span className={pending ? "contents " + PENDING_LABEL : "contents"}>{children}</span>
       </label>
       {pending ? <PendingFace text={STEP_SUMMARIES.reading} /> : null}
     </span>
@@ -175,6 +176,29 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
     return () => clearTimeout(timer);
   }, [screen, result]);
 
+  // A drop paints its status inside the guide, which sits low on the page. Bring that line above the bar.
+  // A pick in the bar is already on screen; moving it would pull the pressed control out from under the finger.
+  useEffect(() => {
+    if (!preparing) return;
+    const frame = requestAnimationFrame(() => {
+      const main = root.current?.closest<HTMLElement>("main");
+      if (!main || !root.current) return;
+      const status = [...root.current.querySelectorAll<HTMLElement>("[data-reading]")].find((el) => !el.closest("[data-action-bar]"));
+      if (!status) return;
+      const bar = [...main.querySelectorAll<HTMLElement>("[data-action-bar]")].find((node) => node.getBoundingClientRect().height > 20);
+      if (!bar) return;
+      const st = status.getBoundingClientRect();
+      const barTop = bar.getBoundingClientRect().top;
+      const mainTop = main.getBoundingClientRect().top;
+      const pad = 8;
+      if (st.bottom <= barTop - pad && st.top >= mainTop - 0.5) return;
+      const room = barTop - pad - mainTop;
+      const delta = st.height <= room ? st.bottom - (barTop - pad) : st.top - mainTop;
+      main.scrollTop += delta;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [preparing, armed]);
+
   // each new screen starts at its heading. A notice comes first: it sits above the heading, and a box that arrives
   // already filled is not announced, so focus goes to it and reading runs on into the heading.
   useEffect(() => {
@@ -218,8 +242,6 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
     const id = ++run.current;
     setArmed(which);
     setPreparing(true);
-    // the pressed control is in the bar, which stays on screen, or in the guide box at the top of the drop screen
-    root.current?.closest("main")?.scrollTo(0, 0);
     startTransition(async () => {
       const prepared = await pick();
       if (id !== run.current) return;
@@ -270,8 +292,11 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
   const rows: Step[] = result?.steps ?? STEP_KEYS.map((key, i) => ({ key, title: STEP_TITLES[i], status: i ? "waiting" : "active", summary: i ? "" : STEP_SUMMARIES.reading }));
   // why the check stopped, or that it was erased: above the drop screen's heading, or above a result that a refused file left standing.
   // While a pick is prepared, that line is inside the pressed control, so this box stays put and the page does not jump.
+  const heldLine = heldCount > 0 ? (heldCount === 1 ? HELD.one : fill(HELD.many, { n: heldCount })) : "";
+  // One region for the whole drop and result screens, present before a read starts. It says the pending line, else the notice.
+  const liveWords = preparing ? STEP_SUMMARIES.reading : notice ? [...notice.lines, heldLine].filter(Boolean).join(" ") : "";
   const box = notice && (
-    <div role="status" tabIndex={-1} data-notice className="flex flex-col gap-2">
+    <div tabIndex={-1} data-notice className="flex flex-col gap-2">
       <div className="flex items-start gap-3 rounded-card border-2 border-ink bg-glass px-4 py-3.5">
         <span className="shrink-0">{notice.erased ? <CheckCircleIcon size={24} /> : <InfoIcon size={24} />}</span>
         <div className="flex min-w-0 flex-col gap-1">
@@ -288,6 +313,9 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
 
   return (
     <div ref={root} className={"contents " + SHORT}>
+      {(screen === "drop" || screen === "result") && (
+        <p role="status" aria-live="polite" className="sr-only">{liveWords}</p>
+      )}
       {screen === "drop" && (
         <>
           <div className="flex flex-col gap-3 px-6 pb-4">
@@ -318,14 +346,14 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
               }}
             >
               <CornerMarks />
-              <span className={preparing && armed === "frame" ? "invisible contents" : "contents"}>
+              <span className={preparing && armed === "frame" ? "contents " + PENDING_LABEL : "contents"}>
                 <CameraIcon size={40} />
                 <p className="text-sm text-muted">{SCREEN.guide}</p>
               </span>
               {preparing && armed === "frame" ? (
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 px-6 text-ink">
                   <ReadingMarks beside />
-                  <p role="status" aria-live="polite" className="min-w-0 text-sm">{STEP_SUMMARIES.reading}</p>
+                  <p data-reading className="min-w-0 text-[length:var(--text-md)] leading-[1.55]">{STEP_SUMMARIES.reading}</p>
                 </span>
               ) : null}
             </div>
@@ -361,7 +389,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
                   disabled={preparing}
                   onClick={() => check("demo", async () => ({ held: { pages: [], demoIds: [...demoSet] } }))}
                 >
-                  <span className={preparing && armed === "demo" ? "invisible" : undefined}>{ACTIONS.demoFiles}</span>
+                  <span className={preparing && armed === "demo" ? PENDING_LABEL : undefined}>{ACTIONS.demoFiles}</span>
                 </button>
                 {preparing && armed === "demo" ? <PendingFace text={STEP_SUMMARIES.reading} /> : null}
               </span>
@@ -371,7 +399,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
       )}
 
       {screen === "working" && (
-        <>
+        <div className="flex min-h-full flex-col">
           <div className="flex flex-col gap-4 px-6 pb-4">
             <div className="relative">
               <FlowRow step={waitingStep(result != null)} />
@@ -395,7 +423,7 @@ export function PrivateFlow({ reader, demoHashes, demoSet, terms }: Props) {
               <TalkToPerson />
             </ActionBar>
           )}
-        </>
+        </div>
       )}
 
       {screen === "result" && result && (
