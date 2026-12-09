@@ -1,4 +1,4 @@
--- Not yet applied to the live project. The owner applies this file on its own, never with `supabase db push`.
+-- Not yet applied to the live project. The owner applies this file on its own, never with `supabase db push` on the live project.
 create index if not exists documents_case_id_idx on documents (case_id);
 create index if not exists findings_case_id_idx on findings (case_id);
 create index if not exists actions_case_id_idx on actions (case_id);
