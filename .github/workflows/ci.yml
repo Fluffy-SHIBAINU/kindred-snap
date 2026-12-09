@@ -1,6 +1,6 @@
 name: CI
 
-# Runs two package.json scripts: typecheck and test (the vitest suite). Lint is not run yet; see the note in the steps.
+# Runs three package.json scripts: typecheck, test (the vitest suite) and lint:server (eslint without the UI files; see the note in the steps).
 # No secrets are needed: the private vendor/waive-data submodule is not checked out (the atlas tests skip without it)
 # and the tests use the in-memory store and the fixture extractor.
 on:
@@ -33,9 +33,12 @@ jobs:
           cache: npm
       - id: install
         run: npm ci
-      # `npm run lint` is not run yet: main has 28 lint errors (12 in UI files the redesign pull requests rewrite,
-      # 16 in vendored video/*/vendor files). It is added here once main lints clean.
       - run: npm run typecheck
       # Runs even when typecheck fails, so one run shows both results. The job still fails.
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
+      # lint:server lints everything except UI code (src/app/**/*.tsx and src/components/**), which the redesign
+      # pull requests rewrite; vendored files (video/*/vendor, vendor/) are ignored in eslint.config.mjs.
+      # Full `npm run lint` is still skipped until the UI files lint clean. Runs even when an earlier step fails.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint:server

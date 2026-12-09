@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "lint:server": "eslint . --ignore-pattern 'src/app/**/*.tsx' --ignore-pattern 'src/components/**'",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
