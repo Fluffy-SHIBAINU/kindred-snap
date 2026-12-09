@@ -1,6 +1,6 @@
 {
   "bill-main": {
-    "sha256": "7fdd09aba5bc9f9ba2db4c4f2f77c2bb31d48142131be6a7fa5839a16270da95",
+    "sha256": "d03d8d2b364c22d167b17b81540c7685eb86eae5539e17ace377a0999ee9196d",
     "read": {
       "kind": "bill",
       "hospital": {
@@ -138,7 +138,7 @@
     }
   },
   "bill-main-covered": {
-    "sha256": "16cc29495d3d87679e869586e8f2177de4b641e2b302f3164da863bff525aa6c",
+    "sha256": "57c7e26eaf2b16f946b398f662332f4d725b0a5d8cd0c0be27ed0cfcde3858cf",
     "read": {
       "kind": "bill",
       "hospital": {
@@ -276,7 +276,7 @@
     }
   },
   "bill-main-partly": {
-    "sha256": "d3dc09b4f4d14a39d7673fb70d08af143eadc75ca06375c22c8200f7aae29d9f",
+    "sha256": "438b253604c3bbba29afa45d4fb94cfc9ecf03f6a1792a326b39c2bce503df11",
     "read": {
       "kind": "bill",
       "hospital": {
@@ -414,7 +414,7 @@
     }
   },
   "bill-main-amount-covered": {
-    "sha256": "854703389ab0557cf7085f13f3509ac5537316b42256aea2c3a05d650be2c834",
+    "sha256": "6d9dd0601088c5fecbba35e8b134efd5f7ea54d27a8972cecfe86e680ecc2402",
     "read": {
       "kind": "bill",
       "hospital": {
