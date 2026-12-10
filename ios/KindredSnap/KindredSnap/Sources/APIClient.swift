@@ -1,0 +1,229 @@
+import Foundation
+
+/// What a call can end in, besides its value. Each maps to one on-screen state.
+enum APIError: Error, Equatable {
+    /// 401: no session, or it ended. The app shows the sign-in prompt.
+    case unauthenticated
+    /// 404: no such case, or not this account's.
+    case notFound
+    /// 403: the server refused the request.
+    case refused
+    /// 413: the file is over the upload limit.
+    case tooLarge
+    /// No network.
+    case offline
+    /// 400 invalid_code from POST /api/v1/session.
+    case invalidCode
+    /// Any other answer.
+    case failed
+}
+
+/// A screen loader or an action answers a value, or the path of the screen the web would redirect to.
+enum Reply<T: Equatable>: Equatable {
+    case value(T)
+    case next(String)
+}
+
+/// One upload: the file's bytes, its name and its media type.
+struct Upload: Equatable {
+    let data: Data
+    let filename: String
+    let mimeType: String
+}
+
+/// The app's side of /api/v1. The session travels as the same cookie a browser sends (kindred_session); URLSession's
+/// own cookie store is off, so nothing else the server sets is kept.
+final class APIClient {
+    /// The server's body limit (MAX_BODY_BYTES in src/lib/server/api.ts). Larger files are refused before sending.
+    static let maxBodyBytes = 8 * 1024 * 1024
+
+    let baseURL: URL
+    private let session: URLSession
+    private let token: () -> String?
+
+    init(baseURL: URL, token: @escaping () -> String?, configuration: URLSessionConfiguration = .ephemeral) {
+        self.baseURL = baseURL
+        self.token = token
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        // income, notice and a bill upload run the whole investigation inside the request (maxDuration 60 on the server)
+        configuration.timeoutIntervalForRequest = 90
+        session = URLSession(configuration: configuration)
+    }
+
+    // MARK: Calls
+
+    func home() async throws -> HomeData {
+        try Self.value(try await get("/api/v1/home"))
+    }
+
+    /// A case screen: `/api/v1/cases/<id>/<name><query>`.
+    func screen<T: Decodable & Equatable>(_ id: String, _ name: String, query: String = "") async throws -> Reply<T> {
+        try Self.decodeReply(try await get("/api/v1/cases/\(Self.segment(id))/\(name)\(query)"))
+    }
+
+    func account() async throws -> Reply<AccountScreen> { try Self.decodeReply(try await get("/api/v1/account")) }
+
+    func resume(query: String = "") async throws -> Reply<ResumeScreen> { try Self.decodeReply(try await get("/api/v1/resume\(query)")) }
+
+    /// POST /api/v1/cases: a bill photo or file, or the practice bill.
+    func createCase(_ upload: Upload?) async throws -> String? {
+        try await post("/api/v1/cases", fields: upload == nil ? ["demo": "main"] : [:], upload: upload)
+    }
+
+    /// POST /api/v1/cases/<id>/<action><query>. Answers the next screen's path, or nil when the screen should reload.
+    func act(_ id: String, _ action: String, fields: [String: String] = [:], upload: Upload? = nil, query: String = "") async throws -> String? {
+        try await post("/api/v1/cases/\(Self.segment(id))/\(action)\(query)", fields: fields, upload: upload)
+    }
+
+    /// "See a case": the web's sample case, opened at its screen.
+    func sample() async throws -> String? {
+        try await post("/api/v1/sample", fields: [:], upload: nil)
+    }
+
+    /// The practice bill PDF (GET /practice-bill), saved to a temporary file to share. Anything but a PDF is a failure.
+    func practiceBill() async throws -> URL {
+        let (data, status) = try await send(URLRequest(url: url("/practice-bill")))
+        try Self.check(status)
+        guard data.starts(with: Data("%PDF".utf8)) else { throw APIError.failed }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("practice-bill.pdf")
+        try data.write(to: file, options: .atomic)
+        return file
+    }
+
+    func resumeByCode(_ code: String) async throws -> String? {
+        try await post("/api/v1/resume", fields: ["code": code], upload: nil)
+    }
+
+    func redeem(code: String, verifier: String) async throws -> SessionGrant {
+        var request = URLRequest(url: url("/api/v1/session"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["code": code, "verifier": verifier])
+        let (data, status) = try await send(request)
+        if status == 400, Self.errorCode(data) == "invalid_code" { throw APIError.invalidCode }
+        try Self.check(status)
+        return try Self.decoder.decode(SessionGrant.self, from: data)
+    }
+
+    // MARK: Transport
+
+    private func url(_ path: String) -> URL {
+        URL(string: path, relativeTo: baseURL)!.absoluteURL
+    }
+
+    private func get(_ path: String) async throws -> Data {
+        let (data, status) = try await send(URLRequest(url: url(path)))
+        try Self.check(status)
+        return data
+    }
+
+    private func post(_ path: String, fields: [String: String], upload: Upload?) async throws -> String? {
+        if let upload, upload.data.count > Self.maxBodyBytes { throw APIError.tooLarge }
+        let boundary = "snap-\(UUID().uuidString)"
+        var request = URLRequest(url: url(path))
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Self.multipart(fields: fields, upload: upload, boundary: boundary)
+        let (data, status) = try await send(request)
+        try Self.check(status)
+        switch try Self.decodeReply(data) as Reply<Ok> {
+        case .next(let next): return next
+        case .value: return nil
+        }
+    }
+
+    private func send(_ request: URLRequest) async throws -> (Data, Int) {
+        var request = request
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token = token() { request.setValue("kindred_session=\(token)", forHTTPHeaderField: "Cookie") }
+        do {
+            let (data, response) = try await session.data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch let error as URLError {
+            throw Self.map(error)
+        }
+    }
+
+    // MARK: Pure parts (unit-tested)
+
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .custom { decoder in
+            let s = try decoder.singleValueContainer().decode(String.self)
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = f.date(from: s) ?? ISO8601DateFormatter().date(from: s) { return date }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "date \(s)"))
+        }
+        return d
+    }()
+
+    static func map(_ error: URLError) -> APIError {
+        switch error.code {
+        case .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dataNotAllowed, .internationalRoamingOff, .timedOut:
+            .offline
+        default:
+            .failed
+        }
+    }
+
+    /// Status to error. A 2xx passes; a 500 may carry Next's HTML page, so no body is read here.
+    static func check(_ status: Int) throws {
+        switch status {
+        case 200..<300: return
+        case 401: throw APIError.unauthenticated
+        case 403: throw APIError.refused
+        case 404: throw APIError.notFound
+        case 413: throw APIError.tooLarge
+        default: throw APIError.failed
+        }
+    }
+
+    private struct Ok: Decodable, Equatable {}
+    private struct NextBody: Decodable { let next: String }
+    private struct ScreenTag: Decodable { let screen: String }
+
+    /// A body with `screen` is the screen (working JSON also carries `next`); else `{next}`; else the value itself.
+    static func decodeReply<T: Decodable & Equatable>(_ data: Data) throws -> Reply<T> {
+        if (try? decoder.decode(ScreenTag.self, from: data)) == nil, let n = try? decoder.decode(NextBody.self, from: data) {
+            return .next(n.next)
+        }
+        return .value(try value(data))
+    }
+
+    static func value<T: Decodable>(_ data: Data) throws -> T {
+        do { return try decoder.decode(T.self, from: data) } catch { throw APIError.failed }
+    }
+
+    static func errorCode(_ data: Data) -> String? {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+    }
+
+    /// One path segment: a case id never adds a slash or a query.
+    static func segment(_ s: String) -> String {
+        s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? s
+    }
+
+    static func multipart(fields: [String: String], upload: Upload?, boundary: String) -> Data {
+        var body = Data()
+        func line(_ s: String) { body.append(Data((s + "\r\n").utf8)) }
+        for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
+            line("--\(boundary)")
+            line("Content-Disposition: form-data; name=\"\(name)\"")
+            line("")
+            line(value)
+        }
+        if let upload {
+            line("--\(boundary)")
+            line("Content-Disposition: form-data; name=\"document\"; filename=\"\(upload.filename.replacingOccurrences(of: "\"", with: ""))\"")
+            line("Content-Type: \(upload.mimeType)")
+            line("")
+            body.append(upload.data)
+            line("")
+        }
+        line("--\(boundary)--")
+        return body
+    }
+}
