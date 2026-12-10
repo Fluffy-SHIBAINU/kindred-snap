@@ -15,7 +15,7 @@ struct Press: ViewModifier {
     }
 }
 
-enum ControlLook { case primary, secondary, text, tile }
+enum ControlLook { case primary, secondary, text, tile, compactTile }
 
 struct SnapButtonStyle: ButtonStyle {
     let look: ControlLook
@@ -47,9 +47,10 @@ struct SnapButtonStyle: ButtonStyle {
             label.snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).underline()
                 .frame(maxWidth: .infinity, minHeight: 48).padding(.horizontal, 8)
                 .contentShape(Rectangle())
-        case .tile:
+        case .tile, .compactTile:
+            // the income screen's tile is `!min-h-0`: as tall as its words
             label.foregroundStyle(Palette.ink)
-                .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading).padding(18)
+                .frame(maxWidth: .infinity, minHeight: look == .tile ? 96 : 44, alignment: .leading).padding(18)
                 .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
                 .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
                 .contentShape(RoundedRectangle(cornerRadius: Radius.card))

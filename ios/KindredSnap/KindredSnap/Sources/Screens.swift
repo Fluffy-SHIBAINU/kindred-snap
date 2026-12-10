@@ -202,7 +202,7 @@ struct IncomeView: View {
                     .opacity(runner.pending == "Reading the document…" ? 0 : 1)
                     .overlay { if runner.pending == "Reading the document…" { Text("Reading the document…").snapFont(.body, .sm) } }
                 }
-                .buttonStyle(SnapButtonStyle(look: .tile))
+                .buttonStyle(SnapButtonStyle(look: .compactTile))
                 .padding(.top, 8)
                 FieldView(label: "People in \(d.firstName)'s home", text: $household, numeric: true).padding(.top, 4)
                 Text("By continuing you let Kindred handle this bill for \(d.firstName) and prepare the letters. Nothing is sent until you tap Send.")

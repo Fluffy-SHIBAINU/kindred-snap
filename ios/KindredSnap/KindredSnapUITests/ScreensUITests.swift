@@ -23,6 +23,13 @@ final class ScreensUITests: XCTestCase {
         open("/account", until: "Account", name: "08-account")
         open("/resume", until: "Find Your Case", name: "09-resume")
         open("/resume?notfound=1", until: "No case has that code. Check the letters and try again.", name: "09b-resume-notfound")
+        // optional: cases made on the test server from the repo's synthetic fixture images (bill-ekg.png, bill-caseb.png)
+        if let review = ProcessInfo.processInfo.environment["REVIEW_ID"] {
+            open("/case/\(review)/working", until: "A Billing Specialist Is Checking This Bill.", name: "04-working-review")
+        }
+        if let match = ProcessInfo.processInfo.environment["NODISC_ID"] {
+            open("/case/\(match)/result", until: "This Bill Matches Medicare", name: "05c-result-matches")
+        }
         open("/snap?unreadable=The%20photo%20is%20too%20dark%20or%20blurred%20to%20read.", until: "The photo stays on this phone.", name: "02b-unreadable")
     }
 }

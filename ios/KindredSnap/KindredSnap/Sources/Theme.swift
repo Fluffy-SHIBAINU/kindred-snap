@@ -84,11 +84,18 @@ enum TextSize {
 enum SnapFont {
     private static let wght = 0x7767_6874 // 'wght'
     private static let opsz = 0x6F70_737A // 'opsz'
+    private static let named: [Face: [Int: String]] = [
+        .body: [400: "InterTight-Regular", 500: "InterTight-Regular_Medium", 600: "InterTight-Regular_SemiBold", 700: "InterTight-Regular_Bold", 800: "InterTight-Regular_ExtraBold"],
+        .mono: [400: "AtkinsonHyperlegibleMono-ExtraLight_Regular"],
+        .accent: [700: "CaveatRoman-Bold"],
+    ]
 
     /// A face at a weight; the display face's optical size follows the point size, as the browser's font-optical-sizing does.
     static func uiFont(_ face: Face, _ size: TextSize, weight: CGFloat, dynamicType: DynamicTypeSize) -> UIFont {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicType))
         let points = UIFontMetrics(forTextStyle: size.style).scaledValue(for: size.points, compatibleWith: traits)
+        // a named instance where the file has one, so layout and drawing use the same widths (see RichText's accent)
+        if let name = named[face]?[Int(weight)], let font = UIFont(name: name, size: points) { return font }
         var variation: [Int: CGFloat] = [wght: weight]
         if face == .display { variation[opsz] = min(144, max(9, points)) }
         let descriptor = UIFontDescriptor(fontAttributes: [
@@ -119,6 +126,9 @@ extension UIContentSizeCategory {
     }
 }
 
+/// body { line-height: 1.55 } (base.css) less Inter Tight's own line height of about 1.21em.
+let bodyLeading: CGFloat = 0.34
+
 /// `.snapFont(.body, .md)`: rebuilds the font when the reader changes the text size.
 struct SnapFontModifier: ViewModifier {
     @Environment(\.dynamicTypeSize) private var dynamicType
@@ -129,7 +139,7 @@ struct SnapFontModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let font = SnapFont.uiFont(face, size, weight: weight, dynamicType: dynamicType)
-        content.font(Font(font)).tracking(tracking * font.pointSize)
+        content.font(Font(font)).tracking(tracking * font.pointSize).lineSpacing(face == .body ? bodyLeading * font.pointSize : 0)
     }
 }
 
@@ -201,13 +211,18 @@ struct RichText: View {
                 tint = Palette.gold
             case .mono: font = SnapFont.uiFont(.mono, size, weight: 400, dynamicType: dynamicType)
             }
-            // Caveat's strokes reach past their advance; a hair space keeps the last letter inside the line box
-            var piece = AttributedString(kind == .accent ? s + "\u{200A}" : s)
+            var piece = AttributedString(s)
             piece.font = Font(font)
             piece.foregroundColor = tint
             if base == .display && kind != .accent { piece.tracking = -0.018 * font.pointSize }
+            if kind == .accent, let last = piece.characters.indices.last {
+                // Caveat's slanted strokes ("ll", "ff") reach past their advance; Text clips at its measured width, so the
+                // last letter carries the overhang as kerning
+                piece[last...].kern = 0.12 * font.pointSize
+            }
             out += piece
         }
-        return Text(out)
+        let points = SnapFont.uiFont(base, size, weight: weight, dynamicType: dynamicType).pointSize
+        return Text(out).lineSpacing(base == .body ? bodyLeading * points : 0)
     }
 }
