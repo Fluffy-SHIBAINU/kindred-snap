@@ -1,7 +1,7 @@
 name: E2E
 
-# Runs `npm run e2e`: copy the private-flow assets, `next build`, then the Playwright specs in chromium and webkit.
-# No secrets are needed: playwright.config.ts starts both servers on the memory store and the fixture readers.
+# Runs `npm run e2e`: `next build`, then the Playwright specs in chromium and webkit.
+# No secrets are needed: playwright.config.ts starts the server on the memory store and the fixture readers.
 # Not a required check: smoke.spec.ts asserts page copy that the redesign may change.
 on:
   pull_request:
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # vendor/waive-data is private, and the demo reader uses fixtures/private/demo-policy.json.
+          # vendor/waive-data is private; the e2e specs read only the committed fixtures.
           submodules: false
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

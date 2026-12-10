@@ -11,32 +11,15 @@ export function flowStep(screen: FlowScreen): 1 | 2 | 3 {
   return 3;
 }
 
-/**
- * Private mode has no income screen. While the read is still in flight the person is on step 01.
- * Once a result exists, the short wait before the result screen is step 03.
- */
-export function waitingStep(resultReady: boolean): 1 | 3 {
-  const step = flowStep(resultReady ? "result" : "upload");
-  return step === 1 ? 1 : 3;
-}
-
-/** A bill photo is being read. Comparing, drafting, and a finished private result are not that read. */
-export function billIsBeingRead(
-  s:
-    | { kind: "bill-form"; pending: boolean }
-    | { kind: "case"; state: string }
-    | { kind: "private"; preparing: boolean; screen: string; resultReady: boolean },
-): boolean {
+/** A bill photo is being read. Comparing and drafting are not that read. */
+export function billIsBeingRead(s: { kind: "bill-form"; pending: boolean } | { kind: "case"; state: string }): boolean {
   if (s.kind === "bill-form") return s.pending;
-  if (s.kind === "case") return s.state === "reading";
-  return s.preparing || (s.screen === "working" && !s.resultReady);
+  return s.state === "reading";
 }
 
-/** Letters exist, and a case has reached ready_to_send. Private letters only exist after that run. */
-export function paperworkReady(source: "case" | "private", state: string | null, letters: number): boolean {
-  if (letters <= 0) return false;
-  if (source === "private") return true;
-  return state === "ready_to_send";
+/** Letters exist, and the case has reached ready_to_send. */
+export function paperworkReady(state: string | null, letters: number): boolean {
+  return letters > 0 && state === "ready_to_send";
 }
 
 /** A hospital policy tier the case can actually use. */

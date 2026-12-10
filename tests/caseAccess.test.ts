@@ -11,7 +11,6 @@ import { approveAndSendAction, closeCaseAction } from "@/app/(caregiver)/case/[i
 import ResultPage from "@/app/(caregiver)/case/[id]/result/page";
 import { addNoticeAndResume, retryMedicare } from "@/app/(caregiver)/case/[id]/working/actions";
 import WorkingPage from "@/app/(caregiver)/case/[id]/working/page";
-import PrivatePage from "@/app/(caregiver)/private/page";
 import { resumeByCode } from "@/app/(caregiver)/resume/actions";
 import { createCaseFromUpload } from "@/app/(caregiver)/snap/actions";
 import StaffCasePage from "@/app/staff/cases/[id]/page";
@@ -464,13 +463,5 @@ describe("staff views are logged", () => {
     const [v] = await views("case-ready");
     expect(v).toMatchObject({ caseId: "case-ready", actor: "demo-staff", role: "staff" });
     expect(v.details).toBeUndefined();
-  });
-});
-
-describe("private mode", () => {
-  it("renders with no cookie and sets none", async () => {
-    as(null);
-    expect(await outcome(() => PrivatePage())).toBe("rendered");
-    expect(jar.size).toBe(0);
   });
 });

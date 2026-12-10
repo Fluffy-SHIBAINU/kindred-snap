@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountLink } from "@/components/snap/AccountLink";
 
-/** The header control: "Sign in" back to this page, "Sign out" to Kindred ID's confirm page, nothing in private mode. */
+/** The header control: "Sign in" back to this page, "Sign out" to Kindred ID's confirm page. */
 
 const nav = vi.hoisted(() => ({ path: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path }));
@@ -22,11 +22,5 @@ describe("AccountLink", () => {
 
   it("signed in: Sign out at the Issuer, back to Snap", () => {
     expect(html(true)).toMatch(/href="https:\/\/id\.kindred-ai\.dev\/logout\?return_to=https%3A%2F%2Fsnap\.kindred-ai\.dev%2F"[^>]*>Sign out<\/a>/);
-  });
-
-  it("private mode: neither", () => {
-    nav.path = "/private";
-    expect(html(false)).toBe("");
-    expect(html(true)).toBe("");
   });
 });

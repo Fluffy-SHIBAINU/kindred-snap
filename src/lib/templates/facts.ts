@@ -9,7 +9,7 @@ export type CaseFacts = {
   statementDate: string;
   dueDate: string;
   askedCents: number;
-  /** absent when no notice was read (private mode); the regular letters always have one */
+  /** absent when no notice was read; the regular letters always have one */
   noticeMaxCents?: number;
   /** other amounts printed on a page of the case, such as a monthly income */
   extraCents?: number[];

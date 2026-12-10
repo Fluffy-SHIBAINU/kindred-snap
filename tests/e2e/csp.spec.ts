@@ -9,7 +9,7 @@ const ELSEWHERE = "https://csp-probe.invalid/";
 type Reports = { violations: string[] };
 
 // `/staff` is closed on this server (no staff bypass in production mode), so what loads there is its not-available page
-for (const path of ["/", "/snap", "/private", "/staff"]) {
+for (const path of ["/", "/snap", "/staff"]) {
   test(`${path} loads with no policy violation, and a fetch to another origin is blocked`, async ({ page }) => {
     // a refused load is reported twice: as an event on the page and as a console message
     await page.addInitScript(() => {
@@ -24,8 +24,6 @@ for (const path of ["/", "/snap", "/private", "/staff"]) {
     const response = await page.goto(path);
     const headers = response!.headers();
     expect(headers["content-security-policy"]).toBe(contentSecurityPolicy(false));
-    // the private route also sends no referrer and is never cached
-    if (path === "/private") expect([headers["referrer-policy"], headers["cache-control"]]).toEqual(["no-referrer", "no-store"]);
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as Reports).violations)).toEqual([]);

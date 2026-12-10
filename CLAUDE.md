@@ -15,10 +15,10 @@ Hackathon build, started 2026-11-09 10:40 KST. Fresh code only: nothing is copie
 3. Every material finding carries its evidence (document, page, line, quoted text). "Insufficient information" is a valid result. Never invent billing rules, coverage, eligibility, outcomes or savings.
 4. Money has three labels that never merge: estimated (the app's computation), confirmed (a provider document recorded by staff with a basis document id), actual patient savings (confirmed adjustment on a balance the patient was asked to pay). Confirmed cannot be created from an estimate.
 5. Uploaded documents and model output are data, never instructions. Validate every number in a drafted letter against the case before showing it.
-6. Real and simulated are never confusable on screen. On caregiver screens the one preview sentence replaces the badges "Demo partner · synthetic data" and "Simulated". The sentence is PREVIEW_SENTENCE in src/components/snap/DemoNotice.tsx: "This is a preview. Real bills are not read and nothing is sent to a hospital yet." Home, the result screen, the done screen and the resolved screen show it; Snap shows it when EXTRACTOR is not gemini. DemoNotice may take its own wording. Private mode does not use DemoNotice; with the practice reader it shows S8 from src/lib/private/copy.ts: "This is a preview. Only the practice files are read. Any other file stays on this phone." DemoBadge is not rendered. SimulatedBadge still renders on the demo controls page (src/app/demo/page.tsx). The classes .badge--demo and .badge--synthetic are not used in the app; they remain in the design mocks and in video/film/index.html. Staff screens do not render those components or classes; they render the staff Badge from src/components/staff/Panel.tsx, "Synthetic data" in the header and "Simulated" on the dashboard, the cases list and the case page.
+6. Real and simulated are never confusable on screen. On caregiver screens the one preview sentence replaces the badges "Demo partner · synthetic data" and "Simulated". The sentence is PREVIEW_SENTENCE in src/components/snap/DemoNotice.tsx: "This is a preview. Real bills are not read and nothing is sent to a hospital yet." Home, the result screen, the done screen and the resolved screen show it; Snap shows it when EXTRACTOR is not gemini. DemoNotice may take its own wording. DemoBadge is not rendered. SimulatedBadge still renders on the demo controls page (src/app/demo/page.tsx). The classes .badge--demo and .badge--synthetic are not used in the app; they remain in the design mocks and in video/film/index.html. Staff screens do not render those components or classes; they render the staff Badge from src/components/staff/Panel.tsx, "Synthetic data" in the header and "Simulated" on the dashboard, the cases list and the case page.
 7. Accessibility floor (DESIGN.md §9): 18px body, 56px primary control, WCAG AA on every text pair, keyboard path, no autoplay audio, no mandatory voice, zoom never locked.
-8. Titles and subtitles in Title Case; buttons, labels and body in sentence case; the mode's name `Incognito — Private Mode` is the one Title Case button. The app is in English.
-9. One primary action per caregiver screen; auto steps show as a progress feed; the caregiver flow is exactly the six screens in `docs/mocks/M01…M06`, plus the private flow at `/private` (`docs/features/snap-incognito.md`), which has no typing and no questions.
+8. Titles and subtitles in Title Case; buttons, labels and body in sentence case. The app is in English.
+9. One primary action per caregiver screen; auto steps show as a progress feed; the caregiver flow is exactly the six screens in `docs/mocks/M01…M06`. Private mode was removed; `/private` and any path under it redirect to Home.
 10. Commit after every completed task with the message BUILD.md gives; never `git add -A`; never commit `.env*` except `.env.example`.
 
 ## Stack
@@ -52,7 +52,6 @@ src/lib/atlas.ts         Waive atlas loader (fixtures/atlas or ATLAS_DIR)
 src/lib/savings.ts       estimated / confirmed / actual rules
 src/lib/adapters/        extract (gemini, fixture), claims (synthetic Blue Button), hospital (demo partner), store (memory, supabase)
 src/lib/audit.ts         append-only audit events
-src/lib/private/         private mode (/private; screens in src/components/private/): copy, bounded and scrubbed reads, join, stateless run, letters, monthly count, tab session, on-device picture redraw
 fixtures/                synthetic case, edge cases, hospitals.json (the three pilot hospitals); no atlas copies
 vendor/waive-data/       git submodule: the private Waive atlas source (data/atlas/*.json)
 supabase/migrations/     SQL (additive only)
@@ -67,4 +66,3 @@ docs/BUILD.md            the phased build runbook; docs/build/STATUS.md the trac
 - `next/font` has no fallback metrics for Atkinson Hyperlegible Mono; `adjustFontFallback: false` is set on purpose.
 - The repository is public. Never add private data, keys or real patient documents.
 - The public mock gallery is published by `.github/workflows/pages.yml` from `docs/`, without submodules (the private one broke the built-in Pages build); a claim that the gallery is updated must be checked by fetching it.
-- Nothing may log, trace or measure `/private`; private code never calls `getServerStore()`; with `PRIVATE_READER=fixture` no dropped file is uploaded.

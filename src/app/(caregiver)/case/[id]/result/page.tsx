@@ -48,7 +48,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   const approve = approveAndSendAction.bind(null, id, hints);
   const close = closeCaseAction.bind(null, id);
   const flagMarks = lineMarks(Boolean(flagged), policyMatches(e));
-  const ready = paperworkReady("case", c.state, actions.length);
+  const ready = paperworkReady(c.state, actions.length);
 
   const body = gap > 0 && billLine && msnLine ? (
     <>

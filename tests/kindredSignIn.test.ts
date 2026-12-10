@@ -67,7 +67,7 @@ describe("return address", () => {
     }
   });
 
-  it("never comes back to sign-in (a loop) or to private mode", () => {
+  it("never comes back to sign-in (a loop) or to the removed /private path", () => {
     expect(returnPath("/sign-in")).toBe("/");
     expect(returnPath("/sign-in?next=/snap")).toBe("/");
     expect(returnPath("/private")).toBe("/");

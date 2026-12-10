@@ -26,17 +26,19 @@ const HTTP = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 const PUBLIC: Record<string, string> = {
   "src/app/(caregiver)/snap/actions.ts#createCaseFromUpload": "starts a new case owned by this browser; there is no existing case to check",
   "src/app/sample/route.ts#GET": "mints a fresh owner and redirects to that browser's own copy of the synthetic sample case",
-  "src/app/(caregiver)/private/actions.ts#runPrivate": "private mode is stateless: no case is read or stored, only an aggregate monthly count",
   "src/app/sign-in/actions.ts#sendCode": "sign-in step 1: emails a one-time code to whoever asks",
   "src/app/sign-in/actions.ts#verifyCode": "sign-in step 2: checks the code; Supabase decides",
   "src/app/auth/callback/route.ts#GET": "sign-in email link: exchanges the code for a session",
   "src/app/sign-in/route.ts#GET": "redirects to Kindred ID's Google login, or back to a checked Snap path when already signed in",
   "src/app/practice-bill/route.ts#GET": "downloads the synthetic practice bill fixture",
+  "src/app/private/[[...rest]]/route.ts#GET": "private mode was removed: redirects to Home and reads nothing",
+  "src/app/private/[[...rest]]/route.ts#HEAD": "private mode was removed: redirects to Home and reads nothing",
+  "src/app/private/[[...rest]]/route.ts#POST": "private mode was removed: redirects to Home and reads nothing",
   "src/app/healthz/route.ts#GET": "health check: returns ok and the deployed commit only",
 };
 
 // Floors: today's counts on main. Whoever moves, merges or deletes one of these files updates the floor in the same PR.
-const MIN_USE_SERVER_FILES = 10;
+const MIN_USE_SERVER_FILES = 9;
 const MIN_ROUTE_FILES = 5;
 
 const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/[^\n]*/g, "$1");
