@@ -201,7 +201,8 @@ struct RichText: View {
                 tint = Palette.gold
             case .mono: font = SnapFont.uiFont(.mono, size, weight: 400, dynamicType: dynamicType)
             }
-            var piece = AttributedString(s)
+            // Caveat's strokes reach past their advance; a hair space keeps the last letter inside the line box
+            var piece = AttributedString(kind == .accent ? s + "\u{200A}" : s)
             piece.font = Font(font)
             piece.foregroundColor = tint
             if base == .display && kind != .accent { piece.tracking = -0.018 * font.pointSize }

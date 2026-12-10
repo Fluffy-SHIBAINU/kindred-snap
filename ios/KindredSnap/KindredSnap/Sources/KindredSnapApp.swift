@@ -13,6 +13,10 @@ struct KindredSnapApp: App {
                 .preferredColorScheme(.light)
                 // kindredsnap://signed-out closes the Issuer's sign-out sheet; the session is already gone here
                 .onOpenURL { url in if url.host == "signed-out" { app.generation += 1 } }
+                #if DEBUG
+                // UI tests only: open a screen by its web path (Debug builds; never in Release)
+                .task { if let path = ProcessInfo.processInfo.environment["SNAP_OPEN"] { app.open(path) } }
+                #endif
         }
     }
 }
