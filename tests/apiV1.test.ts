@@ -262,7 +262,17 @@ describe("home", () => {
     as(null);
     const { body } = await bodyOf(await homeGet());
     expect(body.signedIn).toBe(false);
+    expect(body.demoOnly).toBe(process.env.EXTRACTOR !== "gemini");
     expect(body.preview.billLine.chargeCents).toBeGreaterThan(0);
     expect(body.preview.estimate.cents).toBeGreaterThan(0);
+  });
+});
+
+describe("the app's sign-out return", () => {
+  it("sends the sheet to the app's fixed callback, and nothing else", async () => {
+    const { GET } = await import("@/app/app/signed-out/route");
+    const res = GET();
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("kindredsnap://signed-out");
   });
 });

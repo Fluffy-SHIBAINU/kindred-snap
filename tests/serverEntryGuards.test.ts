@@ -35,6 +35,7 @@ const PUBLIC: Record<string, string> = {
   // The iPhone app's JSON (/api/v1): the case routes call signedOut (401) and then the web's own action or loader.
   "src/app/api/v1/home/route.ts#GET": "the landing preview's synthetic fixture figures and whether a session is present",
   "src/app/api/v1/session/route.ts#POST": "redeems a one-time sign-in code with its PKCE verifier; no case is read",
+  "src/app/app/signed-out/route.ts#GET": "sends the app's sign-out sheet to its fixed callback; reads and writes nothing",
   "src/app/app/signed-in/route.ts#GET": "issues a one-time sign-in code for the request's own verified session; no case is read",
 };
 

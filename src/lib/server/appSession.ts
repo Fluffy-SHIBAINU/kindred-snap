@@ -13,6 +13,8 @@ export const CODE_PREFIX = "app_code_";
 export const CODE_TTL_MS = 60_000;
 /** The app's callback. Fixed here: no request value ever names where the code goes. */
 export const APP_CALLBACK = "kindredsnap://signed-in";
+/** Where the app's sign-out sheet ends (src/app/app/signed-out). */
+export const APP_SIGNED_OUT = "kindredsnap://signed-out";
 
 const B64URL = /^[A-Za-z0-9_-]+$/;
 /** S256 of a verifier: 32 bytes, base64url without padding. */
