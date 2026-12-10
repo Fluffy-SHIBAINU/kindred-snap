@@ -93,7 +93,11 @@ describe("where the variable is set", () => {
 
   it("no tracked file sets it outside the Playwright config: no env file, no Vercel or CI config", () => {
     const files = execFileSync("git", ["grep", "-l", "KINDRED_AUTH_BYPASS"], { encoding: "utf8" }).trim().split("\n");
-    const allowed = ["playwright.config.ts", "src/lib/server/kindred-auth.ts", "src/lib/server/supabaseAuth.ts", "tests/authBypass.test.ts"];
-    expect(files.filter((f) => !allowed.includes(f))).toEqual([]);
+    // the config sets it; the auth code reads it; CLAUDE.md documents it; unit tests stub or clear it per test
+    const allowed = (f: string) =>
+      ["playwright.config.ts", "src/lib/server/kindred-auth.ts", "src/lib/server/supabaseAuth.ts", "CLAUDE.md"].includes(f) || /^tests\/[\w.-]+\.test\.ts$/.test(f);
+    expect(files.filter((f) => !allowed(f))).toEqual([]);
+    // and none of the places a deployment reads it from
+    expect(files.filter((f) => /^\.env|vercel\.(json|ts)$|^\.github\/|next\.config|package\.json/.test(f))).toEqual([]);
   });
 });
