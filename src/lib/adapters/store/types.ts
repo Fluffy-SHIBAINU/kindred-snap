@@ -10,6 +10,9 @@ export type Collection<T> = {
 export type Meta = {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<void>;
+  delete(key: string): Promise<void>;
+  /** Every key starting with `prefix`, with its value. */
+  list(prefix: string): Promise<Array<[string, string]>>;
 };
 
 /**

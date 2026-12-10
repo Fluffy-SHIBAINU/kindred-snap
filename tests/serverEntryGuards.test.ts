@@ -17,7 +17,7 @@ const ROOT = process.cwd();
 
 // caseAccess, canOpenCase: src/lib/server/access.ts. requireStaff, currentRole: src/lib/server/auth.ts.
 // gated: the file-local DEMO_CONTROLS check in src/app/demo/actions.ts.
-const GUARDS = ["caseAccess", "requireViewer", "requireStaff", "currentRole", "gated", "canOpenCase"];
+const GUARDS = ["caseAccess", "requireViewer", "signedOut", "requireStaff", "currentRole", "gated", "canOpenCase"];
 const GUARD_CALL = new RegExp(`\\b(${GUARDS.join("|")})\\s*\\(`);
 
 const HTTP = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -32,6 +32,10 @@ const PUBLIC: Record<string, string> = {
   "src/app/private/[[...rest]]/route.ts#HEAD": "private mode was removed: redirects to Home and reads nothing",
   "src/app/private/[[...rest]]/route.ts#POST": "private mode was removed: redirects to Home and reads nothing",
   "src/app/healthz/route.ts#GET": "health check: returns ok and the deployed commit only",
+  // The iPhone app's JSON (/api/v1): the case routes call signedOut (401) and then the web's own action or loader.
+  "src/app/api/v1/home/route.ts#GET": "the landing preview's synthetic fixture figures and whether a session is present",
+  "src/app/api/v1/session/route.ts#POST": "redeems a one-time sign-in code with its PKCE verifier; no case is read",
+  "src/app/app/signed-in/route.ts#GET": "issues a one-time sign-in code for the request's own verified session; no case is read",
 };
 
 // Floors: today's counts on main. Whoever moves, merges or deletes one of these files updates the floor in the same PR.

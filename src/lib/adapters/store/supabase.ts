@@ -6,7 +6,7 @@ import type { Collection, Meta, Store } from "./types";
 const noMemoFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? new AbortController().signal });
 
 type Result = PromiseLike<{ data: unknown; error: { message: string } | null }>;
-type Query = Result & { eq(column: string, value: unknown): Query; order(column: string, opts?: { ascending?: boolean }): Query };
+type Query = Result & { eq(column: string, value: unknown): Query; like(column: string, pattern: string): Query; order(column: string, opts?: { ascending?: boolean }): Query };
 /** The slice of the supabase-js client the store uses, so tests can pass a fake. */
 export type SupabaseLike = {
   from(table: string): {
@@ -99,6 +99,12 @@ export class SupabaseStore implements Store {
     this.meta = {
       get: async (key) => (await run<Row[]>("meta", db.from("meta").select("value").eq("key", key)))?.[0]?.value as string | undefined,
       set: async (key, value) => void (await run("meta", db.from("meta").upsert({ key, value }))),
+      delete: async (key) => void (await run("meta", db.from("meta").delete().eq("key", key))),
+      // "_" is a LIKE wildcard, so the match is narrowed again here to the literal prefix
+      list: async (prefix) =>
+        ((await run<Row[]>("meta", db.from("meta").select("key,value").like("key", prefix + "%"))) ?? [])
+          .map((r) => [String(r.key), String(r.value)] as [string, string])
+          .filter(([k]) => k.startsWith(prefix)),
     };
   }
 

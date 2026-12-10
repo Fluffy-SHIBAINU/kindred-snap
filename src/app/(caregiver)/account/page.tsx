@@ -3,16 +3,14 @@ import { CaseTile } from "@/components/snap/CaseTile";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
-import { ownCases, requireViewer } from "@/lib/server/access";
-import { getServerStore } from "@/lib/server/store";
+import { accountScreen } from "@/lib/server/screens";
 
 /** The account's cases are read per request. */
 export const instant = false;
 
 /** Account: the signed-in account's newest case. Signed out goes to sign-in and back here. */
 export default async function AccountPage() {
-  const viewer = await requireViewer("/account");
-  const [latest] = await ownCases(await getServerStore(), viewer);
+  const { latest } = await accountScreen();
 
   return (
     <div className="flex flex-col gap-4 px-6 pb-4">

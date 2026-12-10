@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { ActionBar } from "@/components/snap/ActionBar";
 import { Field } from "@/components/snap/Field";
 import { FlowRow } from "@/components/snap/FlowSteps";
@@ -8,9 +7,7 @@ import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TILE_CLASS } from "@/components/snap/classes";
 import { UploadForm } from "@/components/snap/UploadForm";
 import { flowStep } from "@/lib/motion";
-import { caseAccess } from "@/lib/server/access";
-import { firstName, hrefFor } from "@/lib/server/cases";
-import { parseWalkHints } from "@/lib/server/walk";
+import { incomeScreen } from "@/lib/server/screens";
 import { addIncomeDocument, setIncomeAndStart } from "./actions";
 
 /** The server action runs the whole investigation (four 400ms pauses plus work) inside the request. */
@@ -20,25 +17,10 @@ export const instant = false;
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-const ERRORS: Record<string, string> = {
-  income: "Enter the yearly income as a number, like 37,560.",
-  household: "Enter how many people live in the home, from 1 to 20.",
-  document: "We couldn't read an income figure from that document. Type the amount instead.",
-};
-
 /** Mock M02: income once, household size, the consent sentence, "Start the case". */
 export default async function IncomePage({ params, searchParams }: Props) {
   const { id } = await params;
-  const sp = await searchParams;
-  const error = typeof sp.error === "string" ? sp.error : undefined;
-  const hints = parseWalkHints(sp);
-  const { c } = await caseAccess(id, hints);
-  if (c.state !== "created") redirect(hrefFor(c, hints));
-
-  const first = firstName(c.patientName);
-  // the demo fixture arrives prefilled so the video never types a number; a document fills it too
-  const income = c.income ? (c.income.annualCents / 100).toLocaleString("en-US") : c.fixtureKey === "main" ? "37,560" : "";
-  const household = String(c.income?.householdSize ?? 1);
+  const { firstName: first, income, household, error, code } = await incomeScreen(id, await searchParams);
 
   return (
     <>
@@ -46,7 +28,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
         <FlowRow step={flowStep("income")} />
         <h1 className="my-1">Your Income</h1>
         <p role="status" className={"mt-1 text-sm" + (error ? "" : " hidden")}>
-          {error ? (ERRORS[error] ?? "Something was missing. Check the fields and try again.") : ""}
+          {error ?? ""}
         </p>
         <Field
           id="income"
@@ -79,7 +61,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
       </div>
       <ActionBar>
         <PrimaryAction form="income-form">Start the case</PrimaryAction>
-        <TalkToPerson code={c.code} />
+        <TalkToPerson code={code} />
       </ActionBar>
     </>
   );

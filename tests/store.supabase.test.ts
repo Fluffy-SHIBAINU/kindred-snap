@@ -17,12 +17,14 @@ function fakeClient() {
       : (k.endsWith("_at") || k === "at") && typeof v === "string" ? v.replace(".000Z", "+00:00") : v]));
   function query(table: string, rows: () => Row[], onRun?: (matched: Row[]) => void) {
     const filters: [string, unknown][] = [];
+    const likes: [string, string][] = [];
     let orderBy: string | undefined;
     const q = {
       eq(c: string, v: unknown) { filters.push([c, v]); return q; },
+      like(c: string, pattern: string) { likes.push([c, pattern]); return q; },
       order(c: string) { orderBy = c; return q; },
       then<A = Res, B = never>(ok?: ((r: Res) => A | PromiseLike<A>) | null, fail?: ((e: unknown) => B | PromiseLike<B>) | null) {
-        let out = rows().filter((r) => filters.every(([c, v]) => r[c] === v));
+        let out = rows().filter((r) => filters.every(([c, v]) => r[c] === v) && likes.every(([c, p]) => String(r[c]).startsWith(p.replace(/%$/, ""))));
         if (orderBy) out = [...out].sort((a, b) => Number(a[orderBy!]) - Number(b[orderBy!]));
         onRun?.(out);
         return Promise.resolve<Res>({ data: out.map(wire), error: null }).then(ok, fail);
@@ -107,6 +109,20 @@ describe("supabase store (fake client)", () => {
     expect(await store.meta.get("demo_clock_offset_ms")).toBeUndefined();
     await store.meta.set("demo_clock_offset_ms", "1036800000");
     await store.meta.set("demo_clock_offset_ms", "5");
+    expect(await store.meta.get("demo_clock_offset_ms")).toBe("5");
+  });
+
+  it("lists meta by literal prefix and deletes one key", async () => {
+    const { client } = fakeClient();
+    const store = new SupabaseStore(client);
+    await store.meta.set("app_code_a", "1");
+    await store.meta.set("app_code_b", "2");
+    await store.meta.set("appXcode_c", "3"); // "_" is a LIKE wildcard: the literal prefix must still exclude this
+    await store.meta.set("demo_clock_offset_ms", "5");
+    expect((await store.meta.list("app_code_")).sort()).toEqual([["app_code_a", "1"], ["app_code_b", "2"]]);
+    await store.meta.delete("app_code_a");
+    expect(await store.meta.get("app_code_a")).toBeUndefined();
+    expect(await store.meta.list("app_code_")).toEqual([["app_code_b", "2"]]);
     expect(await store.meta.get("demo_clock_offset_ms")).toBe("5");
   });
 

@@ -75,6 +75,16 @@ describe("memory store", () => {
     expect(await store.meta.get("demo_clock_offset_ms")).toBe("1036800000");
   });
 
+  it("lists meta by prefix and deletes one key", async () => {
+    const store = new MemoryStore();
+    await store.meta.set("app_code_a", "1");
+    await store.meta.set("other", "2");
+    expect(await store.meta.list("app_code_")).toEqual([["app_code_a", "1"]]);
+    await store.meta.delete("app_code_a");
+    expect(await store.meta.list("app_code_")).toEqual([]);
+    expect(await store.meta.get("other")).toBe("2");
+  });
+
   it("deleteCaseData removes personal data but keeps the audit log and a tombstone", async () => {
     const store = new MemoryStore();
     await fill(store);
