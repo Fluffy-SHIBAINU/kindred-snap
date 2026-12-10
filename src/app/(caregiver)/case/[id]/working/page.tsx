@@ -37,7 +37,7 @@ export default async function WorkingPage({ params, searchParams }: Props) {
   const error = typeof sp.error === "string" ? sp.error : undefined;
   const hints = parseWalkHints(sp);
   const q = walkSuffix(id, hints);
-  const { store, c, guest } = await caseAccess(id, hints);
+  const { store, c } = await caseAccess(id, hints);
 
   const steps = c.steps.length ? c.steps : buildSteps(c.state);
   const current = steps.find((s) => s.status === "active" || s.status === "needs_you");
@@ -54,9 +54,9 @@ export default async function WorkingPage({ params, searchParams }: Props) {
   const next = screenFor(c.state) === "/working" ? null : hrefFor(c, hints);
 
   let body: ReactNode;
-  if (c.state === "needs_notice") body = <NeedsNotice c={c} feed={feed} notice={notice} guest={guest} />;
-  else if (c.state === "connector_unavailable") body = <ConnectorUnavailable c={c} feed={feed} notice={notice} guest={guest} />;
-  else if (c.state === "needs_review") body = <NeedsReview c={c} findings={await store.findingsFor(id)} q={q} guest={guest} />;
+  if (c.state === "needs_notice") body = <NeedsNotice c={c} feed={feed} notice={notice} />;
+  else if (c.state === "connector_unavailable") body = <ConnectorUnavailable c={c} feed={feed} notice={notice} />;
+  else if (c.state === "needs_review") body = <NeedsReview c={c} findings={await store.findingsFor(id)} q={q} />;
   else {
     body = (
       <>
@@ -73,7 +73,7 @@ export default async function WorkingPage({ params, searchParams }: Props) {
           {feed}
         </div>
         <ActionBar>
-          <TalkToPerson code={c.code} guest={guest} />
+          <TalkToPerson code={c.code} />
           {c.state === "ready_to_send" && <TextAction href={`/case/${id}/result${q}`}>Preview the result</TextAction>}
         </ActionBar>
       </>
@@ -101,10 +101,10 @@ function BillLine({ c }: { c: Case }) {
   );
 }
 
-type VariantProps = { c: Case; feed: ReactNode; notice: ReactNode; guest: boolean };
+type VariantProps = { c: Case; feed: ReactNode; notice: ReactNode };
 
 /** Mock E02: Medicare has no notice for this visit, so nothing is judged until one arrives. */
-function NeedsNotice({ c, feed, notice, guest }: VariantProps) {
+function NeedsNotice({ c, feed, notice }: VariantProps) {
   return (
     <>
       <div className="flex flex-col gap-4 px-6 pb-4">
@@ -126,14 +126,14 @@ function NeedsNotice({ c, feed, notice, guest }: VariantProps) {
           <input type="hidden" name="caseId" value={c.id} />
           <TextAction type="submit">Connect Medicare</TextAction>
         </form>
-        <TalkToPerson code={c.code} guest={guest} />
+        <TalkToPerson code={c.code} />
       </ActionBar>
     </>
   );
 }
 
 /** Mock E05: the synthetic connector is down; the paper notice continues the case now, or the caregiver waits. */
-function ConnectorUnavailable({ c, feed, notice, guest }: VariantProps) {
+function ConnectorUnavailable({ c, feed, notice }: VariantProps) {
   return (
     <>
       <div className="flex flex-col gap-4 px-6 pb-4">
@@ -160,14 +160,14 @@ function ConnectorUnavailable({ c, feed, notice, guest }: VariantProps) {
           <input type="hidden" name="caseId" value={c.id} />
           <button type="submit" className={TEXT_CLASS}>Wait and try later</button>
         </form>
-        <TalkToPerson code={c.code} guest={guest} />
+        <TalkToPerson code={c.code} />
       </ActionBar>
     </>
   );
 }
 
 /** Mock E04: a finding needs a billing specialist; the evidence is shown, nothing is asked of the hospital. */
-function NeedsReview({ c, findings, q, guest }: { c: Case; findings: Finding[]; q: string; guest: boolean }) {
+function NeedsReview({ c, findings, q }: { c: Case; findings: Finding[]; q: string }) {
   const open = findings.filter((f) => f.requiresReview && !f.staffStatus);
   return (
     <>
@@ -187,7 +187,7 @@ function NeedsReview({ c, findings, q, guest }: { c: Case; findings: Finding[]; 
       </div>
       <ActionBar>
         <PrimaryAction href={`/case/${c.id}${q}`}>Back to my case</PrimaryAction>
-        <TalkToPerson code={c.code} guest={guest} />
+        <TalkToPerson code={c.code} />
       </ActionBar>
     </>
   );

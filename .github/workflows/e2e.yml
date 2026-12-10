@@ -1,8 +1,9 @@
 name: E2E
 
-# Runs `npm run e2e`: `next build`, then the Playwright specs in chromium and webkit.
-# No secrets are needed: playwright.config.ts starts the server on the memory store and the fixture readers.
-# Not a required check: smoke.spec.ts asserts page copy that the redesign may change.
+# Runs `npm run e2e`: `next build`, then the Playwright specs: signed out on that build in chromium and webkit, signed in
+# on a `next dev` server (127.0.0.1:3102) with the stand-in session that playwright.config.ts alone sets, in chromium.
+# No secrets are needed: both servers run on the memory store and the fixture readers.
+# Not a required check: the specs assert page copy that the redesign may change.
 on:
   pull_request:
   # main only: a pull request branch is covered by pull_request, so it does not run twice.

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { buildSteps } from "@/lib/progress";
-import { newCaseOwner } from "@/lib/server/access";
+import { requireViewer } from "@/lib/server/access";
 import { extractDocument, fieldValue, fixtureKeyOf, newCaseCode, now, storeDocument, uploadFrom } from "@/lib/server/cases";
 import { getServerStore } from "@/lib/server/store";
 import { newWalkId } from "@/lib/server/walk";
@@ -12,8 +12,8 @@ const unreadableHref =(reason: string) => "/snap?unreadable=" + encodeURICompone
 
 /** The bill photo (or the demo bill) becomes a new case in `created`; an unreadable photo re-shows /snap with the reason. */
 export async function createCaseFromUpload(formData: FormData): Promise<void> {
-  // this browser owns the case it starts; the cookie is set here because the pages that follow cannot write one
-  const ownerId = await newCaseOwner();
+  // the signed-in account owns the case it starts; signed out goes to sign-in and back to /snap
+  const ownerId = (await requireViewer("/snap")).id;
   // the demo bill is a walk case: it materialises from fixtures, for this owner, on whichever instance serves the next page
   if (formData.get("demo") === "main") redirect(`/case/${newWalkId()}/income`);
   const up = await uploadFrom(formData);

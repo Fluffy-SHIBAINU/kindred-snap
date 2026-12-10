@@ -1,0 +1,32 @@
+// Signed out, on the production build: Home and Sign in are open; every case entry point sends to sign-in and back.
+// Redirects are read, not followed: following one would leave this machine for id.kindred-ai.dev.
+import { expect, test } from "@playwright/test";
+
+const ENTRY_POINTS = ["/snap", "/sample", "/practice-bill", "/account", "/resume", "/case/demo/result", "/case/walk-ABC234/result?income=3756000&hh=1"];
+
+test("Home shows, with Sign in", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2F");
+});
+
+for (const path of ENTRY_POINTS) {
+  test(`${path} sends to sign-in and back`, async ({ request }) => {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.status()).toBe(303);
+    const to = new URL(res.headers()["location"], "http://localhost:3100");
+    expect(to.pathname).toBe("/sign-in");
+    expect(to.searchParams.get("next")).toBe(path);
+    // nothing of a case in the answer
+    expect(await res.text()).not.toMatch(/SNAP-[A-Z0-9]{6}|Dorothy|Riverbend/);
+  });
+}
+
+test("an old snap_visitor cookie opens nothing", async ({ request }) => {
+  const headers = { cookie: "snap_visitor=11111111-1111-4111-8111-111111111111" };
+  for (const path of ["/resume", "/account", "/case/demo/result"]) {
+    const res = await request.get(path, { maxRedirects: 0, headers });
+    expect(res.status()).toBe(303);
+    expect(new URL(res.headers()["location"], "http://localhost:3100").pathname).toBe("/sign-in");
+  }
+});

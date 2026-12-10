@@ -9,7 +9,8 @@ const ELSEWHERE = "https://csp-probe.invalid/";
 type Reports = { violations: string[] };
 
 // `/staff` is closed on this server (no staff bypass in production mode), so what loads there is its not-available page
-for (const path of ["/", "/snap", "/staff"]) {
+// `/snap` needs sign-in now; this server has nobody signed in, so it answers with a redirect and is not loaded here
+for (const path of ["/", "/staff"]) {
   test(`${path} loads with no policy violation, and a fetch to another origin is blocked`, async ({ page }) => {
     // a refused load is reported twice: as an event on the page and as a console message
     await page.addInitScript(() => {

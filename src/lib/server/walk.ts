@@ -26,7 +26,7 @@ export const newWalkId = () => "walk-" + Array.from(crypto.getRandomValues(new U
 /** The income the sample case is shown with: the demo patient's 75% tier. */
 export const SAMPLE_INCOME: WalkHints = { incomeCents: 3756000, householdSize: 1 };
 
-/** A new private copy of the sample case for one visitor, at `screen`; the shared `demo` case is never handed out to send. */
+/** A new private copy of the sample case for one account, at `screen`; the shared `demo` case is never handed out to send. */
 export const sampleCaseHref = (screen: "result" | "done" = "result", h: WalkHints = {}) =>
   `/case/${newWalkId()}/${screen}${walkQuery({ ...SAMPLE_INCOME, ...h })}`;
 

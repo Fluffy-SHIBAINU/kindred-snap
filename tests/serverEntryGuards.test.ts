@@ -17,20 +17,17 @@ const ROOT = process.cwd();
 
 // caseAccess, canOpenCase: src/lib/server/access.ts. requireStaff, currentRole: src/lib/server/auth.ts.
 // gated: the file-local DEMO_CONTROLS check in src/app/demo/actions.ts.
-const GUARDS = ["caseAccess", "requireStaff", "currentRole", "gated", "canOpenCase"];
+const GUARDS = ["caseAccess", "requireViewer", "requireStaff", "currentRole", "gated", "canOpenCase"];
 const GUARD_CALL = new RegExp(`\\b(${GUARDS.join("|")})\\s*\\(`);
 
 const HTTP = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
 /** Entries that need no guard, keyed path#NAME: none of them reads or changes a case or staff data. */
 const PUBLIC: Record<string, string> = {
-  "src/app/(caregiver)/snap/actions.ts#createCaseFromUpload": "starts a new case owned by this browser; there is no existing case to check",
-  "src/app/sample/route.ts#GET": "mints a fresh owner and redirects to that browser's own copy of the synthetic sample case",
   "src/app/sign-in/actions.ts#sendCode": "sign-in step 1: emails a one-time code to whoever asks",
   "src/app/sign-in/actions.ts#verifyCode": "sign-in step 2: checks the code; Supabase decides",
   "src/app/auth/callback/route.ts#GET": "sign-in email link: exchanges the code for a session",
   "src/app/sign-in/route.ts#GET": "redirects to Kindred ID's Google login, or back to a checked Snap path when already signed in",
-  "src/app/practice-bill/route.ts#GET": "downloads the synthetic practice bill fixture",
   "src/app/private/[[...rest]]/route.ts#GET": "private mode was removed: redirects to Home and reads nothing",
   "src/app/private/[[...rest]]/route.ts#HEAD": "private mode was removed: redirects to Home and reads nothing",
   "src/app/private/[[...rest]]/route.ts#POST": "private mode was removed: redirects to Home and reads nothing",

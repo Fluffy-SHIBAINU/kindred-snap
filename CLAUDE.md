@@ -65,4 +65,5 @@ docs/BUILD.md            the phased build runbook; docs/build/STATUS.md the trac
 - Design-canvas artboards (`docs/mocks/*.dc.html`) render standalone without their runtime; `{{holes}}` and `<dc-import>` fill only on the canvas.
 - `next/font` has no fallback metrics for Atkinson Hyperlegible Mono; `adjustFontFallback: false` is set on purpose.
 - The repository is public. Never add private data, keys or real patient documents.
+- Every case entry point needs Google sign-in: `src/proxy.ts` sends a signed-out page visit to `/sign-in`, and `requireViewer` / `caseAccess` refuse in code. There is no guest access. `KINDRED_AUTH_BYPASS` is set only for the Playwright `next dev` server on 127.0.0.1:3102 (signed-in specs in `tests/e2e/signed-in/`); a production build ignores it.
 - The public mock gallery is published by `.github/workflows/pages.yml` from `docs/`, without submodules (the private one broke the built-in Pages build); a claim that the gallery is updated must be checked by fetching it.

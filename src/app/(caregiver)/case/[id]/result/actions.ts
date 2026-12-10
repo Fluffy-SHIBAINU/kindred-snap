@@ -2,15 +2,15 @@
 
 import { redirect } from "next/navigation";
 import { approveAndSend, closeCase, DEMO_CASE_ID, demoClockFor } from "@/lib/caseFlow";
-import { caseAccess, newCaseOwner } from "@/lib/server/access";
+import { caseAccess, requireViewer } from "@/lib/server/access";
 import { demoControlsEnabled } from "@/lib/server/flags";
 import { isWalkId, sampleCaseHref, walkQuery, type WalkHints } from "@/lib/server/walk";
 
 /** "Draft the letters and send": the one approval, then every draft is sent (simulated) and the case is `sent`. */
 export async function approveAndSendAction(id: string, hints: WalkHints = {}): Promise<void> {
   if (id === DEMO_CASE_ID && !demoControlsEnabled()) {
-    // the shared sample is never sent by a visitor (an old link to /case/demo): the send lands on a private copy, owned by this browser; the /demo video controls keep it
-    await newCaseOwner();
+    // the shared sample is never sent from the caregiver screens (an old link to /case/demo): the send lands on the account's own copy; the /demo video controls keep it
+    await requireViewer(`/case/${DEMO_CASE_ID}/result`);
     redirect(sampleCaseHref("done", { sent: true }));
   }
   if (isWalkId(id)) {

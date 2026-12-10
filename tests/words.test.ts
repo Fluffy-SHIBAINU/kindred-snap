@@ -5,19 +5,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import AccountPage from "@/app/(caregiver)/account/page";
 import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { FlowSteps } from "@/components/snap/FlowSteps";
-import { accountOwnerIds } from "@/lib/server/access";
 import { getServerStore } from "@/lib/server/store";
 import type { Case } from "@/lib/types";
 
 const auth = vi.hoisted(() => ({ session: null as object | null, viewer: null as { id: string; role: "helper" } | null }));
-const jar = vi.hoisted(() => ({ visitor: undefined as string | undefined }));
-
 vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    get: (name: string) => (name === "snap_visitor" && jar.visitor ? { name, value: jar.visitor } : undefined),
-    getAll: () => [],
-    set: () => {},
-  }),
+  cookies: async () => ({ get: () => undefined, getAll: () => [], set: () => {} }),
+  headers: async () => new Headers({ host: "snap.kindred-ai.dev" }),
 }));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 vi.mock("@/lib/server/supabaseAuth", () => ({
@@ -77,7 +71,6 @@ describe("preview sentence", () => {
   });
 });
 
-const VISITOR = "11111111-2222-4333-8444-555555555555";
 
 function ownedCase(id: string, ownerId: string, updatedAt: string, deletedAt?: string): Case {
   return {
@@ -99,10 +92,11 @@ describe("Account", () => {
   beforeEach(() => {
     auth.session = null;
     auth.viewer = null;
-    jar.visitor = undefined;
   });
 
-  it("hides Sign In when sign-in is not configured", async () => {
+  it("has no Sign In of its own: a signed-out visit never reaches it", async () => {
+    auth.viewer = { id: "acct-signed-in", role: "helper" };
+    auth.session = {};
     const html = await renderAccount();
     expect(html).toContain("Find Your Case");
     expect(html).toContain("No case on this phone yet.");
@@ -117,26 +111,14 @@ describe("Account", () => {
     expect(html).not.toContain("No case on this phone yet.");
   });
 
-  it("shows the tile for a case this browser started as a guest", async () => {
-    auth.viewer = { id: "acct-user-2", role: "helper" };
-    jar.visitor = VISITOR;
-    const visitor = (await accountOwnerIds()).find((id) => id !== "acct-user-2");
-    expect(visitor).toBeTruthy();
-    await (await getServerStore()).cases.put(ownedCase("acct-visitor-case", visitor!, "2026-12-02T00:00:00.000Z"));
-    const html = await renderAccount();
-    expect(html).toContain("acct-visitor-case");
-    expect(html).not.toContain("No case on this phone yet.");
-  });
-
   it("shows the empty card when a signed-in person has no case", async () => {
     auth.viewer = { id: "acct-empty", role: "helper" };
     const html = await renderAccount();
     expect(html).toContain("No case on this phone yet.");
   });
 
-  it("shows the empty card when signed out with no case", async () => {
-    const html = await renderAccount();
-    expect(html).toContain("No case on this phone yet.");
+  it("sends a signed-out visit to sign-in, back to Account", async () => {
+    await expect(AccountPage()).rejects.toMatchObject({ digest: expect.stringContaining(";/sign-in?next=%2Faccount;") });
   });
 
   it("hides a deleted case", async () => {
@@ -147,12 +129,13 @@ describe("Account", () => {
     expect(html).toContain("No case on this phone yet.");
   });
 
-  it("hides another visitor's case", async () => {
+  it("hides another account's case, and an old guest case", async () => {
     auth.viewer = { id: "acct-mine", role: "helper" };
-    jar.visitor = "22222222-3333-4444-8555-666666666666";
-    await (await getServerStore()).cases.put(ownedCase("acct-other-case", "visitor:someone-else", "2026-12-05T00:00:00.000Z"));
+    await (await getServerStore()).cases.put(ownedCase("acct-other-case", "kindred:someone-else", "2026-12-05T00:00:00.000Z"));
+    await (await getServerStore()).cases.put(ownedCase("acct-guest-case", "visitor:someone-else", "2026-12-05T00:00:00.000Z"));
     const html = await renderAccount();
     expect(html).not.toContain("acct-other-case");
+    expect(html).not.toContain("acct-guest-case");
     expect(html).toContain("No case on this phone yet.");
   });
 });
