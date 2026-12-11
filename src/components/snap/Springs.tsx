@@ -6,7 +6,7 @@ import { SPRINGS } from "@/lib/springs";
 const PRESSABLE = "button, a[href], label.motion-lift, summary";
 const REDUCE = "(prefers-reduced-motion: reduce)";
 
-type Animate = typeof import("motion").animate;
+type Animate = typeof import("./springAnimate").animate;
 
 /**
  * The springs CSS cannot do: a press and its release, and a disclosure's chevron, each picked up mid-way by the next
@@ -65,7 +65,7 @@ export function Springs() {
     document.addEventListener("click", turn, true);
 
     const load = () =>
-      import("motion").then((m) => {
+      import("./springAnimate").then((m) => {
         if (!live) return;
         animate = m.animate;
         document.documentElement.dataset.springs = "";
