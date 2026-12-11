@@ -19,7 +19,7 @@ export default async function AccountPage() {
         <CaseTile c={latest} />
       ) : (
         <div className="flex flex-col gap-3 rounded-card border border-rule bg-glass p-5 shadow-card">
-          <p>No case on this phone yet.</p>
+          <p>No case yet.</p>
           <PrimaryAction href="/snap">Snap a bill</PrimaryAction>
         </div>
       )}
