@@ -340,6 +340,16 @@ describe("user A, the owner", () => {
     expect((await store.audit("case-ready")).find((e) => e.action === "case.deleted")).toMatchObject({ actor: OWNER });
   });
 
+  it("a second Send, from a result screen the case has left, moves on to where the case is and sends nothing", async () => {
+    expect(await outcome(() => approveAndSendAction("case-ready"))).toBe("redirect:/case/case-ready/done");
+    const audit = (await store.audit("case-ready")).length;
+    expect(await outcome(() => approveAndSendAction("case-ready"))).toBe("redirect:/case/case-ready/done");
+    expect((await store.audit("case-ready")).length).toBe(audit);
+    // not yet investigated: Send sends nothing and goes to the screen the case is at
+    expect(await outcome(() => approveAndSendAction("case-new"))).toBe("redirect:/case/case-new/income");
+    expect(await stateOf("case-new")).toBe("created");
+  });
+
   it("owns the case they start, and B cannot reach it", async () => {
     const id = /walk-[A-Za-z0-9]{6}/.exec(await outcome(() => createCaseFromUpload(form({ demo: "main" }))))![0];
     expect(jar.size).toBe(0); // no cookie is written
