@@ -20,8 +20,9 @@ struct SwipeBack: UIViewControllerRepresentable {
             super.init(nibName: nil, bundle: nil)
         }
         required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-        override func didMove(toParent parent: UIViewController?) {
-            super.didMove(toParent: parent)
+        // the stack's controller is reachable once Home is on screen, not when this probe is first added
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
             if let nav = navigationController { coordinator.attach(nav) }
         }
     }

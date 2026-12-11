@@ -12,7 +12,7 @@ struct RootView: View {
             HomeView()
                 .background(SwipeBack { app.back() })
                 .navigationDestination(for: Route.self) { route in
-                    screen(route).toolbar(.hidden, for: .navigationBar)
+                    screen(route).toolbar(.hidden, for: .navigationBar).environment(\.screenRoute, route)
                 }
         }
         .tint(Palette.gold)

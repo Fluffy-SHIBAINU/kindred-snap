@@ -6,13 +6,21 @@ enum LoadState<T: Equatable>: Equatable {
     case failed(APIError)
 }
 
+extension EnvironmentValues {
+    /// The route of the screen a view belongs to; nil on Home.
+    @Entry var screenRoute: Route? = nil
+}
+
 /// Loads one screen's JSON and shows it, or the loading, offline, error, not-found or signed-out state in its place.
-/// A `{next}` answer replaces this screen with the one the server names, as the web's redirect does.
+/// A `{next}` answer replaces this screen with the one the server names, as the web's redirect does. A screen that is
+/// not on top yet (it loads as a swipe back starts to show it) holds the answer until the swipe has landed on it.
 struct Loader<T: Equatable, Content: View>: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.screenRoute) private var route
     let load: () async throws -> Reply<T>
     @ViewBuilder let content: (T, _ reload: @escaping () async -> Void) -> Content
     @State private var state: LoadState<T> = .loading
+    @State private var held: String?
 
     var body: some View {
         Group {
@@ -24,13 +32,19 @@ struct Loader<T: Equatable, Content: View>: View {
             }
         }
         .task(id: app.generation) { await reload() }
+        .onChange(of: app.path.last) { _, top in
+            guard let next = held, top == route else { return }
+            held = nil
+            app.open(next, replace: true)
+        }
     }
 
     func reload() async {
         do {
             switch try await load() {
             case .value(let v): state = .loaded(v)
-            case .next(let next): app.open(next, replace: true)
+            case .next(let next):
+                if route == nil || app.path.last == route { app.open(next, replace: true) } else { held = next }
             }
         } catch let error as APIError {
             if error == .unauthenticated { app.noteSignedOut() }
