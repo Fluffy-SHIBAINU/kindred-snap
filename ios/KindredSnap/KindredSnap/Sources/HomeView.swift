@@ -35,68 +35,71 @@ struct HomeView: View {
     private func page(_ home: HomeData) -> some View {
         let r = home.preview
         return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    SnapMark()
-                    Spacer()
-                    AccountLink()
-                    AccountButton()
-                }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .padding(.top, 20)
-
-                VStack(alignment: .leading, spacing: 20) {
-                    DemoNotice()
-                    RichText(rich: .text("Hospital Bills, Handled for ") + .accent("Your Parent."), base: .display, size: .xxxl, weight: 500)
-                        .tracking(-0.02 * TextSize.xxxl.points)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Photograph the bill and Medicare notice; it finds the gap and drafts the letter.").snapFont(.body, .lg)
-                    Text("Every finding shows the bill line it rests on, and the hospital's own assistance policy is quoted, not summarised.").snapFont().foregroundStyle(Palette.ink2)
-                    VStack(spacing: 10) {
-                        Button { app.open("/snap") } label: { Busy(label: "Snap a bill", icon: AnyView(CameraIcon(size: 22))) }.buttonStyle(.primary)
-                        Button { seeACase() } label: { Text("See a case") }
-                            .buttonStyle(.secondary)
-                            .disabled(runner.pending != nil)
-                        Button { Task { await downloadPracticeBill() } } label: {
-                            Text("Download a practice bill").snapFont(.body, .sm, weight: 600).underline().foregroundStyle(Palette.gold)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        }
-                        .buttonStyle(PlainPress())
-                        if let m = runner.message { Text(m).snapFont(.body, .sm).foregroundStyle(Palette.ink) }
+            // the ground is the page's height and scrolls with it, as .home-ground is inset 0 over the web page
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 12) {
+                        SnapMark()
+                        Spacer()
+                        AccountLink()
+                        AccountButton()
                     }
-                }
-                .padding(.vertical, 32)
-                .modifier(RiseOnce())
-
-                ResultPreview(r: r)
-                    .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x8C5A14, opacity: 0.12), radius: 15, y: 12))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
-
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("How a Case Moves").snapFont(.display, .xxxl, weight: 500, tracking: -0.018).accessibilityAddTraits(.isHeader)
-                    VStack(spacing: 16) {
-                        card(title: "Read It", text: "Snap reads every line of the hospital bill and keeps the exact text it rests on.") {
-                            Clipping(line: "\(r.billLine.n) \(r.billLine.code) \(r.billLine.description)", amount: Money.usd(r.billLine.chargeCents),
-                                     source: .text("Bill, line \(r.billLine.n), statement \(Dates.short(r.statementDate))"), tone: .flag, pulse: true, connect: r.policyMatched)
-                        }
-                        card(title: "Compare It", text: "Medicare's notice for the same visit says this item is included in the CT scan payment.") {
-                            Clipping(line: "\(r.msnLine.n) \(Self.withoutDate(r.msnLine.service))", amount: Money.usd(r.msnLine.youMayBeBilledCents),
-                                     source: .text("Medicare Summary Notice, line \(r.msnLine.n), you may be billed"), tone: .clear)
-                            RichText(rich: .text("The bill asks for ") + .figure(Money.usd(r.owesCents)) + .text(" where Medicare allows ") + .figure(Money.usd(r.allowedCents))
-                                + .text(", a gap of ") + .figure(Money.usd(r.billLine.chargeCents)) + .text(": this one line."), size: .sm, color: Palette.ink2)
-                        }
-                        card(title: "Resolve It", text: "You approve the letter before anything is sent, and the hospital's answer updates the case.") {
-                            MoneyBlock(cents: r.estimate.cents, kind: .estimated)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .padding(.top, 20)
+    
+                    VStack(alignment: .leading, spacing: 20) {
+                        DemoNotice()
+                        RichText(rich: .text("Hospital Bills, Handled for ") + .accent("Your Parent."), base: .display, size: .xxxl, weight: 500)
+                            .tracking(-0.02 * TextSize.xxxl.points)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Photograph the bill and Medicare notice; it finds the gap and drafts the letter.").snapFont(.body, .lg)
+                        Text("Every finding shows the bill line it rests on, and the hospital's own assistance policy is quoted, not summarised.").snapFont().foregroundStyle(Palette.ink2)
+                        VStack(spacing: 10) {
+                            Button { app.open("/snap") } label: { Busy(label: "Snap a bill", icon: AnyView(CameraIcon(size: 22))) }.buttonStyle(.primary)
+                            Button { seeACase() } label: { Text("See a case") }
+                                .buttonStyle(.secondary)
+                                .disabled(runner.pending != nil)
+                            Button { Task { await downloadPracticeBill() } } label: {
+                                Text("Download a practice bill").snapFont(.body, .sm, weight: 600).underline().foregroundStyle(Palette.gold)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            }
+                            .buttonStyle(PlainPress())
+                            if let m = runner.message { Text(m).snapFont(.body, .sm).foregroundStyle(Palette.ink) }
                         }
                     }
-                    .padding(.top, 32)
+                    .padding(.vertical, 32)
+                    .modifier(RiseOnce())
+    
+                    ResultPreview(r: r)
+                        .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x8C5A14, opacity: 0.12), radius: 15, y: 12))
+                        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+    
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("How a Case Moves").snapFont(.display, .xxxl, weight: 500, tracking: -0.018).accessibilityAddTraits(.isHeader)
+                        VStack(spacing: 16) {
+                            card(title: "Read It", text: "Snap reads every line of the hospital bill and keeps the exact text it rests on.") {
+                                Clipping(line: "\(r.billLine.n) \(r.billLine.code) \(r.billLine.description)", amount: Money.usd(r.billLine.chargeCents),
+                                         source: .text("Bill, line \(r.billLine.n), statement \(Dates.short(r.statementDate))"), tone: .flag, pulse: true, connect: r.policyMatched)
+                            }
+                            card(title: "Compare It", text: "Medicare's notice for the same visit says this item is included in the CT scan payment.") {
+                                Clipping(line: "\(r.msnLine.n) \(Self.withoutDate(r.msnLine.service))", amount: Money.usd(r.msnLine.youMayBeBilledCents),
+                                         source: .text("Medicare Summary Notice, line \(r.msnLine.n), you may be billed"), tone: .clear)
+                                RichText(rich: .text("The bill asks for ") + .figure(Money.usd(r.owesCents)) + .text(" where Medicare allows ") + .figure(Money.usd(r.allowedCents))
+                                    + .text(", a gap of ") + .figure(Money.usd(r.billLine.chargeCents)) + .text(": this one line."), size: .sm, color: Palette.ink2)
+                            }
+                            card(title: "Resolve It", text: "You approve the letter before anything is sent, and the hospital's answer updates the case.") {
+                                MoneyBlock(cents: r.estimate.cents, kind: .estimated)
+                            }
+                        }
+                        .padding(.top, 32)
+                    }
+                    .padding(.vertical, 96)
                 }
-                .padding(.vertical, 96)
+                .padding(.horizontal, 16)
+                SiteFooter().padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
-            SiteFooter().padding(.horizontal, 16)
+            .background(HomeGround())
         }
-        .background(HomeGround().ignoresSafeArea())
         .background(Palette.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
