@@ -31,6 +31,7 @@ const PUBLIC: Record<string, string> = {
   "src/app/private/[[...rest]]/route.ts#GET": "private mode was removed: redirects to Home and reads nothing",
   "src/app/private/[[...rest]]/route.ts#HEAD": "private mode was removed: redirects to Home and reads nothing",
   "src/app/private/[[...rest]]/route.ts#POST": "private mode was removed: redirects to Home and reads nothing",
+  "src/app/practice-bill/route.ts#GET": "downloads the synthetic practice bill fixture; reads no case (public, owner 2026-12-10)",
   "src/app/healthz/route.ts#GET": "health check: returns ok and the deployed commit only",
   // The iPhone app's JSON (/api/v1): the case routes call signedOut (401) and then the web's own action or loader.
   "src/app/api/v1/home/route.ts#GET": "the landing preview's synthetic fixture figures and whether a session is present",

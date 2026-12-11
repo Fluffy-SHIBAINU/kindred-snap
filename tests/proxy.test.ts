@@ -4,7 +4,7 @@ import { config, proxy } from "@/proxy";
 
 /** The sign-in front door: a signed-out visit to a case entry point goes to sign-in and back to the same path and query. */
 
-const ENTRY_POINTS = ["/snap", "/case/walk-ABC234/result?income=3756000&hh=1", "/case/abc", "/case/abc/done", "/account", "/resume", "/sample", "/practice-bill"];
+const ENTRY_POINTS = ["/snap", "/case/walk-ABC234/result?income=3756000&hh=1", "/case/abc", "/case/abc/done", "/account", "/resume", "/sample"];
 
 const call = (path: string, method = "GET", host = "snap.kindred-ai.dev") =>
   proxy(new NextRequest(`https://${host}${path}`, { method, headers: { host } }));
@@ -13,8 +13,8 @@ const passes = (res: Response) => res.headers.get("x-middleware-next") === "1";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("proxy", () => {
-  it("covers every case entry point and leaves Home, sign-in, staff and /demo alone", () => {
-    expect(config.matcher).toEqual(["/snap", "/case/:path*", "/account", "/resume", "/sample", "/practice-bill"]);
+  it("covers every case entry point and leaves Home, the practice bill, sign-in, staff and /demo alone", () => {
+    expect(config.matcher).toEqual(["/snap", "/case/:path*", "/account", "/resume", "/sample"]);
   });
 
   for (const path of ENTRY_POINTS) {
