@@ -1,0 +1,60 @@
+import XCTest
+@testable import KindredSnap
+
+final class RouteTests: XCTestCase {
+    func testPaths() {
+        XCTAssertEqual(Route.parse("/"), .home)
+        XCTAssertEqual(Route.parse("/snap"), .snap(unreadable: nil))
+        XCTAssertEqual(Route.parse("/snap?unreadable=Too%20dark"), .snap(unreadable: "Too dark"))
+        XCTAssertEqual(Route.parse("/resume?notfound=1"), .resume(query: "?notfound=1"))
+        XCTAssertEqual(Route.parse("/account"), .account)
+        XCTAssertEqual(Route.parse("/case/c1"), .caseScreen(id: "c1", name: "case", query: ""))
+        XCTAssertEqual(Route.parse("/case/walk-AB12CD/done?income=3756000&hh=1&sent=1"),
+                       .caseScreen(id: "walk-AB12CD", name: "done", query: "?income=3756000&hh=1&sent=1"))
+        XCTAssertEqual(Route.parse("/sign-in?next=%2Fsnap"), .signIn)
+    }
+
+    func testAnythingElseIsHome() {
+        XCTAssertEqual(Route.parse("//evil.example/case/c1/result"), .home)
+        XCTAssertEqual(Route.parse("https://evil.example/snap"), .home)
+        XCTAssertEqual(Route.parse("/case/c1/staff"), .home)
+        XCTAssertEqual(Route.parse("/private/x"), .home)
+    }
+}
+
+final class SessionTests: XCTestCase {
+    /// RFC 7636 Appendix B.
+    func testChallengeVector() {
+        XCTAssertEqual(PKCE.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+    }
+
+    func testVerifierShape() {
+        let v = PKCE.verifier()
+        XCTAssertEqual(v.count, 43)
+        XCTAssertEqual(PKCE.challenge(for: v).count, 43)
+        XCTAssertNil(v.rangeOfCharacter(from: CharacterSet(charactersIn: "+/=")))
+        XCTAssertNotEqual(v, PKCE.verifier())
+    }
+
+    /// Runs in the app host, so this is the real Keychain of the simulator.
+    func testKeychainRoundTripAndExpiry() {
+        let k = Keychain(service: "dev.kindred.snap.tests.\(UUID().uuidString)")
+        defer { k.delete() }
+        XCTAssertNil(k.token())
+        k.save(SessionGrant(token: "abc", expiresAt: Date().addingTimeInterval(3600)))
+        XCTAssertEqual(k.token(), "abc")
+        XCTAssertNil(k.token(now: Date().addingTimeInterval(7200)), "an expired session is not used")
+        XCTAssertNil(k.token(), "and is removed")
+        k.save(SessionGrant(token: "def", expiresAt: Date().addingTimeInterval(3600)))
+        k.delete()
+        XCTAssertNil(k.token())
+    }
+
+    func testMoneyAndDates() {
+        XCTAssertEqual(Money.usd(40950), "$409.50")
+        XCTAssertEqual(Money.usd(123456789), "$1,234,567.89")
+        XCTAssertEqual(Money.usd(0), "$0.00")
+        XCTAssertEqual(Dates.short("2026-10-20"), "Oct 20")
+        XCTAssertEqual(HomeView.withoutDate("Q9967 Contrast material (2026-09-14)"), "Q9967 Contrast material")
+    }
+}

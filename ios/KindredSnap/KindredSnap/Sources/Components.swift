@@ -1,0 +1,710 @@
+import SwiftUI
+
+// The caregiver kit, one view per component in src/components/snap. Sizes are the web's in points (1rem = 18pt).
+
+// MARK: Motion
+
+/// motion.css press: scale .97, 90ms in, 200ms out, cubic-bezier(.16,1,.3,1). Off with Reduce Motion.
+struct Press: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let pressed: Bool
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(pressed && !reduce ? 0.97 : 1)
+            .animation(reduce ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: pressed ? 0.09 : 0.2), value: pressed)
+    }
+}
+
+enum ControlLook { case primary, secondary, text, tile, compactTile }
+
+struct SnapButtonStyle: ButtonStyle {
+    let look: ControlLook
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        styled(configuration.label)
+            .modifier(Press(pressed: configuration.isPressed))
+            .opacity(enabled ? 1 : 0.6)
+    }
+
+    @ViewBuilder private func styled(_ label: some View) -> some View {
+        switch look {
+        case .primary:
+            label.snapFont(.body, .md, weight: 600).foregroundStyle(Palette.ink)
+                .frame(maxWidth: .infinity, minHeight: 56).padding(.horizontal, 20)
+                .background(Capsule().fill(Palette.accent).shadow(color: Color(hex: 0xEC4B37, opacity: 0.28), radius: 11, y: 8))
+                .contentShape(Capsule())
+        case .secondary:
+            label.snapFont(.body, .md, weight: 600).foregroundStyle(Palette.ink)
+                .frame(maxWidth: .infinity, minHeight: 56).padding(.horizontal, 20)
+                .background(
+                    Capsule().fill(Palette.lineFill)
+                        .shadow(color: Color(hex: 0x785014, opacity: 0.14), radius: 11, y: 8)
+                        .overlay(Capsule().strokeBorder(Palette.sun.opacity(0.7), lineWidth: 2))
+                )
+                .contentShape(Capsule())
+        case .text:
+            label.snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).underline()
+                .frame(maxWidth: .infinity, minHeight: 48).padding(.horizontal, 8)
+                .contentShape(Rectangle())
+        case .tile, .compactTile:
+            // the income screen's tile is `!min-h-0`: as tall as its words
+            label.foregroundStyle(Palette.ink)
+                .frame(maxWidth: .infinity, minHeight: look == .tile ? 96 : 44, alignment: .leading).padding(18)
+                .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+                .contentShape(RoundedRectangle(cornerRadius: Radius.card))
+        }
+    }
+}
+
+extension ButtonStyle where Self == SnapButtonStyle {
+    static var primary: SnapButtonStyle { SnapButtonStyle(look: .primary) }
+    static var secondary: SnapButtonStyle { SnapButtonStyle(look: .secondary) }
+    static var textAction: SnapButtonStyle { SnapButtonStyle(look: .text) }
+    static var tile: SnapButtonStyle { SnapButtonStyle(look: .tile) }
+}
+
+/// A control's label, or a status line in its place while its call runs (UploadForm's pending text).
+struct Busy: View {
+    let label: String
+    var icon: AnyView? = nil
+    var pending: String? = nil
+    var reading = false
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 10) {
+                if let icon { icon }
+                Text(label)
+            }
+            .opacity(pending == nil ? 1 : 0)
+            if let pending {
+                HStack(spacing: 8) {
+                    if reading { ReadingMarks(beside: true).foregroundStyle(Palette.ink) }
+                    Text(pending).snapFont(.body, .sm)
+                }
+                .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+    }
+}
+
+// MARK: Shell
+
+/// The bottom bar of a caregiver screen: the primary action first, then text actions.
+struct ActionBar<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(spacing: 8) { content }
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity)
+            .background(Palette.paper.ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { Rectangle().fill(Palette.rule).frame(height: 1) }
+    }
+}
+
+/// The caregiver layout: header, the page in a scroll view with the footer at its end, and the page's ActionBar.
+struct Shell<Body: View, Bar: View>: View {
+    @Environment(AppModel.self) private var app
+    @ViewBuilder let content: Body
+    @ViewBuilder let bar: Bar
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                SiteFooter().padding(.horizontal, 24)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .top, spacing: 0) { Header() }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        .background(Palette.paper.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+extension Shell where Bar == EmptyView {
+    init(@ViewBuilder content: () -> Body) {
+        self.content = content()
+        self.bar = EmptyView()
+    }
+}
+
+struct Header: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { app.goHome() } label: {
+                HStack(spacing: 10) {
+                    SnapMark()
+                    Text("Kindred Snap").snapFont(.body, .lg, weight: 800, tracking: -0.01).foregroundStyle(Palette.ink)
+                }
+                .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Kindred Snap")
+            Spacer(minLength: 0)
+            AccountLink()
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 16)
+        .padding(.bottom, 8)
+        .background(Palette.paper.ignoresSafeArea(edges: .top))
+    }
+}
+
+/// "Sign in" or "Sign out", from the server's view of the session.
+struct AccountLink: View {
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        Button(app.signedIn ? "Sign out" : "Sign in") {
+            Task { app.signedIn ? await app.signOut() : await app.signIn() }
+        }
+        .buttonStyle(.plain)
+        .snapFont(.body, .md, weight: 500)
+        .underline()
+        .foregroundStyle(Palette.ink)
+        .frame(minHeight: 44)
+    }
+}
+
+struct SnapMark: View {
+    var body: some View {
+        Viewfinder()
+            .stroke(Palette.ink, style: StrokeStyle(lineWidth: 2.2 * 18 / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: 18, height: 18)
+            .frame(width: 32, height: 32)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Palette.accentSoft))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.accent.opacity(0.4)))
+            .accessibilityHidden(true)
+    }
+}
+
+struct SiteFooter: View {
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 16) {
+                Link("Kindred AI", destination: URL(string: "https://kindred-ai.dev/")!)
+                Link("Talk to us", destination: URL(string: "https://kindred-ai.dev/#contact")!)
+            }
+            .snapFont(.body, .sm, weight: 500)
+            .underline()
+            .foregroundStyle(Palette.ink)
+            .frame(minHeight: 48)
+            Text("Not legal or medical advice. The hospital or the program decides.").small()
+            Text("Policy data: Waive atlas, CC BY 4.0.").small()
+        }
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.rule).frame(height: 1) }
+    }
+}
+
+/// The one preview sentence (PREVIEW_SENTENCE in src/components/snap/DemoNotice.tsx).
+let previewSentence = "This is a preview. Real bills are not read and nothing is sent to a hospital yet."
+
+struct DemoNotice: View {
+    var text = previewSentence
+    var body: some View { Text(text).small().frame(maxWidth: .infinity, alignment: .leading) }
+}
+
+// MARK: Pieces
+
+/// FlowSteps: digits only, the current step filled, earlier ones green.
+struct FlowRow: View {
+    let step: Int
+    var ready = false
+
+    var body: some View {
+        HStack {
+            HStack(spacing: 8) {
+                ForEach(1...3, id: \.self) { n in
+                    Text(String(format: "%02d", n))
+                        .snapFont(.display, .md, weight: 500)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 9)
+                        .frame(minWidth: 32, minHeight: 32)
+                        .background(Capsule().fill(n == step ? Palette.accent : n < step ? Palette.green : .clear))
+                        .overlay(Capsule().strokeBorder(n > step ? Palette.rule : .clear))
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Step \(step) of 3")
+            Spacer()
+            if ready { ReadyMark() }
+        }
+    }
+}
+
+/// One row of the progress feed. The status word is already in the title (progress.ts).
+struct StepRow: View {
+    let step: Step
+
+    var body: some View {
+        let sub = step.summary.isEmpty && step.status == .waiting ? "Next" : step.summary
+        HStack(alignment: .top, spacing: 14) {
+            ZStack {
+                Circle().fill(iconFill)
+                Circle().strokeBorder(iconBorder)
+                switch step.status {
+                case .done: CheckGlyph().stroke(Palette.ink, style: .icon).frame(width: 16, height: 16)
+                case .active: Spinner()
+                default: EmptyView()
+                }
+            }
+            .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(step.title).snapFont(.body, .md, weight: 500).foregroundStyle(step.status == .waiting ? Palette.ink2 : Palette.ink)
+                if !sub.isEmpty { Text(sub).small() }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: Radius.card).fill(rowFill).shadow(color: rowShadow, radius: 9, y: 4))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(rowBorder))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var rowFill: Color {
+        switch step.status {
+        case .done: Palette.accentSoft
+        case .active, .needs_you: Palette.glass
+        case .waiting: Palette.paper2
+        }
+    }
+    private var rowBorder: Color { step.status == .active ? Palette.gold : step.status == .needs_you ? Palette.rule : .clear }
+    private var rowShadow: Color { step.status == .active || step.status == .needs_you ? Color(hex: 0x785014, opacity: 0.12) : .clear }
+    private var iconFill: Color { step.status == .done ? Palette.accent : Palette.glass }
+    private var iconBorder: Color {
+        switch step.status {
+        case .done: .clear
+        case .active: Palette.gold
+        default: Palette.rule
+        }
+    }
+}
+
+/// MoneyBlock: estimated (info mark), confirmed (accent stamp) or actual (glass band). The three never merge.
+struct MoneyBlock: View {
+    enum Kind { case estimated, confirmed, actual }
+    let cents: Int
+    let kind: Kind
+    var label: String? = nil
+    var badge: String? = nil
+    var note: String? = nil
+
+    var body: some View {
+        if kind == .actual {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label ?? "Actual savings").snapFont(.body, .md, weight: 500)
+                amount
+                if let note { Text(note).snapFont(.body, .sm) }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+            .accessibilityElement(children: .combine)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                if let label { Text(label).snapFont(.body, .md, weight: 500) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 16) { amount; mark }
+                    VStack(alignment: .leading, spacing: 4) { amount; mark }
+                }
+                if let note { Text(note).small() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var amount: some View {
+        Text(Money.usd(cents)).snapFont(.display, .xxl, weight: 400, tracking: -0.018).monospacedDigit().foregroundStyle(Palette.gold).fixedSize()
+    }
+
+    @ViewBuilder private var mark: some View {
+        if kind == .estimated {
+            HStack(spacing: 6) {
+                InfoGlyph().stroke(Palette.ink2, style: .icon).frame(width: 16, height: 16)
+                Text("Estimated")
+            }
+            .snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.ink2).frame(minHeight: 28)
+        } else {
+            HStack(spacing: 6) {
+                CheckGlyph().stroke(Palette.ink, style: .icon).frame(width: 16, height: 16)
+                Text(badge ?? "Confirmed by the hospital")
+            }
+            .snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.ink)
+            .padding(.horizontal, 10).frame(minHeight: 28)
+            .background(Capsule().fill(Palette.accent))
+        }
+    }
+}
+
+/// Clipping: a document line and its figure, with where it came from.
+struct Clipping: View {
+    /// ink: follows a ground card's own colour (`inkColor`), as the web's "ink" tone does.
+    enum Tone { case plain, flag, clear, ink }
+    let line: String
+    var amount: String? = nil
+    var source: Rich
+    var tone: Tone = .plain
+    var inkColor: Color = Palette.ink
+    var pulse = false
+    var connect = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 14) {
+                Text(line).snapFont(.body, .sm, weight: 500).foregroundStyle(tone == .ink ? inkColor : Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
+                if let amount {
+                    Text(amount).snapFont(.display, .xl, weight: 400).monospacedDigit()
+                        .foregroundStyle(tone == .ink ? inkColor : tone == .clear ? Palette.greenInk : Palette.gold).fixedSize()
+                }
+            }
+            RichText(rich: source, size: .sm, color: tone == .ink ? inkColor : Palette.muted)
+        }
+        .padding(.vertical, 14)
+        .padding(.leading, pulse || connect ? 32 : 16)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if tone != .ink { RoundedRectangle(cornerRadius: Radius.card).fill(tone == .flag ? Palette.paper3 : .white).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4) }
+        }
+        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(tone == .ink ? inkColor.opacity(0.25) : tone == .flag ? Palette.accent.opacity(0.4) : Palette.rule))
+        .overlay(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                if pulse { PulseDot().offset(x: 5, y: 16) }
+                if connect {
+                    VStack(spacing: 0) {
+                        Rectangle().fill(Palette.ink.opacity(0.7)).frame(width: 1, height: 8)
+                        Circle().fill(Palette.ink).frame(width: 7, height: 7)
+                    }
+                    .offset(x: 5, y: 20)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// DueAlert: dates and what happens to them, on the paper-3 tray. Never red.
+struct DueAlert: View {
+    let text: Rich
+    var note: String? = nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 12) {
+                CalendarGlyph().stroke(Palette.ink, style: .icon).frame(width: 24, height: 24)
+                RichText(rich: text)
+                Spacer(minLength: 0)
+            }
+            if let note { Text(note).small() }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper3))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Talk to a person": a disclosure with the case code to read out.
+struct TalkToPerson: View {
+    var code: String? = nil
+    @State private var open = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Button { open.toggle() } label: {
+                HStack {
+                    Text("Talk to a person").snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
+                    Spacer()
+                    ChevronGlyph().stroke(Palette.gold, style: .icon).frame(width: 20, height: 20).rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .padding(.horizontal, 20).padding(.vertical, 12)
+                .frame(minHeight: 56)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+            if open {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("A phone line is not open yet.")
+                    if let code { RichText(rich: .text("Give the case code ") + .mono(code) + .text("."), size: .sm) }
+                }
+                .snapFont(.body, .sm).foregroundStyle(Palette.ink)
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper2))
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+    }
+}
+
+/// A status sentence on the paper-3 tray (the working screen's error notice, the unreadable reason).
+struct Tray: View {
+    let text: String
+    var body: some View {
+        Text(text).snapFont(.body, .sm).foregroundStyle(Palette.ink)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper3))
+    }
+}
+
+/// CaseTile: the code, the first name, the amount and due date when known.
+struct CaseTileView: View {
+    @Environment(AppModel.self) private var app
+    let c: CaseTileData
+
+    var body: some View {
+        Button { app.open(c.href) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(c.code).snapFont(.mono, .md)
+                if let name = c.firstName { Text(name).snapFont(.body, .md) }
+                if let b = c.balanceCents, let d = c.dueShort {
+                    RichText(rich: .mono(Money.usd(b)) + .text(" due \(d)"))
+                } else if let b = c.balanceCents {
+                    Text(Money.usd(b)).snapFont(.mono, .md)
+                } else if let d = c.dueShort {
+                    Text("Bill due \(d)").snapFont(.body, .md)
+                }
+            }
+        }
+        .buttonStyle(.tile)
+    }
+}
+
+/// A labelled 56pt field with optional help (Field.tsx).
+struct FieldView: View {
+    let label: String
+    @Binding var text: String
+    var help: String? = nil
+    var numeric = false
+    var placeholder = ""
+    var characters = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
+            TextField(placeholder, text: $text)
+                .snapFont(numeric ? .mono : .body, .md)
+                .keyboardType(numeric ? .numberPad : .asciiCapable)
+                .textInputAutocapitalization(characters ? .characters : .never)
+                .autocorrectionDisabled()
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 56)
+                .background(RoundedRectangle(cornerRadius: Radius.input).fill(Palette.glass))
+                .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(Palette.rule))
+                .accessibilityLabel(label)
+                .accessibilityHint(help ?? "")
+            if let help { Text(help).small() }
+        }
+    }
+}
+
+// MARK: Marks (motion)
+
+/// Scan line and pairing chip, only while a bill is being read. No words.
+struct ReadingMarks: View {
+    var beside = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var on = false
+
+    var body: some View {
+        let tint = beside ? AnyShapeStyle(.foreground) : AnyShapeStyle(Palette.accent)
+        ZStack(alignment: .topLeading) {
+            Rectangle().fill(tint).opacity(0.9).frame(height: 2)
+                .padding(.trailing, beside ? 44 : 72)
+                .offset(y: on ? 24 : 0)
+                .animation(reduce ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.9).repeatForever(autoreverses: false), value: on)
+            HStack(spacing: 4) {
+                Circle().fill(tint).frame(width: 7, height: 7)
+                Rectangle().fill(tint).opacity(0.75).frame(width: 16, height: 2)
+                Circle().fill(tint).frame(width: 7, height: 7)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .offset(y: 10)
+            .opacity(reduce ? 1 : (on ? 1 : 0.45))
+            .animation(reduce ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.6).repeatForever(autoreverses: true), value: on)
+        }
+        .frame(width: beside ? 72 : nil, height: 28)
+        .frame(maxWidth: beside ? 72 : .infinity)
+        .clipped()
+        .accessibilityHidden(true)
+        .onAppear { on = true }
+    }
+}
+
+struct PulseDot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var on = false
+    var body: some View {
+        Circle().fill(Palette.accent).frame(width: 7, height: 7)
+            .opacity(reduce ? 1 : (on ? 0.25 : 1))
+            .animation(reduce ? nil : .easeOut(duration: 1.6).repeatForever(autoreverses: false), value: on)
+            .onAppear { on = true }
+    }
+}
+
+/// A drawn mark when the paperwork is ready: scale .6 to 1 with a fade, 600ms.
+struct ReadyMark: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var shown = false
+    var body: some View {
+        ReadyGlyph().stroke(Palette.gold, style: StrokeStyle(lineWidth: 2.25, lineCap: .round, lineJoin: .round))
+            .frame(width: 24, height: 24)
+            .scaleEffect(shown || reduce ? 1 : 0.6)
+            .opacity(shown || reduce ? 1 : 0)
+            .onAppear { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.6)) { shown = true } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// rise-once: opacity and an 8pt rise over 600ms, once.
+struct RiseOnce: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduce ? 1 : 0)
+            .offset(y: shown || reduce ? 0 : 8)
+            .onAppear { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.6)) { shown = true } }
+    }
+}
+
+struct Spinner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var turn = false
+    var body: some View {
+        SpinnerGlyph().stroke(Palette.gold, style: StrokeStyle(lineWidth: 2.5 * 16 / 24, lineCap: .round))
+            .frame(width: 16, height: 16)
+            .rotationEffect(.degrees(turn && !reduce ? 360 : 0))
+            .animation(reduce ? nil : .linear(duration: 1).repeatForever(autoreverses: false), value: turn)
+            .onAppear { turn = true }
+    }
+}
+
+// MARK: Icons (src/components/snap/icons.tsx, 24-unit viewBox, 2-unit stroke)
+
+extension StrokeStyle {
+    static let icon = StrokeStyle(lineWidth: 2 * 16 / 24, lineCap: .round, lineJoin: .round)
+}
+
+/// Draws SVG-style points in a 24-unit box scaled to the frame.
+private func box(_ rect: CGRect, _ x: CGFloat, _ y: CGFloat) -> CGPoint {
+    CGPoint(x: rect.minX + x / 24 * rect.width, y: rect.minY + y / 24 * rect.height)
+}
+
+struct CheckGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in p.move(to: box(r, 5, 12.5)); p.addLine(to: box(r, 9.5, 17)); p.addLine(to: box(r, 19, 7.5)) }
+    }
+}
+
+struct ReadyGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in p.move(to: box(r, 5, 12.5)); p.addLine(to: box(r, 9.5, 17)); p.addLine(to: box(r, 19, 7)) }
+    }
+}
+
+struct InfoGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.addEllipse(in: CGRect(origin: box(r, 3, 3), size: CGSize(width: r.width * 18 / 24, height: r.height * 18 / 24)))
+            p.move(to: box(r, 12, 11)); p.addLine(to: box(r, 12, 16))
+            p.move(to: box(r, 12, 8)); p.addLine(to: box(r, 12, 8.5))
+        }
+    }
+}
+
+struct CalendarGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.addRoundedRect(in: CGRect(origin: box(r, 3, 5), size: CGSize(width: r.width * 18 / 24, height: r.height * 16 / 24)), cornerSize: CGSize(width: r.width / 12, height: r.width / 12))
+            p.move(to: box(r, 3, 10)); p.addLine(to: box(r, 21, 10))
+            p.move(to: box(r, 8, 3)); p.addLine(to: box(r, 8, 7))
+            p.move(to: box(r, 16, 3)); p.addLine(to: box(r, 16, 7))
+        }
+    }
+}
+
+struct PersonGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.addEllipse(in: CGRect(origin: box(r, 8.5, 4.5), size: CGSize(width: r.width * 7 / 24, height: r.height * 7 / 24)))
+            p.move(to: box(r, 5.5, 19.5))
+            p.addCurve(to: box(r, 12, 15), control1: box(r, 6.3, 16.3), control2: box(r, 8.7, 15))
+            p.addCurve(to: box(r, 18.5, 19.5), control1: box(r, 15.3, 15), control2: box(r, 17.7, 16.3))
+        }
+    }
+}
+
+struct CameraGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.move(to: box(r, 4, 8)); p.addLine(to: box(r, 7, 8)); p.addLine(to: box(r, 9, 5)); p.addLine(to: box(r, 15, 5))
+            p.addLine(to: box(r, 17, 8)); p.addLine(to: box(r, 20, 8)); p.addLine(to: box(r, 20, 20)); p.addLine(to: box(r, 4, 20)); p.closeSubpath()
+            p.addEllipse(in: CGRect(origin: box(r, 8.5, 9.5), size: CGSize(width: r.width * 7 / 24, height: r.height * 7 / 24)))
+        }
+    }
+}
+
+struct ChevronGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in p.move(to: box(r, 6, 9)); p.addLine(to: box(r, 12, 15)); p.addLine(to: box(r, 18, 9)) }
+    }
+}
+
+struct DocumentGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.move(to: box(r, 6, 3)); p.addLine(to: box(r, 14, 3)); p.addLine(to: box(r, 18, 7)); p.addLine(to: box(r, 18, 21)); p.addLine(to: box(r, 6, 21)); p.closeSubpath()
+            p.move(to: box(r, 14, 3)); p.addLine(to: box(r, 14, 7)); p.addLine(to: box(r, 18, 7))
+            p.move(to: box(r, 9, 12)); p.addLine(to: box(r, 15, 12))
+            p.move(to: box(r, 9, 16)); p.addLine(to: box(r, 15, 16))
+        }
+    }
+}
+
+struct SpinnerGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in p.addArc(center: box(r, 12, 12), radius: r.width * 9 / 24, startAngle: .degrees(-90), endAngle: .degrees(180), clockwise: false) }
+    }
+}
+
+struct Viewfinder: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            // M4 7V5a1 1 0 011-1h2 and its three turns
+            p.move(to: box(r, 4, 7)); p.addLine(to: box(r, 4, 5)); p.addQuadCurve(to: box(r, 5, 4), control: box(r, 4, 4)); p.addLine(to: box(r, 7, 4))
+            p.move(to: box(r, 17, 4)); p.addLine(to: box(r, 19, 4)); p.addQuadCurve(to: box(r, 20, 5), control: box(r, 20, 4)); p.addLine(to: box(r, 20, 7))
+            p.move(to: box(r, 20, 17)); p.addLine(to: box(r, 20, 19)); p.addQuadCurve(to: box(r, 19, 20), control: box(r, 20, 20)); p.addLine(to: box(r, 17, 20))
+            p.move(to: box(r, 7, 20)); p.addLine(to: box(r, 5, 20)); p.addQuadCurve(to: box(r, 4, 19), control: box(r, 4, 20)); p.addLine(to: box(r, 4, 17))
+            p.move(to: box(r, 8, 12)); p.addLine(to: box(r, 16, 12))
+        }
+    }
+}
+
+/// The camera glyph as a view at a size, in the current foreground colour.
+struct CameraIcon: View {
+    var size: CGFloat = 24
+    var body: some View {
+        CameraGlyph().stroke(.foreground, style: StrokeStyle(lineWidth: 2 * size / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
