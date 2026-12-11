@@ -1,6 +1,7 @@
 import { ActionBar } from "@/components/snap/ActionBar";
 import { Field } from "@/components/snap/Field";
 import { FlowRow } from "@/components/snap/FlowSteps";
+import { FreshOnReturn } from "@/components/snap/FreshOnReturn";
 import { DocumentIcon } from "@/components/snap/icons";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { FormPending } from "@/components/snap/SubmitButton";
@@ -26,6 +27,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
   return (
     <>
       <div className="flex flex-col px-6 pb-4">
+        <FreshOnReturn />
         <FlowRow step={flowStep("income")} />
         <h1 className="my-1">Your Income</h1>
         <p role="status" className={"mt-1 text-sm" + (error ? "" : " hidden")}>
