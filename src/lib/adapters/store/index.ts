@@ -2,7 +2,8 @@ import { MemoryStore } from "./memory";
 import { SupabaseStore } from "./supabase";
 import type { Store } from "./types";
 
-export type { Collection, Meta, Store } from "./types";
+export type { Collection, Meta, Purchases, Store } from "./types";
+export { PurchaseNotFound } from "./types";
 export { MemoryStore } from "./memory";
 export { SupabaseStore } from "./supabase";
 export { seedDemo } from "./seed";

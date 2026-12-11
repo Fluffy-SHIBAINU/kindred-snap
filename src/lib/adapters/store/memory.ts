@@ -1,6 +1,6 @@
 import { appendAudit } from "@/lib/audit";
-import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
-import type { Accounts, Collection, Store } from "./types";
+import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, MoveResult, Purchase, Resolution, ResponseLetter } from "@/lib/types";
+import { PurchaseNotFound, type Accounts, type Collection, type Purchases, type Store } from "./types";
 
 /** Map-backed collection. Items are cloned on the way in and out so callers never share references with the store. */
 class MemCollection<T extends object> implements Collection<T> {
@@ -20,6 +20,90 @@ class MemCollection<T extends object> implements Collection<T> {
   }
   async remove(predicate: (item: T) => boolean): Promise<void> {
     for (const [k, v] of this.items) if (predicate(v)) this.items.delete(k);
+  }
+}
+
+/** The unique rules of 0004_purchases.sql: true when `a` and `b` may not both exist. */
+function clash(a: Purchase, b: Purchase): boolean {
+  if (a.id === b.id) return true;
+  if (a.stripeCheckoutSessionId && a.stripeCheckoutSessionId === b.stripeCheckoutSessionId) return true;
+  if (a.source === "free" && b.source === "free" && a.accountId === b.accountId && a.kind === b.kind) return true;
+  if (!a.caseId || a.caseId !== b.caseId || a.kind !== b.kind) return false;
+  const paidReview = (p: Purchase) => p.status === "paid" || p.status === "disputed";
+  return a.kind === "fast_scan" || (paidReview(a) && paidReview(b));
+}
+
+/**
+ * Map-backed ledger with the same rules as the Supabase one. Every check-and-write runs without an await in between, so
+ * concurrent calls in one process are each atomic, as a single statement is in Postgres.
+ */
+class MemPurchases implements Purchases {
+  private rows = new Map<string, Purchase>();
+  private events = new Set<string>();
+  private order = (a: Purchase, b: Purchase) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1);
+  private find(pred: (p: Purchase) => boolean): Purchase | null {
+    const hit = [...this.rows.values()].filter(pred).sort(this.order)[0];
+    return hit ? structuredClone(hit) : null;
+  }
+  /** Writes `next` over its row when no other row clashes with it. */
+  private write(next: Purchase): boolean {
+    for (const other of this.rows.values()) if (other.id !== next.id && clash(next, other)) return false;
+    this.rows.set(next.id, structuredClone(next));
+    return true;
+  }
+
+  async insertOnce(p: Purchase): Promise<"ok" | "exists"> {
+    if (this.rows.has(p.id)) return "exists";
+    return this.write(p) ? "ok" : "exists";
+  }
+  async get(id: string) { return this.find((p) => p.id === id); }
+  async bySession(sessionId: string) { return this.find((p) => p.stripeCheckoutSessionId === sessionId); }
+  async byPaymentIntent(paymentIntentId: string) { return this.find((p) => p.stripePaymentIntentId === paymentIntentId); }
+  async forAccount(accountId: string) { return structuredClone([...this.rows.values()].filter((p) => p.accountId === accountId).sort(this.order)); }
+  async all() { return structuredClone([...this.rows.values()].sort(this.order)); }
+
+  async attachSession(id: string, sessionId: string, expiresAt: string): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (!row || row.status !== "pending" || row.stripeCheckoutSessionId) return false;
+    return this.write({ ...row, stripeCheckoutSessionId: sessionId, expiresAt });
+  }
+
+  async claimScan(accountId: string, caseId: string): Promise<Purchase | null> {
+    const held = this.find((p) => p.kind === "fast_scan" && p.accountId === accountId && p.caseId === caseId);
+    if (held) return held;
+    const free = [...this.rows.values()]
+      .filter((p) => p.accountId === accountId && p.kind === "fast_scan" && p.status === "paid" && !p.caseId && !p.usedAt)
+      .sort((a, b) => (a.source === "free" ? 0 : 1) - (b.source === "free" ? 0 : 1) || this.order(a, b))[0];
+    if (!free) return null;
+    if (!this.write({ ...free, caseId })) return this.find((p) => p.kind === "fast_scan" && p.accountId === accountId && p.caseId === caseId);
+    return structuredClone(this.rows.get(free.id)!);
+  }
+
+  async releaseScan(id: string, caseId: string): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (!row || row.caseId !== caseId || row.usedAt) return false;
+    return this.write({ ...row, caseId: undefined });
+  }
+
+  async move(id: string, move: Parameters<Purchases["move"]>[1], fields: Parameters<Purchases["move"]>[2], event?: { id: string; type: string }): Promise<MoveResult> {
+    if (event && this.events.has(event.id)) return "seen";
+    const row = this.rows.get(id);
+    if (!row) throw new PurchaseNotFound(id);
+    const paid = { paidAt: fields.at, amountCents: fields.amountCents, currency: fields.currency, promo: fields.promo, stripePaymentIntentId: fields.paymentIntentId };
+    let result: MoveResult = "unchanged";
+    const to = (next: Purchase, as: MoveResult = "moved") => { if (this.write(next)) result = as; };
+    if (move === "paid" && row.status === "pending") {
+      const next = { ...row, ...paid, status: "paid" as const, caseId: row.kind === "case_review" ? row.intendedCaseId : row.caseId };
+      if (this.write(next)) result = "moved";
+      else to({ ...row, ...paid, status: "duplicate_paid", caseId: undefined }, "duplicate_paid");
+    } else if (move === "expired" && row.status === "pending") to({ ...row, status: "expired" });
+    else if (move === "refunded" && (row.status === "paid" || row.status === "duplicate_paid")) to({ ...row, status: "refunded" });
+    else if (move === "disputed" && row.status === "paid") to({ ...row, status: "disputed" });
+    else if (move === "dispute_won" && row.status === "disputed") to({ ...row, status: "paid" });
+    else if (move === "refund_partial" && ["paid", "disputed", "duplicate_paid"].includes(row.status)) to({ ...row, refundNote: fields.refundNote });
+    else if (move === "fraud_warning" && !row.fraudWarningAt) to({ ...row, fraudWarningAt: fields.at });
+    if (event) this.events.add(event.id);
+    return result;
   }
 }
 
@@ -48,6 +132,8 @@ export class MemoryStore implements Store {
       return { rows: structuredClone(all.slice(0, limit)), total: all.length };
     },
   };
+
+  purchases: Purchases = new MemPurchases();
 
   private metaMap = new Map<string, string>();
   meta = {

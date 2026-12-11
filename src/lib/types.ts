@@ -169,3 +169,51 @@ export type Account = {
   firstSeenAt: string;
   lastSeenAt: string;
 };
+
+export type PurchaseKind = "fast_scan" | "case_review";
+/** free: the account's one free scan; open: recorded while charging is off; stripe: paid through Stripe Checkout. */
+export type PurchaseSource = "free" | "open" | "stripe";
+export type PurchaseStatus = "pending" | "paid" | "expired" | "refunded" | "disputed" | "duplicate_paid";
+
+/**
+ * One thing a person may use (table `purchases`). `id` is also Stripe's client_reference_id. `intendedCaseId` is the case
+ * the person was on at checkout; `caseId` is set when the purchase is tied to a case. Amount, currency and promo come from
+ * Stripe's own session when the row is marked paid. A free or open row is `paid` with amount 0. Never read for access.
+ */
+export type Purchase = {
+  id: string;
+  accountId: string;
+  kind: PurchaseKind;
+  source: PurchaseSource;
+  livemode: boolean;
+  status: PurchaseStatus;
+  intendedCaseId?: string;
+  caseId?: string;
+  amountCents?: number;
+  currency?: string;
+  promo?: string;
+  stripeCheckoutSessionId?: string;
+  stripePaymentIntentId?: string;
+  hospitalCcn?: string;
+  sheetVersion?: string;
+  /** a partial refund, noted; nothing is locked by it */
+  refundNote?: string;
+  createdAt: string;
+  expiresAt?: string;
+  paidAt?: string;
+  usedAt?: string;
+  deliveredAt?: string;
+  /** Stripe's early fraud warning arrived; the purchase is listed on the admin page, nothing is refunded automatically */
+  fraudWarningAt?: string;
+};
+
+/**
+ * The status moves (supabase/migrations/0004_purchases.sql, purchase_move): paid, expired (from pending); refunded (from
+ * paid or duplicate_paid); disputed (from paid); dispute_won (disputed back to paid). refund_partial and fraud_warning
+ * only note a field.
+ */
+export type PurchaseMove = "paid" | "expired" | "refunded" | "disputed" | "dispute_won" | "refund_partial" | "fraud_warning";
+/** seen: the event id was already recorded; moved; duplicate_paid: a second paid Case review for one case; unchanged: no allowed move. */
+export type MoveResult = "seen" | "moved" | "duplicate_paid" | "unchanged";
+/** What a move writes: the time, and for `paid` Stripe's amount, currency, promo and payment intent; for `refund_partial` the note. */
+export type MoveFields = { at: string; amountCents?: number; currency?: string; promo?: string; paymentIntentId?: string; refundNote?: string };
