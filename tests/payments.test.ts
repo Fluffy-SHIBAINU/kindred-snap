@@ -161,6 +161,24 @@ describe("POST /api/v1/checkout", () => {
     expect((await checkout({ kind: "fast_scan", caseId: "case-a" })).status).toBe(200);
   });
 
+  it("criterion 18: a try Stripe refused (502, no session) uses up none of the hour's checkouts; a session Stripe made does", async () => {
+    process.env.PAYMENTS_CHECKOUTS_PER_HOUR = "2";
+    for (let i = 0; i < 3; i++) {
+      await store.cases.put({ ...(await store.cases.get("case-a"))!, id: `case-f${i}`, code: `SNAP-FAIL0${i}` });
+      fake.failNext = true;
+      expect((await checkout({ kind: "fast_scan", caseId: `case-f${i}` })).status).toBe(502);
+    }
+    expect((await rows()).map((p) => [p.status, p.stripeCheckoutSessionId ?? null])).toEqual([["expired", null], ["expired", null], ["expired", null]]);
+    // three refused tries, and both of the hour's two places are still free
+    for (let i = 0; i < 2; i++) {
+      await store.cases.put({ ...(await store.cases.get("case-a"))!, id: `case-s${i}`, code: `SNAP-SESS0${i}` });
+      expect((await checkout({ kind: "fast_scan", caseId: `case-s${i}` })).status).toBe(200);
+    }
+    // the two sessions Stripe made fill them
+    expect(await bodyOf(await checkout({ kind: "fast_scan", caseId: "case-a" }))).toEqual({ status: 429, body: { error: "too_many_checkouts" } });
+    expect(fake.requests).toHaveLength(5);
+  });
+
   it("an open session Stripe cannot show right now is not reused; a new one is made", async () => {
     await checkout({ kind: "fast_scan", caseId: "case-a" });
     fake.getSession = async () => { throw new Error("fake Stripe unreachable"); };

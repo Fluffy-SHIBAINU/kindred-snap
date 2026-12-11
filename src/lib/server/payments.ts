@@ -55,8 +55,9 @@ const paidReview = (p: Purchase, caseId: string) => p.kind === "case_review" && 
  * POST /api/v1/checkout (form: kind, caseId). Sign-in and case ownership first (practice and showcase cases are never
  * sold), then the kind's switch, then a Case review already paid for this case is refused before Stripe is called. An
  * open session for the same case and kind is reused. Each account may open PAYMENTS_CHECKOUTS_PER_HOUR checkouts an hour,
- * counted from the ledger. Then the pending row is written, the session created and its address answered; the page or
- * the app goes there itself.
+ * counted from the ledger: only rows with a session Stripe made count, so a try Stripe refused uses up nothing. Then the
+ * pending row is written, the session created and its address answered; the page or the app goes there
+ * itself.
  */
 export async function startCheckout(form: FormData, requestUrl: string, deps: PaymentDeps = defaults()): Promise<Response> {
   const kind = form.get("kind");
@@ -82,7 +83,8 @@ export async function startCheckout(form: FormData, requestUrl: string, deps: Pa
     if (s?.status === "open" && s.url) return json({ url: s.url });
   }
   // shortcut: count, then insert; two requests at the same moment can both pass the last free place. Make it one statement if that ever matters.
-  if (mine.filter((p) => p.source === "stripe" && Date.parse(p.createdAt) > nowMs - 3_600_000).length >= checkoutsPerHour(deps.env)) return json({ error: "too_many_checkouts" }, 429);
+  // only sessions Stripe made count: a try Stripe refused (the 502 below, its row expired with no session) uses up nothing
+  if (mine.filter((p) => p.source === "stripe" && p.stripeCheckoutSessionId && Date.parse(p.createdAt) > nowMs - 3_600_000).length >= checkoutsPerHour(deps.env)) return json({ error: "too_many_checkouts" }, 429);
 
   const at = new Date(nowMs).toISOString();
   const purchase: Purchase = { id: randomUUID(), accountId: viewer.id, kind: kind as PurchaseKind, source: "stripe", livemode: mode.mode === "live", status: "pending", intendedCaseId: caseId, createdAt: at };
