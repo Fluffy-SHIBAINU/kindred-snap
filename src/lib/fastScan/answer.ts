@@ -5,7 +5,8 @@
  * Shawn's decisions of 2026-12-11 (item 201): "likely", "possible" and "no reduction found" each
  * use a scan (Q5); "we need one more answer", "the policy doesn't say" and "we can't check this
  * hospital yet" use nothing. Medicaid or QMB ("you may not owe this at all") uses nothing and
- * offers neither a checkout nor Case review: the programs answer decides it before any payment.
+ * offers neither a checkout nor Case review. It needs only the programs answer, so the scan
+ * flow (PR 3) must check it before the pay step (4a/4b): 6g never reaches checkout.
  *
  * Words come by key. `titleKey` is the mock's key for the approved title in STRINGS.md. `bodyKey`
  * names the line that says why; the keys marked NEW below have no approved wording yet.
@@ -84,5 +85,5 @@ export function answerFor(f: Finding): Answer {
   }
 }
 
-/** The answer for a hospital Fast Scan cannot read: not cleared, held, at another version or unreachable (PR 2 decides which). */
+/** The answer for a hospital Fast Scan cannot read: not cleared, held, or at another version (plan 1.3). Waive unreachable needs its own words. */
 export const CANT_CHECK: Answer = answer("cant", "cant.body");

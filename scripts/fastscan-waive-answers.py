@@ -11,8 +11,9 @@ database: it calls Waive's pure functions and nothing else.
 Waive's case service (src/waive/cases/service.py) needs a database, so this script repeats the
 order the service uses: the Medicaid/QMB check first (rules/coverage.py), then the sheet's own
 rules (rules/eligibility.py). Every sheet passes through Waive's ProcedureSheet model, and the file
-keeps the sheet as Waive serves it (model_dump in JSON mode, as GET /atlas/<ccn>.json does), so
-numbers arrive as Waive writes them.
+keeps its eligibility and programs sections dumped in JSON mode, as GET /atlas/<ccn>.json dumps
+them, so numbers arrive as Waive writes them. Unlike the route, unset fields are left out rather
+than written as null; tests/fastScanRules.test.ts puts the nulls back and expects the same answers.
 
 No Waive sentence is stored: warnings become Snap's codes, reasons keep only their field path and
 the synthetic quote, and a band's limit only says whether it has one.

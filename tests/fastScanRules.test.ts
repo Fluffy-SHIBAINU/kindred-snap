@@ -85,6 +85,33 @@ describe("Snap's rules against Waive's answers", () => {
   });
 });
 
+describe("a sheet as Waive's route sends it, with every unset field as null", () => {
+  const unset = ["free_care_max_fpl", "discount_tiers", "assistance_ceiling_fpl", "asset_test", "residency", "insured_patients_covered", "min_balance", "services_excluded", "medical_hardship", "uninsured_discount", "bands_without_percent", "patient_share_of_charges"];
+  const withNulls = (body: unknown) => {
+    const b = body as { eligibility: Record<string, unknown>; programs?: Record<string, unknown> };
+    const nulls = Object.fromEntries(unset.map((k) => [k, null]));
+    return { eligibility: { ...nulls, ...b.eligibility }, programs: { presumptive: null, state_programs: null, public_programs_first: null, ...b.programs } };
+  };
+
+  it.each(shared.cases.map((c) => [c.id, c] as const))("%s gives the same finding", (_id, c) => {
+    const h = c.household;
+    const household = { size: h.size, annualCents: h.annual_cents, state: h.state, programs: h.programs, insured: h.insured };
+    expect(scan(readSheet(withNulls(shared.sheets[c.sheet])), household)).toEqual(scan(readSheet(shared.sheets[c.sheet]), household));
+  });
+
+  it("accepts null inside a field too", () => {
+    const sheet = readSheet({
+      eligibility: {
+        free_care_max_fpl: { value: "200", quote: null, source_id: null },
+        medical_hardship: { value: { bills_percent_of_income: "25", discount_percent: null }, quote: "q", source_id: "s" },
+        patient_share_of_charges: { value: { percent_paid: "27", max_fpl_inclusive: null }, quote: "q", source_id: "s" },
+      },
+      programs: null,
+    });
+    expect(scan(sheet, { size: 1, annualCents: 9000000, state: "WA", programs: [], insured: null })).toMatchObject({ outcome: "above_levels", upperLimit: null, hardship: true });
+  });
+});
+
 describe("the two sheet facts Waive's engine does not read", () => {
   const sheets = shared.sheets;
   const household = (over: Partial<Household>): Household => ({ size: 1, annualCents: 3756000, state: "WA", programs: [], insured: null, ...over });
