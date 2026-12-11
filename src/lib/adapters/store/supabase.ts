@@ -6,11 +6,12 @@ import type { Accounts, Collection, Meta, Store } from "./types";
 const noMemoFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? new AbortController().signal });
 
 type Result = PromiseLike<{ data: unknown; error: { message: string } | null }>;
-type Query = Result & { eq(column: string, value: unknown): Query; like(column: string, pattern: string): Query; order(column: string, opts?: { ascending?: boolean }): Query };
+type Query = Result & { eq(column: string, value: unknown): Query; like(column: string, pattern: string): Query; order(column: string, opts?: { ascending?: boolean }): Query; range(from: number, to: number): Query };
+type Counted = PromiseLike<{ count: number | null; error: { message: string } | null }>;
 /** The slice of the supabase-js client the store uses, so tests can pass a fake. */
 export type SupabaseLike = {
   from(table: string): {
-    select(columns?: string): Query;
+    select(columns?: string, opts?: { count: "exact"; head: true }): Query;
     insert(row: object): { select(columns?: string): Query };
     upsert(row: object): Result;
     delete(): { eq(column: string, value: unknown): Query };
@@ -109,6 +110,12 @@ export class SupabaseStore implements Store {
       },
       touch: async (id, email, now) => void (await run("accounts", db.from("accounts").upsert({ id, email, last_seen_at: now }))),
       saveName: async (id, email, name, now) => void (await run("accounts", db.from("accounts").upsert({ id, email, name, last_seen_at: now }))),
+      newest: async (limit) => {
+        const rows = await run<Row[]>("accounts", db.from("accounts").select("*").order("last_seen_at", { ascending: false }).range(0, limit - 1));
+        const { count, error } = await (db.from("accounts").select("id", { count: "exact", head: true }) as unknown as Counted);
+        if (error) throw new Error(`supabase accounts: ${error.message}`);
+        return { rows: (rows ?? []).map(accountFromRow), total: count ?? 0 };
+      },
     };
     this.meta = {
       get: async (key) => (await run<Row[]>("meta", db.from("meta").select("value").eq("key", key)))?.[0]?.value as string | undefined,
@@ -147,6 +154,17 @@ export class SupabaseStore implements Store {
     return (await this.cases.get(caseId))?.ownerId ?? null;
   }
   listCases(): Promise<Case[]> { return this.cases.list(); }
+  /** Pages through owner_id only, PAGE rows at a time (PostgREST caps a response at its max-rows, 1000 by default). */
+  async caseCountsByOwner(): Promise<Map<string, number>> {
+    const PAGE = 1000;
+    const counts = new Map<string, number>();
+    // shortcut: reads every case's owner_id in pages; move to a grouped count (an RPC or a view) once cases reach the tens of thousands
+    for (let from = 0; ; from += PAGE) {
+      const rows = (await run<Row[]>("cases", this.db.from("cases").select("owner_id").order("id").range(from, from + PAGE - 1))) ?? [];
+      for (const r of rows) counts.set(String(r.owner_id), (counts.get(String(r.owner_id)) ?? 0) + 1);
+      if (rows.length < PAGE) return counts;
+    }
+  }
   documentsFor(caseId: string): Promise<Document[]> { return this.documents.list({ caseId }); }
   findingsFor(caseId: string): Promise<Finding[]> { return this.findings.list({ caseId }); }
   actionsFor(caseId: string): Promise<Action[]> { return this.actions.list({ caseId }); }

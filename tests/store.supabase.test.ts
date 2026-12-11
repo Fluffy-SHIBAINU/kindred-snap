@@ -19,13 +19,18 @@ function fakeClient() {
     const filters: [string, unknown][] = [];
     const likes: [string, string][] = [];
     let orderBy: string | undefined;
+    let ascending = true;
+    let window: [number, number] | undefined;
     const q = {
       eq(c: string, v: unknown) { filters.push([c, v]); return q; },
       like(c: string, pattern: string) { likes.push([c, pattern]); return q; },
-      order(c: string) { orderBy = c; return q; },
+      order(c: string, opts?: { ascending?: boolean }) { orderBy = c; ascending = opts?.ascending ?? true; return q; },
+      range(from: number, to: number) { window = [from, to]; return q; },
       then<A = Res, B = never>(ok?: ((r: Res) => A | PromiseLike<A>) | null, fail?: ((e: unknown) => B | PromiseLike<B>) | null) {
         let out = rows().filter((r) => filters.every(([c, v]) => r[c] === v) && likes.every(([c, p]) => String(r[c]).startsWith(p.replace(/%$/, ""))));
-        if (orderBy) out = [...out].sort((a, b) => Number(a[orderBy!]) - Number(b[orderBy!]));
+        const key = (r: Row) => (typeof r[orderBy!] === "number" ? (r[orderBy!] as number) : String(r[orderBy!]));
+        if (orderBy) out = [...out].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) * (ascending ? 1 : -1));
+        if (window) out = out.slice(window[0], window[1] + 1);
         onRun?.(out);
         return Promise.resolve<Res>({ data: out.map(wire), error: null }).then(ok, fail);
       },
@@ -36,7 +41,12 @@ function fakeClient() {
     from(table) {
       const t = (tables[table] ??= []);
       return {
-        select: () => { calls.push(`${table}.select`); return query(table, () => t); },
+        select: (_columns?: string, opts?: { count: "exact"; head: true }) => {
+          calls.push(`${table}.select`);
+          // a head count answers { count } and no rows, as PostgREST does
+          if (opts?.head) return { then: (ok: (r: { count: number; error: null }) => unknown) => Promise.resolve({ count: t.length, error: null }).then(ok) } as unknown as ReturnType<typeof query>;
+          return query(table, () => t);
+        },
         insert: (row) => {
           calls.push(`${table}.insert`);
           const stored = { ...row, id: ++serial } as Row;
@@ -172,5 +182,24 @@ describe("supabase store (fake client)", () => {
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }
+  });
+});
+
+describe("admin reads", () => {
+  it("lists the newest accounts by last seen, capped, with the full total", async () => {
+    const { client, tables } = fakeClient();
+    const store = new SupabaseStore(client);
+    // rows as the database holds them (first_seen_at comes from its default)
+    tables.accounts = ["03", "01", "02"].map((day, i) => ({ id: `kindred:${i}`, email: `${i}@example.test`, name: null, first_seen_at: "2026-11-01T00:00:00+00:00", last_seen_at: `2026-12-${day}T00:00:00+00:00` }));
+    const { rows, total } = await store.accounts.newest(2);
+    expect(total).toBe(3);
+    expect(rows.map((r) => r.id)).toEqual(["kindred:0", "kindred:2"]);
+  });
+
+  it("counts cases per owner across pages of 1000 rows", async () => {
+    const { client, tables } = fakeClient();
+    tables.cases = Array.from({ length: 1001 }, (_, i) => ({ id: `c${String(i).padStart(4, "0")}`, owner_id: i === 1000 ? "kindred:b" : "kindred:a" }));
+    const counts = await new SupabaseStore(client).caseCountsByOwner();
+    expect([...counts]).toEqual([["kindred:a", 1000], ["kindred:b", 1]]);
   });
 });
