@@ -53,6 +53,8 @@ export async function signedOut(): Promise<Response | null> {
 export async function respond(run: () => Promise<unknown>): Promise<Response> {
   try {
     const value = await run();
+    // a run that chose its own status (the checkout's refusals) answers as it is
+    if (value instanceof Response) return value;
     return json(value ?? { ok: true });
   } catch (e) {
     if (isRedirectError(e)) {

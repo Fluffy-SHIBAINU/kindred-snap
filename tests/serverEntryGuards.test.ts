@@ -37,6 +37,7 @@ const PUBLIC: Record<string, string> = {
   "src/app/api/v1/home/route.ts#GET": "the landing preview's synthetic fixture figures and whether a session is present",
   "src/app/api/v1/session/route.ts#POST": "redeems a one-time sign-in code with its PKCE verifier; no case is read",
   "src/app/app/signed-out/route.ts#GET": "sends the app's sign-out sheet to its fixed callback; reads and writes nothing",
+  "src/app/api/v1/stripe/webhook/route.ts#POST": "Stripe's webhook: no session; the Stripe signature over the raw body is checked first, and a bad one gets 400 with nothing written",
   "src/app/app/signed-in/route.ts#GET": "issues a one-time sign-in code for the request's own verified session; no case is read",
 };
 
