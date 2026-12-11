@@ -1,12 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
-import type { Accounts, Collection, Meta, Store } from "./types";
+import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, MoveResult, Purchase, Resolution, ResponseLetter } from "@/lib/types";
+import { PurchaseNotFound, type Accounts, type Collection, type Meta, type Purchases, type Store } from "./types";
 
 /** Next.js memoises identical GET fetches within one render; a row written moments earlier would then read back as missing. Every Supabase call gets its own signal and no-store, which opts out. */
 const noMemoFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? new AbortController().signal });
 
-type Result = PromiseLike<{ data: unknown; error: { message: string } | null }>;
+/** PostgREST's error; `code` is Postgres's SQLSTATE (23505 unique violation, P0002 raised by purchase_move). */
+type DbError = { message: string; code?: string };
+type Result = PromiseLike<{ data: unknown; error: DbError | null }>;
 type Query = Result & { eq(column: string, value: unknown): Query; like(column: string, pattern: string): Query; order(column: string, opts?: { ascending?: boolean }): Query; range(from: number, to: number): Query };
+/** A conditional update: every filter is part of the one UPDATE statement; select() returns the rows it changed. */
+type Update = { eq(column: string, value: unknown): Update; is(column: string, value: null): Update; select(columns?: string): Result };
 type Counted = PromiseLike<{ count: number | null; error: { message: string } | null }>;
 /** The slice of the supabase-js client the store uses, so tests can pass a fake. */
 export type SupabaseLike = {
@@ -15,16 +19,26 @@ export type SupabaseLike = {
     insert(row: object): { select(columns?: string): Query };
     upsert(row: object): Result;
     delete(): { eq(column: string, value: unknown): Query };
+    update(row: object): Update;
   };
+  rpc(fn: string, args: object): Result;
 };
 
 type Row = Record<string, unknown>;
 const snake = (k: string) => k.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
 const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
-async function run<T>(table: string, q: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
+/** A failed call, keeping Postgres's SQLSTATE so a caller can tell a unique violation from any other failure. */
+class SupabaseError extends Error {
+  constructor(table: string, public readonly error: DbError) {
+    super(`supabase ${table}: ${error.message}`);
+  }
+}
+const sqlstate = (e: unknown) => (e instanceof SupabaseError ? e.error.code : undefined);
+
+async function run<T>(table: string, q: Result): Promise<T> {
   const { data, error } = await q;
-  if (error) throw new Error(`supabase ${table}: ${error.message}`);
+  if (error) throw new SupabaseError(table, error);
   return data as T;
 }
 
@@ -72,6 +86,76 @@ class SupaCollection<T extends object> implements Collection<T> {
   }
 }
 
+/** The `purchases` ledger. The status move is the database function purchase_move; claim and release are single conditional updates. */
+function purchasesOn(db: SupabaseLike): Purchases {
+  const col = new SupaCollection<Purchase>(db, "purchases", "id");
+  const byTime = (a: Purchase, b: Purchase) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1);
+  const first = async (filter: Partial<Purchase>) => (await col.list(filter)).sort(byTime)[0] ?? null;
+  const changed = async (q: Result) => ((await run<Row[]>("purchases", q)) ?? []).map((r) => col.fromRow(r));
+  const forAccount = async (accountId: string) => (await col.list({ accountId })).sort(byTime);
+  return {
+    insertOnce: async (p) => {
+      try {
+        await run("purchases", db.from("purchases").insert(col.toRow(p)).select("id"));
+        return "ok";
+      } catch (e) {
+        if (sqlstate(e) === "23505") return "exists";
+        throw e;
+      }
+    },
+    get: (id) => col.get(id),
+    bySession: (sessionId) => first({ stripeCheckoutSessionId: sessionId }),
+    byPaymentIntent: (paymentIntentId) => first({ stripePaymentIntentId: paymentIntentId }),
+    forAccount,
+    all: async () => {
+      const PAGE = 1000;
+      const out: Purchase[] = [];
+      // shortcut: reads the whole ledger in pages for the admin page; move to grouped counts in SQL once it reaches the tens of thousands
+      for (let from = 0; ; from += PAGE) {
+        const rows = (await run<Row[]>("purchases", db.from("purchases").select("*").order("created_at").range(from, from + PAGE - 1))) ?? [];
+        out.push(...rows.map((r) => col.fromRow(r)));
+        if (rows.length < PAGE) return out.sort(byTime);
+      }
+    },
+    attachSession: async (id, sessionId, expiresAt) =>
+      (await changed(db.from("purchases").update({ stripe_checkout_session_id: sessionId, expires_at: expiresAt }).eq("id", id).eq("status", "pending").is("stripe_checkout_session_id", null).select("*"))).length > 0,
+    claimScan: async (accountId, caseId) => {
+      const held = () => first({ accountId, kind: "fast_scan", caseId });
+      const already = await held();
+      if (already) return already;
+      const usable = (await forAccount(accountId))
+        .filter((p) => p.kind === "fast_scan" && p.status === "paid" && !p.caseId && !p.usedAt)
+        .sort((a, b) => (a.source === "free" ? 0 : 1) - (b.source === "free" ? 0 : 1) || byTime(a, b));
+      // each try is one conditional update; one that another request won first changes nothing, and the next is tried
+      for (const p of usable) {
+        try {
+          const [won] = await changed(db.from("purchases").update({ case_id: caseId }).eq("id", p.id).eq("status", "paid").is("case_id", null).is("used_at", null).select("*"));
+          if (won) return won;
+        } catch (e) {
+          // the case got its scan from a concurrent claim
+          if (sqlstate(e) === "23505") return held();
+          throw e;
+        }
+      }
+      return null;
+    },
+    releaseScan: async (id, caseId) =>
+      (await changed(db.from("purchases").update({ case_id: null }).eq("id", id).eq("case_id", caseId).is("used_at", null).select("*"))).length > 0,
+    move: async (id, move, fields, event) => {
+      const args = {
+        p_id: id, p_move: move, p_event_id: event?.id ?? null, p_event_type: event?.type ?? null,
+        p_fields: { at: fields.at, amount_cents: fields.amountCents, currency: fields.currency, promo: fields.promo, payment_intent_id: fields.paymentIntentId, refund_note: fields.refundNote },
+      };
+      try {
+        return await run<MoveResult>("purchase_move", db.rpc("purchase_move", args));
+      } catch (e) {
+        if (sqlstate(e) === "P0002") throw new PurchaseNotFound(id);
+        throw e;
+      }
+    },
+  };
+}
+
 function auditFromRow(r: Row): AuditEvent {
   const e: AuditEvent = { id: Number(r.id), caseId: r.case_id as string, at: new Date(r.at as string).toISOString(), actor: r.actor as string, role: r.role as AuditEvent["role"], action: r.action as AuditEvent["action"] };
   if (r.details != null) e.details = r.details as Record<string, unknown>;
@@ -92,6 +176,7 @@ export class SupabaseStore implements Store {
   consents: SupaCollection<Consent>;
   responses: SupaCollection<ResponseLetter>;
   accounts: Accounts;
+  purchases: Purchases;
   meta: Meta;
 
   constructor(private db: SupabaseLike) {
@@ -117,6 +202,7 @@ export class SupabaseStore implements Store {
         return { rows: (rows ?? []).map(accountFromRow), total: count ?? 0 };
       },
     };
+    this.purchases = purchasesOn(db);
     this.meta = {
       get: async (key) => (await run<Row[]>("meta", db.from("meta").select("value").eq("key", key)))?.[0]?.value as string | undefined,
       set: async (key, value) => void (await run("meta", db.from("meta").upsert({ key, value }))),

@@ -32,6 +32,20 @@ ships it: the dashboard SQL editor, or MCP `apply_migration` with name `accounts
 with `supabase db push` on the live project. Until it is applied, sign-in, Home, Account and cases work as
 before; Account shows the email with an empty name, and saving a name says it could not be saved.
 
+## 0004: purchases
+
+`migrations/0004_purchases.sql` adds the payment ledger: table `purchases` (one row per Fast Scan or Case review a
+person may use, with its Stripe session and payment ids, amount and status), table `stripe_events` (Stripe event ids
+already handled), their unique rules (one row per Stripe session, one free row per account and kind, one paid Case
+review per case, one scan per case), row level security on both with no policy (server only), and one function,
+`purchase_move`, which makes a status move and records the Stripe event id in the same transaction. No foreign key to
+`cases`: a purchase outlives a deleted case. It is not applied to the live project. Apply it on its own, only with the
+owner's yes: the dashboard SQL editor, or MCP `apply_migration` with name `purchases` and that file only. Never with
+`supabase db push` on the live project. Nothing reads or writes these tables until payments are switched on.
+
+`config.toml` exists only for CI's `store-contract-supabase` job, which runs `supabase start` on the runner and applies
+0001-0004 to a throwaway local database. It names no hosted project; do not `supabase link` this folder.
+
 ## Environment
 
 ```

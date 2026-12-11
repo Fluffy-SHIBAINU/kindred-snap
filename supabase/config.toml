@@ -1,0 +1,22 @@
+# Local stack only, for CI's store-contract-supabase job (.github/workflows/ci.yml): `supabase start` on the runner
+# applies supabase/migrations/0001-0004 to a throwaway local database. Names no hosted project; never `supabase link`.
+project_id = "kindred-snap-local"
+
+[db.seed]
+enabled = false
+
+# Services the contract test does not use stay off, so the stack starts faster.
+[studio]
+enabled = false
+
+[inbucket]
+enabled = false
+
+[realtime]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false

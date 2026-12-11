@@ -1,4 +1,4 @@
-import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
+import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, MoveFields, MoveResult, Purchase, PurchaseMove, Resolution, ResponseLetter } from "@/lib/types";
 
 /** One keyed collection. `list(filter)` matches every given field by equality (for example `{ caseId }`). */
 export type Collection<T> = {
@@ -29,6 +29,44 @@ export type Accounts = {
   newest(limit: number): Promise<{ rows: Account[]; total: number }>;
 };
 
+/** A move named a purchase that does not exist: nothing was changed or recorded, so Stripe sends the event again. */
+export class PurchaseNotFound extends Error {
+  constructor(id: string) {
+    super(`purchase ${id} not found`);
+  }
+}
+
+/**
+ * The `purchases` ledger (supabase/migrations/0004_purchases.sql). Every write is one conditional statement, and both
+ * stores enforce the same unique rules: one row per Stripe session, one free row per account and kind, one paid Case
+ * review per case, one scan per case. tests/purchases.contract.test.ts runs the same suite against both.
+ */
+export type Purchases = {
+  /** Writes the row unless its id or a unique rule already holds one: "ok", or "exists" with nothing written. */
+  insertOnce(p: Purchase): Promise<"ok" | "exists">;
+  get(id: string): Promise<Purchase | null>;
+  bySession(sessionId: string): Promise<Purchase | null>;
+  byPaymentIntent(paymentIntentId: string): Promise<Purchase | null>;
+  /** One account's rows, oldest first. */
+  forAccount(accountId: string): Promise<Purchase[]>;
+  /** Every row, oldest first. Admin page only. */
+  all(): Promise<Purchase[]>;
+  /** Puts the Stripe session on a pending row that has none yet; false when the row is not such a row. */
+  attachSession(id: string, sessionId: string, expiresAt: string): Promise<boolean>;
+  /**
+   * Ties a usable scan to the case: the one the case already holds, else the account's free scan, else its oldest paid
+   * scan; each paid, tied to no case and not used. Null when there is none.
+   */
+  claimScan(accountId: string, caseId: string): Promise<Purchase | null>;
+  /** Gives a claimed scan back to the account, only while this case holds it and it is not used. */
+  releaseScan(id: string, caseId: string): Promise<boolean>;
+  /**
+   * The one status move (purchase_move). With an event, the event id is recorded in the same transaction, and an id
+   * already recorded answers "seen". Throws PurchaseNotFound, recording nothing, when the purchase does not exist.
+   */
+  move(id: string, move: PurchaseMove, fields: MoveFields, event?: { id: string; type: string }): Promise<MoveResult>;
+};
+
 /**
  * Everything the app persists. Cases, documents, findings, actions and responses are keyed by `id`;
  * resolutions and consents by `caseId` (one per case). The audit log is append-only and survives deletion.
@@ -42,6 +80,7 @@ export type Store = {
   consents: Collection<Consent>;
   responses: Collection<ResponseLetter>;
   accounts: Accounts;
+  purchases: Purchases;
   /** string key-values, used by the demo clock */
   meta: Meta;
 

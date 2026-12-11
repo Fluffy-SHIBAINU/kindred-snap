@@ -61,3 +61,53 @@ describe("0003_accounts.sql", () => {
     expect(code.match(/alter table (\w+)/gi)).toEqual(["alter table accounts"]);
   });
 });
+
+describe("0004_purchases.sql", () => {
+  const sql = read("0004_purchases.sql");
+  // the function body is dollar-quoted and holds its own semicolons; it is checked on its own below
+  const body = statements(sql.replace(/\$function\$[\s\S]*?\$function\$/g, "$function$"));
+  const fn = sql.match(/\$function\$([\s\S]*?)\$function\$/)?.[1] ?? "";
+
+  it("adds the two tables with row level security and no policy, so only the server reads them", () => {
+    expect(body.filter((s) => /^create table/.test(s)).map((s) => s.match(/^create table if not exists (\w+)/)?.[1])).toEqual(["purchases", "stripe_events"]);
+    expect(body).toContain("alter table purchases enable row level security");
+    expect(body).toContain("alter table stripe_events enable row level security");
+    expect(sql).not.toMatch(/create policy/i);
+  });
+
+  it("carries the four unique rules", () => {
+    expect(body).toEqual(expect.arrayContaining([
+      "create unique index if not exists purchases_one_per_session on purchases (stripe_checkout_session_id)",
+      "create unique index if not exists purchases_one_free on purchases (account_id, kind) where source = 'free'",
+      "create unique index if not exists purchases_one_case_review on purchases (case_id) where kind = 'case_review' and status in ('paid', 'disputed')",
+      "create unique index if not exists purchases_one_scan on purchases (case_id) where kind = 'fast_scan'",
+    ]));
+  });
+
+  it("is additive: no drop, no foreign key to cases, no change to another table", () => {
+    const code = body.join(";\n");
+    expect(code).not.toMatch(/\bdrop\b|\breferences\b|is_staff|\bgrant\b/i);
+    expect(code.match(/alter table (\w+)/gi)).toEqual(["alter table purchases", "alter table stripe_events"]);
+  });
+
+  it("has one function, purchase_move, closed to browser roles", () => {
+    expect(sql.match(/create or replace function (\w+)/gi)).toEqual(["create or replace function purchase_move"]);
+    expect(body).toContain("revoke execute on function purchase_move(text, text, text, text, jsonb) from public, anon, authenticated");
+  });
+
+  it("makes each status move one conditional update naming the statuses it may leave", () => {
+    const updates = [...fn.matchAll(/update purchases set ([\s\S]*?) where ([^;]*);/g)].map((m) => m[2].replace(/\s+/g, " ").trim());
+    expect(updates).toEqual([
+      "id = p_id and status = 'pending'",
+      "id = p_id and status = 'pending'",
+      "id = p_id and status = 'pending'",
+      "id = p_id and status in ('paid', 'duplicate_paid')",
+      "id = p_id and status = 'paid'",
+      "id = p_id and status = 'disputed'",
+      "id = p_id and status in ('paid', 'disputed', 'duplicate_paid')",
+      "id = p_id and fraud_warning_at is null",
+    ]);
+    expect(fn).toMatch(/insert into stripe_events/);
+    expect(fn).toMatch(/errcode = 'P0002'/);
+  });
+});

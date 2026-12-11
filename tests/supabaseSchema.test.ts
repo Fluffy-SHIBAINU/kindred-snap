@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SupabaseStore, type SupabaseLike } from "@/lib/adapters/store/supabase";
 import { TRANSITIONS, type CaseState } from "@/lib/case/state";
-import type { Action, ActionKind, AuditEvent, Case, Consent, Document, DocumentKind, Finding, Resolution, ResponseLetter } from "@/lib/types";
+import type { Action, ActionKind, AuditEvent, Case, Consent, Document, DocumentKind, Finding, Purchase, PurchaseKind, PurchaseSource, PurchaseStatus, Resolution, ResponseLetter } from "@/lib/types";
 
 /**
  * Drift guard between the Supabase store and supabase/migrations/*.sql, read as text (no database).
@@ -102,10 +102,16 @@ const sampleResolution: Required<Resolution> = {
 const sampleResponse: Required<ResponseLetter> = {
   id: "r1", caseId: "c1", text: "t", quotedLine: "q", tierApplied: 1, newBalanceCents: 0, receivedAt: "2026-11-09T00:00:00.000Z", simulated: true,
 };
+const samplePurchase: Required<Purchase> = {
+  id: "p1", accountId: "kindred:a", kind: "case_review", source: "stripe", livemode: false, status: "paid", intendedCaseId: "c1", caseId: "c1",
+  amountCents: 4999, currency: "usd", promo: "p", stripeCheckoutSessionId: "cs_test_1", stripePaymentIntentId: "pi_1", hospitalCcn: "000000",
+  sheetVersion: "v1", refundNote: "n", createdAt: "2026-11-09T00:00:00.000Z", expiresAt: "2026-11-09T00:00:00.000Z", paidAt: "2026-11-09T00:00:00.000Z",
+  usedAt: "2026-11-09T00:00:00.000Z", deliveredAt: "2026-11-09T00:00:00.000Z", fraudWarningAt: "2026-11-09T00:00:00.000Z",
+};
 const sampleAudit: Required<Omit<AuditEvent, "id" | "caseId">> = { at: "2026-11-09T00:00:00.000Z", actor: "u1", role: "helper", action: "case.created", details: { k: "v" } };
 
-// The ten tables the store writes.
-const STORE_TABLES = ["cases", "documents", "findings", "actions", "resolutions", "consents", "responses", "audit_events", "meta", "accounts"];
+// The tables the store writes. stripe_events is written only inside purchase_move (0004_purchases.sql).
+const STORE_TABLES = ["cases", "documents", "findings", "actions", "resolutions", "consents", "responses", "audit_events", "meta", "accounts", "purchases"];
 
 describe("supabase migration columns", () => {
   it("parses every create table in the migrations", () => {
@@ -127,6 +133,7 @@ describe("supabase migration columns", () => {
     await store.meta.set("k", "v");
     await store.accounts.touch("kindred:a", "a@example.test", "2026-11-09T00:00:00.000Z");
     await store.accounts.saveName("kindred:a", "a@example.test", "A", "2026-11-09T00:00:00.000Z");
+    await store.purchases.insertOnce(samplePurchase);
 
     expect(Object.keys(written).sort()).toEqual([...STORE_TABLES].sort());
     for (const [table, keys] of Object.entries(written)) {
@@ -146,6 +153,9 @@ const COMPARED: Record<string, string[]> = {
   "actions.kind": Object.keys({ correction_request: true, information_request: true, assistance_application: true } satisfies Record<ActionKind, true>),
   "actions.status": Object.keys({ drafted: true, approved: true, sent_simulated: true, responded: true } satisfies Record<Action["status"], true>),
   "consents.role": Object.keys({ patient: true, helper: true } satisfies Record<Consent["role"], true>),
+  "purchases.kind": Object.keys({ fast_scan: true, case_review: true } satisfies Record<PurchaseKind, true>),
+  "purchases.source": Object.keys({ free: true, open: true, stripe: true } satisfies Record<PurchaseSource, true>),
+  "purchases.status": Object.keys({ pending: true, paid: true, expired: true, refunded: true, disputed: true, duplicate_paid: true } satisfies Record<PurchaseStatus, true>),
 };
 const SKIPPED: Record<string, string> = {
   "profiles.role": "Role in types.ts also covers the system audit actor, which is never a profile.",

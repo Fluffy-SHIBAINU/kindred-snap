@@ -64,8 +64,11 @@ function fakeClient() {
           calls.push(`${table}.delete`);
           return { eq: (c, v) => query(table, () => t.filter((r) => r[c] === v), (m) => { tables[table] = t.filter((r) => !m.includes(r)); }) };
         },
+        // the ledger (update, rpc) is covered against a real database in tests/purchases.contract.test.ts
+        update: () => { throw new Error("not used by these tests"); },
       };
     },
+    rpc: () => { throw new Error("not used by these tests"); },
   };
   return { client, tables, calls };
 }
