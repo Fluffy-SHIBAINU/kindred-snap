@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { refresh } from "next/cache";
 import { join } from "node:path";
 import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
 import { selectExtractor, validateExtraction, type ExtractKind } from "@/lib/adapters/extract";
@@ -35,6 +36,19 @@ export function pipelineDeps(): PipelineDeps {
 }
 
 /** The caregiver screen a case resumes at. `created` already holds its bill and waits for income, so it goes to /income rather than screenFor's /snap. */
+/**
+ * Clears the pages Next keeps for browser Back (a production build shows them again without asking the server), so Back
+ * after a case step asks again and lands where the case is now. refresh() exists only in a Server Action; the same actions
+ * also serve the app's API route (/api/v1/cases/<id>/<action>), where it throws and the app keeps its own history.
+ */
+export function refreshBack(): void {
+  try {
+    refresh();
+  } catch {
+    // not a Server Action: the API route
+  }
+}
+
 export function hrefFor(c: { id: string; state: CaseState }, hints: WalkHints = {}): string {
   const screen = screenFor(c.state);
   const q = walkSuffix(c.id, hints);

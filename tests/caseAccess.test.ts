@@ -34,8 +34,6 @@ import type { Case } from "@/lib/types";
  */
 
 const jar = vi.hoisted(() => new Map<string, string>());
-// refresh() (next/cache) runs only inside a Server Action request; here it is a no-op, and tests/backFresh.test.ts holds the calls
-vi.mock("next/cache", async (orig) => ({ ...(await orig<object>()), refresh: () => {} }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),

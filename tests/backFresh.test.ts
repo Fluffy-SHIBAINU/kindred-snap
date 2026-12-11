@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 /**
  * On a production build Next keeps each page it showed for browser Back and shows it again without asking the server, so a
  * case screen the case has left (the income form after Start the case, the result after Send) came back as it was. A case
- * action clears those pages with refresh() (next/cache) before it sends the person on; this holds every one to that. Only a
- * redirect back to the same form with an error (`?error=`) is left out: nothing about the case changed.
+ * action clears those pages with refreshBack() (refresh() from next/cache) before it sends the person on; this holds every
+ * one to that. Only a redirect back to the same form with an error (`?error=`) is left out: nothing about the case changed.
  */
 const DIR = "src/app/(caregiver)/case/[id]";
 const files = readdirSync(DIR, { withFileTypes: true })
@@ -45,8 +45,14 @@ describe("case actions clear the pages kept for Back before they send the person
       const src = readFileSync(f, "utf8");
       const calls = redirects(src).filter((r) => !r.arg.includes("error="));
       expect(calls.length).toBeGreaterThan(0);
-      for (const r of calls) expect(r.before.endsWith("refresh();"), `redirect(${r.arg}) without refresh() just before it`).toBe(true);
-      if (calls.length) expect(src).toContain('import { refresh } from "next/cache";');
+      for (const r of calls) expect(r.before.endsWith("refreshBack();"), `redirect(${r.arg}) without refreshBack() just before it`).toBe(true);
     });
   }
+});
+
+describe("refreshBack", () => {
+  it("does nothing outside a Server Action (the app's API route calls the same actions), instead of throwing", async () => {
+    const { refreshBack } = await import("@/lib/server/cases");
+    expect(() => refreshBack()).not.toThrow();
+  });
 });
