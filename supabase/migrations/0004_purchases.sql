@@ -27,7 +27,7 @@ alter table stripe_events enable row level security;
 -- The one database function: the status move, used by the webhook (with the event id) and by the return page (without).
 -- Each move is one conditional update whose WHERE names the statuses it may leave: pending to paid, expired or
 -- duplicate_paid; paid to refunded or disputed; disputed to paid (a dispute won); duplicate_paid to refunded.
--- refund_partial and fraud_warning only note a field. A move the row's status does not allow changes nothing and
+-- refund_partial and fraud_warning only note a field; any other move name (the app sends 'none') only records the event. A move the row's status does not allow changes nothing and
 -- answers 'unchanged'. The event id is recorded in the same transaction; an id already recorded answers 'seen' and does
 -- nothing. An unknown purchase raises P0002 and records nothing, so Stripe sends the event again. Claiming and releasing a
 -- scan are single conditional updates in the store (src/lib/adapters/store/supabase.ts), not functions.

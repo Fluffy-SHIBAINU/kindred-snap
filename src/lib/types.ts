@@ -210,9 +210,9 @@ export type Purchase = {
 /**
  * The status moves (supabase/migrations/0004_purchases.sql, purchase_move): paid, expired (from pending); refunded (from
  * paid or duplicate_paid); disputed (from paid); dispute_won (disputed back to paid). refund_partial and fraud_warning
- * only note a field.
+ * only note a field. none changes nothing and only records the event.
  */
-export type PurchaseMove = "paid" | "expired" | "refunded" | "disputed" | "dispute_won" | "refund_partial" | "fraud_warning";
+export type PurchaseMove = "paid" | "expired" | "refunded" | "disputed" | "dispute_won" | "refund_partial" | "fraud_warning" | "none";
 /** seen: the event id was already recorded; moved; duplicate_paid: a second paid Case review for one case; unchanged: no allowed move. */
 export type MoveResult = "seen" | "moved" | "duplicate_paid" | "unchanged";
 /** What a move writes: the time, and for `paid` Stripe's amount, currency, promo and payment intent; for `refund_partial` the note. */
