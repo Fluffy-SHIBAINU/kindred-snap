@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE } from "@/lib/server/kindred-auth";
-import { viewerFor } from "@/lib/server/supabaseAuth";
+import { viewerFor } from "@/lib/server/session";
 
 /**
  * Every case entry point needs Google sign-in through Kindred ID. A signed-out page visit goes to /sign-in and comes back

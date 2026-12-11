@@ -2,7 +2,11 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 import { noteAccount } from "./accounts";
 import type { Viewer } from "./authz";
-import { bypassUser, COOKIE, verifySession, type Verifier } from "./kindred-auth";
+import { COOKIE } from "./kindred-auth";
+import { viewerFor } from "./session";
+
+// the pure session functions live in session.ts, which the proxy imports without this file's store writes
+export { viewerFor, viewerFrom } from "./session";
 
 /** fetch with a 10 s limit, joined with the caller's own signal; the timer is cleared once the request settles. */
 async function limitedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -33,28 +37,6 @@ export async function supabaseSession() {
       },
     },
   });
-}
-
-/** The viewer a Kindred session names, or null. Every Google account is a helper; staff stay on the env gate (auth.ts). */
-export async function viewerFrom(token: string | undefined, verify: Verifier): Promise<Viewer | null> {
-  const user = await verify(token);
-  // the prefix keeps an account subject apart from an old guest (visitor) id or an older Supabase user id in cases.owner_id
-  return user ? { id: "kindred:" + user.sub, role: "helper", email: user.email } : null;
-}
-
-type Env = Record<string, string | undefined>;
-
-/**
- * The viewer of a request: its Kindred session, else the local test stand-in (bypassUser: KINDRED_AUTH_BYPASS, honoured
- * only outside a production build and only for a request whose Host is localhost). getViewer and the proxy both use it,
- * so a page and the sign-in redirect in front of it never disagree.
- */
-export async function viewerFor(token: string | undefined, host: string | null, env: Env = process.env, verify: Verifier = verifySession): Promise<Viewer | null> {
-  const signedIn = await viewerFrom(token, verify);
-  if (signedIn) return signedIn;
-  // `now` only sets the stand-in's exp, unused here; 0 keeps Date.now() out of a prerender (cacheComponents refuses it)
-  const stand = bypassUser(env, 0, host);
-  return stand ? { id: "kindred:" + stand.sub, role: "helper", email: stand.email } : null;
 }
 
 /**
