@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { SubmitButton } from "./SubmitButton";
+import { LinkPending, SubmitButton } from "./SubmitButton";
 
 /** Exported so a file-upload label (UploadForm) and a <details> summary can look like a text action. */
 export const TEXT_CLASS =
@@ -10,7 +10,7 @@ type Props = { href?: string; children: ReactNode } & Omit<ButtonHTMLAttributes<
 
 /** Underlined text link or button with a 48px hit target (DESIGN.md §6 `.btn-text`). */
 export function TextAction({ href, children, type = "button", ...rest }: Props) {
-  if (href) return <Link href={href} className={TEXT_CLASS}>{children}</Link>;
+  if (href) return <Link href={href} className={TEXT_CLASS}>{children}<LinkPending /></Link>;
   if (type === "submit") return <SubmitButton className={TEXT_CLASS} {...rest}>{children}</SubmitButton>;
   return <button type={type} className={TEXT_CLASS} {...rest}>{children}</button>;
 }

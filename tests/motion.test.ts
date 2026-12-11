@@ -70,12 +70,11 @@ describe("motion source", () => {
     expect(logic).not.toMatch(/setTimeout|setInterval|Date|performance/);
     const tokens = readFileSync("src/app/tokens.css", "utf8");
     expect(tokens).toContain("--motion-ease: cubic-bezier(.16,1,.3,1)");
-    // no overshooting curve: nothing bounces, least of all a bill, an amount or an eligibility result
+    // no overshooting curve: only the springs settle past their end, and by under 1% (tests/springs.test.ts)
     expect(tokens).not.toMatch(/cubic-bezier\([^)]*,\s*1\.\d/);
     const ms = Object.fromEntries([...tokens.matchAll(/--motion-([a-z]+):\s*(\d+)ms/g)].map((m) => [m[1], Number(m[2])]));
-    expect(Object.keys(ms).sort()).toEqual(["base", "enter", "press", "quick", "reveal", "stagger"]);
-    for (const name of ["press", "quick", "base", "enter"]) expect(ms[name]).toBeLessThanOrEqual(400);
-    expect(ms.reveal).toBeLessThanOrEqual(600);
+    expect(Object.keys(ms).sort()).toEqual(["base", "quick", "stagger"]);
+    for (const name of ["quick", "base"]) expect(ms[name]).toBeLessThanOrEqual(400);
   });
 
   it("uses only the shared motion values", () => {

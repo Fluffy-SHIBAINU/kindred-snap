@@ -4,14 +4,15 @@ import SwiftUI
 
 // MARK: Motion
 
-/// motion.css press: scale .97, in fast (Motion.press), out slower (Motion.quick). Off with Reduce Motion.
+/// The press: scale .97 on the press spring, back on the release spring. A second press picks the spring up where it is.
+/// Off with Reduce Motion.
 struct Press: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduce
     let pressed: Bool
     func body(content: Content) -> some View {
         content
             .scaleEffect(pressed && !reduce ? 0.97 : 1)
-            .animation(Motion.animation(pressed ? Motion.press : Motion.quick, reduce: reduce), value: pressed)
+            .animation(Motion.animation(pressed ? Motion.press : Motion.release, reduce: reduce), value: pressed)
     }
 }
 
@@ -302,8 +303,8 @@ struct StepRow: View {
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: Radius.card).fill(rowFill).shadow(color: rowShadow, radius: 9, y: 4))
         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(rowBorder))
-        // a step finishing: its tray and mark change over Motion.base, or with a plain fade under Reduce Motion
-        .animation(Motion.animation(Motion.base, reduce: reduce, fade: true), value: step.status)
+        // a step finishing: its tray changes and its check lands on the settle spring, or with a plain fade under Reduce Motion
+        .animation(Motion.animation(Motion.settle, reduce: reduce, fade: true), value: step.status)
         .accessibilityElement(children: .combine)
     }
 
@@ -460,7 +461,7 @@ struct TalkToPerson: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Button { withAnimation(Motion.animation(Motion.base, reduce: reduce, fade: true)) { open.toggle() } } label: {
+            Button { withAnimation(Motion.animation(Motion.settle, reduce: reduce, fade: true)) { open.toggle() } } label: {
                 HStack {
                     Text("Talk to a person").snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
                     Spacer()
@@ -472,6 +473,7 @@ struct TalkToPerson: View {
             }
             .buttonStyle(PlainPress())
             .accessibilityValue(open ? "Expanded" : "Collapsed")
+            .sensoryFeedback(.selection, trigger: open)
             if open {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("A phone line is not open yet.")
@@ -606,7 +608,7 @@ struct PulseDot: View {
     }
 }
 
-/// A drawn mark when the paperwork is ready: scale .6 to 1 with a fade over Motion.base.
+/// A drawn mark when the paperwork is ready: scale .6 to 1 with a fade, on the settle spring.
 struct ReadyMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
@@ -615,12 +617,12 @@ struct ReadyMark: View {
             .frame(width: 24, height: 24)
             .scaleEffect(shown || reduce ? 1 : 0.6)
             .opacity(shown || reduce ? 1 : 0)
-            .onAppear { withAnimation(Motion.ease(Motion.base)) { shown = true } }
+            .onAppear { withAnimation(Motion.spring(Motion.settle)) { shown = true } }
             .accessibilityHidden(true)
     }
 }
 
-/// The step the person is on lights up as the screen arrives (.step-in): scale .85 to 1 over Motion.base.
+/// The step the person is on lights up as the screen arrives (.step-in): scale .85 to 1 on the settle spring.
 struct StepIn: ViewModifier {
     let current: Bool
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -630,21 +632,21 @@ struct StepIn: ViewModifier {
         content
             .scaleEffect(still ? 1 : 0.85)
             .opacity(still ? 1 : 0.4)
-            .onAppear { withAnimation(Motion.ease(Motion.base).delay(Motion.stagger)) { shown = true } }
+            .onAppear { withAnimation(Motion.spring(Motion.settle).delay(Motion.stagger)) { shown = true } }
     }
 }
 
 /// The web's [data-enter] item: opacity and an 8pt rise, once, after `index` staggers. Already there under Reduce Motion.
 struct RiseOnce: ViewModifier {
     var index = 0
-    var duration = Motion.enter
+    var spring = Motion.settle
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
     func body(content: Content) -> some View {
         content
             .opacity(shown || reduce ? 1 : 0)
             .offset(y: shown || reduce ? 0 : 8)
-            .onAppear { withAnimation(Motion.ease(duration).delay(Motion.delay(index))) { shown = true } }
+            .onAppear { withAnimation(Motion.spring(spring).delay(Motion.delay(index))) { shown = true } }
     }
 }
 

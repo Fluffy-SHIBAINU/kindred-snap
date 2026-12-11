@@ -9,6 +9,7 @@ import { TEXT_CLASS } from "@/components/snap/TextAction";
 import { formatUsd } from "@/lib/money";
 import { resolvedScreen } from "@/lib/server/screens";
 import { deleteCaseAction } from "./actions";
+import { CaseView } from "@/components/snap/CaseTile";
 
 export const instant = false;
 
@@ -23,7 +24,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <div data-enter className="flex flex-col gap-3 px-6 pb-2">
+      <CaseView id={id} className="flex flex-col gap-3 px-6 pb-2">
         <h1>{r.title}</h1>
         {deleted && (
           <p>{r.deletedText}</p>
@@ -64,7 +65,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
             </form>
           </details>
         )}
-      </div>
+      </CaseView>
       <ActionBar>
         <PrimaryAction href="/snap">Snap another bill</PrimaryAction>
         <TalkToPerson code={r.code} />

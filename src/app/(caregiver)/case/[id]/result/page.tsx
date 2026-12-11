@@ -14,6 +14,7 @@ import { formatUsd } from "@/lib/money";
 import { flowStep } from "@/lib/motion";
 import { resultScreen } from "@/lib/server/screens";
 import { approveAndSendAction, closeCaseAction } from "./actions";
+import { CaseView } from "@/components/snap/CaseTile";
 
 export const instant = false;
 
@@ -46,7 +47,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <div data-enter className="flex flex-col gap-3 px-6 pb-2">
+      <CaseView id={id} className="flex flex-col gap-3 px-6 pb-2">
         <FreshOnReturn />
         <FlowRow step={flowStep("result")} ready={r.ready} />
         <div data-reveal className="flex flex-col gap-3">
@@ -79,7 +80,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
           </DueAlert>
         )}
         </div>
-      </div>
+      </CaseView>
       <ActionBar>
         {actions.length > 0 ? (
           <>

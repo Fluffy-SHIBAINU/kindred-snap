@@ -11,6 +11,7 @@ import { UploadForm } from "@/components/snap/UploadForm";
 import { flowStep } from "@/lib/motion";
 import { incomeScreen } from "@/lib/server/screens";
 import { addIncomeDocument, setIncomeAndStart } from "./actions";
+import { CaseView } from "@/components/snap/CaseTile";
 
 /** The server action runs the whole investigation (four 400ms pauses plus work) inside the request. */
 export const maxDuration = 60;
@@ -26,7 +27,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <div data-enter className="flex flex-col px-6 pb-4">
+      <CaseView id={id} className="flex flex-col px-6 pb-4">
         <FreshOnReturn />
         <FlowRow step={flowStep("income")} />
         <h1 className="my-1">Your Income</h1>
@@ -62,7 +63,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
           <input type="hidden" name="caseId" value={id} />
           <FormPending />
         </form>
-      </div>
+      </CaseView>
       <ActionBar>
         <PrimaryAction form="income-form">Start the case</PrimaryAction>
         <TalkToPerson code={code} />

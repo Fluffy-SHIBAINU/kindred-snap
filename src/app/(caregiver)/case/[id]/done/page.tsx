@@ -8,6 +8,7 @@ import { StepRow } from "@/components/snap/StepRow";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TextAction } from "@/components/snap/TextAction";
 import { doneScreen } from "@/lib/server/screens";
+import { CaseView } from "@/components/snap/CaseTile";
 
 export const instant = false;
 
@@ -20,7 +21,7 @@ export default async function DonePage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <div data-enter className="flex flex-col gap-3 px-6 pb-2">
+      <CaseView id={id} className="flex flex-col gap-3 px-6 pb-2">
         <h1>{answered ? `${d.hospitalName} Answered` : "Done! You Will Hear Back in 2 to 4 Weeks"}</h1>
         <ol aria-label={`Sent: ${d.sent.length}, with your OK`} className="m-0 flex list-none flex-col gap-2 p-0">
           {d.sent.map((a) => (
@@ -43,7 +44,7 @@ export default async function DonePage({ params, searchParams }: { params: Promi
             Bill due {d.dueShort}. We asked {d.hospitalName} to hold the account; the hold is asked for, not confirmed.
           </DueAlert>
         )}
-      </div>
+      </CaseView>
       <ActionBar>
         {answered ? <PrimaryAction href={d.resolvedHref}>See what they said</PrimaryAction> : <PrimaryAction href={d.caseHref}>Back to my case</PrimaryAction>}
         {answered && <TextAction href={d.caseHref}>Back to my case</TextAction>}
