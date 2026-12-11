@@ -10,9 +10,10 @@ migration `kindred_snap_init`. The file mirrors what is live; change both togeth
 ## Apply to a new project
 
 - Supabase MCP: `apply_migration` with name `kindred_snap_init` and 0001's contents as the query, then
-  `apply_migration` with name `case_id_indexes` and 0002's contents, then `accounts` and 0003's contents.
-- Supabase CLI, only for a new, empty project: `supabase link --project-ref <ref>` then `supabase db push` (reads every file in `supabase/migrations/`, 0001, 0002 then 0003).
-- Or paste 0001, 0002 and then 0003 into the dashboard SQL editor.
+  `apply_migration` with name `case_id_indexes` and 0002's contents, then `accounts` and 0003's contents, then
+  `purchases` and 0004's contents.
+- Supabase CLI, only for a new, empty project: `supabase link --project-ref <ref>` then `supabase db push` (reads every file in `supabase/migrations/`, 0001 to 0004 in order).
+- Or paste 0001, 0002, 0003 and then 0004 into the dashboard SQL editor.
 
 ## 0002: case_id indexes
 
