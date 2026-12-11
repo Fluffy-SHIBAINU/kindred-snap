@@ -147,7 +147,7 @@ struct Header: View {
             Button { app.goHome() } label: {
                 HStack(spacing: 10) {
                     SnapMark()
-                    Text("Kindred Snap").snapFont(.body, .lg, weight: 800, tracking: -0.01).foregroundStyle(Palette.ink)
+                    Text("Kindred Snap").snapFont(.body, .lg, weight: 600, tracking: -0.01).foregroundStyle(Palette.ink)
                 }
                 .frame(minHeight: 44)
             }
