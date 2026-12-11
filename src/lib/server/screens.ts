@@ -1,0 +1,263 @@
+import { redirect } from "next/navigation";
+import { screenFor } from "@/lib/case/route";
+import { WORKING_STATES } from "@/lib/case/state";
+import { DELETE_TEXT, DELETED_TEXT, deliverResponse, demoClockFor } from "@/lib/caseFlow";
+import { matchLines } from "@/lib/compare";
+import { formatUsd } from "@/lib/money";
+import { billIsBeingRead, lineMarks, paperworkReady, policyMatches } from "@/lib/motion";
+import { buildSteps } from "@/lib/progress";
+import { estimateOpportunity } from "@/lib/savings";
+import { caseAccess, ownCases, requireViewer } from "@/lib/server/access";
+import { daysLeft, daysLeftText, firstName, hrefFor, shortDate } from "@/lib/server/cases";
+import { getServerStore } from "@/lib/server/store";
+import { parseWalkHints, walkSuffix } from "@/lib/server/walk";
+import { formatDate } from "@/lib/templates/facts";
+import type { Case } from "@/lib/types";
+
+/**
+ * What each caregiver screen shows, read once here for both the web page and the iPhone app's JSON (/api/v1). A loader
+ * starts with caseAccess, and redirects (as the page always has) when the case belongs on another screen. Every value
+ * is plain data: the page lays it out, the app decodes it.
+ */
+
+export type SearchParams = Record<string, string | string[] | undefined>;
+
+export const INCOME_ERRORS: Record<string, string> = {
+  income: "Enter the yearly income as a number, like 37,560.",
+  household: "Enter how many people live in the home, from 1 to 20.",
+  document: "We couldn't read an income figure from that document. Type the amount instead.",
+};
+const INCOME_ERROR_FALLBACK = "Something was missing. Check the fields and try again.";
+
+/** /case/[id]: the one screen the case's state calls for. Always redirects. */
+export async function caseScreen(id: string, sp: SearchParams): Promise<never> {
+  const hints = parseWalkHints(sp);
+  const { c } = await caseAccess(id, hints);
+  redirect(hrefFor(c, hints));
+}
+
+/** Mock M02. */
+export async function incomeScreen(id: string, sp: SearchParams) {
+  const error = typeof sp.error === "string" ? sp.error : undefined;
+  const hints = parseWalkHints(sp);
+  const { c } = await caseAccess(id, hints);
+  if (c.state !== "created") redirect(hrefFor(c, hints));
+  return {
+    screen: "income" as const,
+    id,
+    code: c.code,
+    firstName: firstName(c.patientName),
+    // the demo fixture arrives prefilled so the video never types a number; a document fills it too
+    income: c.income ? (c.income.annualCents / 100).toLocaleString("en-US") : c.fixtureKey === "main" ? "37,560" : "",
+    household: String(c.income?.householdSize ?? 1),
+    error: error ? (INCOME_ERRORS[error] ?? INCOME_ERROR_FALLBACK) : null,
+  };
+}
+
+const dueOf = (c: Case) =>
+  c.dueDate && c.balanceCents != null ? { balanceCents: c.balanceCents, dueShort: shortDate(c.dueDate), daysLeftText: daysLeftText(daysLeft(c.dueDate)) } : null;
+
+/** Mock M03 with E02 / E04 / E05 by state. `next` is set when the case has moved on to another screen. */
+export async function workingScreen(id: string, sp: SearchParams) {
+  const error = typeof sp.error === "string" ? sp.error : null;
+  const hints = parseWalkHints(sp);
+  const q = walkSuffix(id, hints);
+  const { store, c } = await caseAccess(id, hints);
+  const steps = c.steps.length ? c.steps : buildSteps(c.state);
+  const variant: "needs_notice" | "connector_unavailable" | "needs_review" | "working" =
+    c.state === "needs_notice" || c.state === "connector_unavailable" || c.state === "needs_review" ? c.state : "working";
+  const review =
+    variant === "needs_review"
+      ? (await store.findingsFor(id))
+          .filter((f) => f.requiresReview && !f.staffStatus)
+          .map((f) => ({
+            id: f.id,
+            explanation: f.explanation,
+            evidence: f.evidence.map((e) => ({ quote: e.quote, source: `Document page ${e.page}${e.line != null ? `, line ${e.line}` : ""}` })),
+          }))
+      : [];
+  return {
+    screen: "working" as const,
+    id,
+    code: c.code,
+    state: c.state,
+    variant,
+    steps,
+    current: steps.find((s) => s.status === "active" || s.status === "needs_you") ?? null,
+    next: screenFor(c.state) === "/working" ? null : hrefFor(c, hints),
+    poll: WORKING_STATES.includes(c.state),
+    readingBill: billIsBeingRead({ kind: "case", state: c.state }),
+    hospitalName: c.hospitalName,
+    balanceCents: c.balanceCents ?? null,
+    due: dueOf(c),
+    error,
+    review,
+    caseHref: `/case/${id}${q}`,
+    resultHref: c.state === "ready_to_send" ? `/case/${id}/result${q}` : null,
+  };
+}
+
+/** Mock M04 (a discrepancy) and E03 (the bill matches the notice). */
+export async function resultScreen(id: string, sp: SearchParams) {
+  const hints = parseWalkHints(sp);
+  const { store, c } = await caseAccess(id, hints);
+  if (c.state !== "ready_to_send") redirect(hrefFor(c, hints));
+
+  const [docs, findings, actions] = await Promise.all([store.documentsFor(id), store.findingsFor(id), store.actionsFor(id)]);
+  const bill = docs.find((d) => d.kind === "bill");
+  const msn = docs.find((d) => d.kind === "msn");
+  const flagged = findings.find((f) => f.kind === "line_not_patient_responsibility");
+  const billLine = flagged ? bill?.billLines?.find((l) => l.n === flagged.evidence[0]?.line) : undefined;
+  const msnLine = flagged ? msn?.msnLines?.find((l) => l.n === flagged.evidence[1]?.line) : undefined;
+  const gap = findings.filter((f) => f.kind === "patient_owes_exceeds_notice" && !f.requiresReview).reduce((a, f) => a + (f.amountCents ?? 0), 0);
+  const estimate = estimateOpportunity(findings, c.eligibility ?? null, c.balanceCents ?? 0);
+  const e = c.eligibility;
+  const reduction = estimate.cents - gap;
+  const corrected = Math.max(0, (c.balanceCents ?? 0) - gap);
+  const estimateNote = [gap > 0 ? `${formatUsd(gap)} removed` : "", reduction > 0 ? `${formatUsd(reduction)} off ${formatUsd(corrected)}` : ""].filter(Boolean).join(" + ");
+
+  const discrepancy =
+    gap > 0 && billLine && msnLine
+      ? {
+          bill: {
+            line: `Bill line ${billLine.n}, ${billLine.description}`,
+            amountCents: billLine.chargeCents,
+            source: `Bill, page ${billLine.source.page}, line ${billLine.n} (${billLine.code})${bill?.billTotals ? `, statement ${shortDate(bill.billTotals.statementDate)}` : ""}`,
+          },
+          msn: {
+            line: `Medicare line ${msnLine.n}, you may be billed`,
+            amountCents: msnLine.youMayBeBilledCents,
+            source: `Medicare notice, line ${msnLine.n} (${msnLine.code})${msnLine.note ? `: ‘${msnLine.note}’` : ""}`,
+          },
+        }
+      : null;
+
+  const lines = bill?.billLines ?? [];
+  const matches = discrepancy ? [] : matchLines(lines, msn?.msnLines ?? []).filter((m) => m.bill && m.msn);
+  const noDiscrepancy = discrepancy
+    ? null
+    : {
+        matched: matches.length,
+        lines: lines.length,
+        matches: matches.map((m) => ({
+          n: m.bill!.n,
+          line: `Line ${m.bill!.n}: ${m.bill!.description} (${m.bill!.code})`,
+          billedCents: m.msn!.billedCents,
+          approvedCents: m.msn!.approvedCents,
+          shareCents: m.msn!.youMayBeBilledCents,
+        })),
+        totals: bill?.billTotals && msn?.msnTotals ? { maxYouMayBeBilledCents: msn.msnTotals.maxYouMayBeBilledCents, patientOwesCents: bill.billTotals.patientOwesCents } : null,
+      };
+
+  return {
+    screen: "result" as const,
+    id,
+    code: c.code,
+    hints,
+    firstName: firstName(c.patientName),
+    hospitalName: c.hospitalName,
+    eligibility: e ? { status: e.status, discountPercent: e.discountPercent ?? null } : null,
+    gapCents: gap,
+    discrepancy,
+    noDiscrepancy,
+    estimate: estimate.cents > 0 ? { cents: estimate.cents, note: `Estimated. ${c.hospitalName} decides. ${estimateNote}.` } : null,
+    marks: lineMarks(Boolean(flagged), policyMatches(e)),
+    ready: paperworkReady(c.state, actions.length),
+    letters: actions.map((a) => ({ id: a.id, title: a.title, draft: a.draft })),
+    dueShort: c.dueDate ? shortDate(c.dueDate) : null,
+  };
+}
+
+/** Mock M05. Delivering the hospital's simulated reply when it is due is a write, so only a viewer who may change the case triggers it. */
+export async function doneScreen(id: string, sp: SearchParams) {
+  const hints = parseWalkHints(sp);
+  const { store, c: before, canWrite } = await caseAccess(id, hints);
+  const delivered = canWrite ? await deliverResponse(store, id, (await demoClockFor(store)).now()) : null;
+  const letter = delivered ?? (await store.responses.list({ caseId: id }))[0] ?? null;
+  const c = letter ? ((await store.cases.get(id)) ?? before) : before;
+  // once the reply exists, every link carries "responded" so a cold instance rebuilds the case with it
+  const linkHints = c.state === "responded" ? { ...hints, sent: true, responded: true } : hints;
+  if (c.state !== "sent" && c.state !== "responded") redirect(hrefFor(c, linkHints));
+  const q = walkSuffix(id, linkHints);
+
+  const [actions, findings] = await Promise.all([store.actionsFor(id), store.findingsFor(id)]);
+  const estimate = estimateOpportunity(findings, c.eligibility ?? null, c.balanceCents ?? 0);
+  const answered = Boolean(c.state === "responded" && letter);
+  return {
+    screen: "done" as const,
+    id,
+    code: c.code,
+    answered,
+    hospitalName: c.hospitalName,
+    sent: actions.filter((a) => a.sentAt).map((a) => ({ id: a.id, title: a.title, summary: `Sent ${formatDate(a.sentAt!.slice(0, 10))}` })),
+    letterReceived: answered && letter ? formatDate(letter.receivedAt.slice(0, 10)) : null,
+    estimate: estimate.cents > 0 ? { cents: estimate.cents, note: estimate.parts.map((p) => formatUsd(p.cents)).join(" + ") } : null,
+    dueShort: !answered && c.dueDate ? shortDate(c.dueDate) : null,
+    resolvedHref: `/case/${id}/resolved${q}`,
+    caseHref: `/case/${id}${q}`,
+  };
+}
+
+/** Mock M06: the hospital's (simulated) letter, the three money labels that never merge, and the delete control. */
+export async function resolvedScreen(id: string, sp: SearchParams) {
+  const hints = parseWalkHints(sp);
+  const { store, c, canWrite } = await caseAccess(id, hints);
+  if (c.state !== "responded" && c.state !== "resolved" && c.state !== "closed") redirect(hrefFor(c, hints));
+
+  const letter = (await store.responses.list({ caseId: id }))[0];
+  const res = await store.resolutions.get(id);
+  const confirmed = res?.basisDocumentId && res.confirmedAdjustmentCents != null ? res : null;
+  const balanceLine = letter?.text.split("\n\n").find((p) => p.startsWith("The new balance is")) ?? "";
+  const deleted = Boolean(c.deletedAt);
+  return {
+    screen: "resolved" as const,
+    id,
+    code: c.code,
+    hints,
+    title: letter ? `${c.hospitalName} Fixed the Bill` : "Case Closed",
+    deleted,
+    deletedText: DELETED_TEXT,
+    deleteText: DELETE_TEXT,
+    canDelete: !deleted && canWrite,
+    hospitalName: c.hospitalName,
+    letter: letter
+      ? { firstName: firstName(c.patientName), newBalanceCents: letter.newBalanceCents, line: `‘${balanceLine}’`, source: `${c.hospitalName} letter, ${shortDate(letter.receivedAt)}` }
+      : null,
+    money:
+      res && !deleted
+        ? {
+            estimatedCents: res.estimatedOpportunityCents,
+            confirmed: confirmed
+              ? { cents: confirmed.confirmedAdjustmentCents!, label: `Confirmed ${confirmed.recordedAt ? shortDate(confirmed.recordedAt) : ""}`.trim(), badge: `Confirmed by ${c.hospitalName}` }
+              : null,
+            actualCents: confirmed?.actualSavingsCents ?? null,
+          }
+        : null,
+  };
+}
+
+/** One case as a tile: the code, the patient's first name, the amount and due date when known, and its current screen. */
+export function caseTile(c: Case) {
+  return {
+    code: c.code,
+    firstName: c.patientName ? firstName(c.patientName) : null,
+    balanceCents: c.balanceCents ?? null,
+    dueShort: c.dueDate ? shortDate(c.dueDate) : null,
+    href: hrefFor(c),
+  };
+}
+export type CaseTileData = ReturnType<typeof caseTile>;
+
+/** Account: the signed-in account's newest case. Signed out: sign-in (the API answers 401). */
+export async function accountScreen() {
+  const viewer = await requireViewer("/account");
+  const [latest] = await ownCases(await getServerStore(), viewer);
+  return { screen: "account" as const, latest: latest ? caseTile(latest) : null };
+}
+
+/** Find Your Case: the signed-in account's own cases, newest first. Signed out: sign-in (the API answers 401). */
+export async function resumeScreen(sp: SearchParams = {}) {
+  const viewer = await requireViewer("/resume");
+  const cases = await ownCases(await getServerStore(), viewer);
+  return { screen: "resume" as const, notFound: sp.notfound != null, cases: cases.map(caseTile) };
+}

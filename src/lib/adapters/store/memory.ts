@@ -36,6 +36,8 @@ export class MemoryStore implements Store {
   meta = {
     get: async (key: string) => this.metaMap.get(key),
     set: async (key: string, value: string) => void this.metaMap.set(key, value),
+    delete: async (key: string) => void this.metaMap.delete(key),
+    list: async (prefix: string) => [...this.metaMap].filter(([k]) => k.startsWith(prefix)),
   };
 
   private auditLogs = new Map<string, readonly AuditEvent[]>();
