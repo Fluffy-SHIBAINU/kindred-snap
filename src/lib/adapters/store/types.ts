@@ -1,4 +1,4 @@
-import type { Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
+import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
 
 /** One keyed collection. `list(filter)` matches every given field by equality (for example `{ caseId }`). */
 export type Collection<T> = {
@@ -16,6 +16,18 @@ export type Meta = {
 };
 
 /**
+ * The `accounts` rows. Each write names only the columns it changes, so a touch never clears a saved name and neither
+ * write moves `firstSeenAt` (set once, on the row's first write). The id always comes from the verified session.
+ */
+export type Accounts = {
+  get(id: string): Promise<Account | null>;
+  /** Creates the row on first sight; otherwise refreshes `email` and `lastSeenAt` and leaves `name` alone. */
+  touch(id: string, email: string, now: string): Promise<void>;
+  /** Sets `name` (null clears it), creating the row when it is missing. */
+  saveName(id: string, email: string, name: string | null, now: string): Promise<void>;
+};
+
+/**
  * Everything the app persists. Cases, documents, findings, actions and responses are keyed by `id`;
  * resolutions and consents by `caseId` (one per case). The audit log is append-only and survives deletion.
  */
@@ -27,6 +39,7 @@ export type Store = {
   resolutions: Collection<Resolution>;
   consents: Collection<Consent>;
   responses: Collection<ResponseLetter>;
+  accounts: Accounts;
   /** string key-values, used by the demo clock */
   meta: Meta;
 

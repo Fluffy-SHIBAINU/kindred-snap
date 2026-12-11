@@ -28,7 +28,7 @@ beforeAll(async () => {
 
 describe("session check", () => {
   it("a valid Kindred session is a helper whose owner id is the account subject", async () => {
-    expect(await viewerFrom(await sign({ email: "helper@example.com" }), verify)).toEqual({ id: "kindred:google-sub-1", role: "helper" });
+    expect(await viewerFrom(await sign({ email: "helper@example.com" }), verify)).toEqual({ id: "kindred:google-sub-1", role: "helper", email: "helper@example.com" });
   });
 
   it("no cookie, garbage, or a session from elsewhere is signed out", async () => {

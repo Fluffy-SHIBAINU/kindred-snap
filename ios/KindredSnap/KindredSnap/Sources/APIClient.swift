@@ -65,6 +65,13 @@ final class APIClient {
 
     func account() async throws -> Reply<AccountScreen> { try Self.decodeReply(try await get("/api/v1/account")) }
 
+    func profile(query: String = "") async throws -> Reply<ProfileScreen> { try Self.decodeReply(try await get("/api/v1/profile\(query)")) }
+
+    /// Saves the name; answers /account with the message to show (saved, too long, failed), as the web redirects.
+    func saveProfile(name: String) async throws -> String? {
+        try await post("/api/v1/profile", fields: ["name": name], upload: nil)
+    }
+
     func resume(query: String = "") async throws -> Reply<ResumeScreen> { try Self.decodeReply(try await get("/api/v1/resume\(query)")) }
 
     /// POST /api/v1/cases: a bill photo or file, or the practice bill.

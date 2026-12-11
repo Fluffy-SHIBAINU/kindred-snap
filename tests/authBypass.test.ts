@@ -17,7 +17,8 @@ vi.mock("next/headers", () => ({
 import { getViewer, viewerFor } from "@/lib/server/supabaseAuth";
 
 const noSession = async () => null;
-const STAND_IN = { id: "kindred:bypass", role: "helper" };
+// the stand-in carries the KINDRED_AUTH_BYPASS email, as a real session carries its own
+const STAND_IN = { id: "kindred:bypass", role: "helper", email: "a@example.test" };
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -48,7 +49,7 @@ describe("viewerFor: the stand-in session", () => {
 
   it("a real session wins over it", async () => {
     const verify = async (token: string | null | undefined) => (token === "t" ? { sub: "google-sub", email: "x@example.test", exp: 0 } : null);
-    expect(await viewerFor("t", "localhost:3102", { NODE_ENV: "development", KINDRED_AUTH_BYPASS: "a@example.test" }, verify)).toEqual({ id: "kindred:google-sub", role: "helper" });
+    expect(await viewerFor("t", "localhost:3102", { NODE_ENV: "development", KINDRED_AUTH_BYPASS: "a@example.test" }, verify)).toEqual({ id: "kindred:google-sub", role: "helper", email: "x@example.test" });
   });
 });
 
@@ -95,7 +96,7 @@ describe("where the variable is set", () => {
     const files = execFileSync("git", ["grep", "-l", "KINDRED_AUTH_BYPASS"], { encoding: "utf8" }).trim().split("\n");
     // the config sets it; the auth code reads it; CLAUDE.md documents it; unit tests stub or clear it per test
     const allowed = (f: string) =>
-      ["playwright.config.ts", "src/lib/server/kindred-auth.ts", "src/lib/server/supabaseAuth.ts", "CLAUDE.md"].includes(f) || /^tests\/[\w.-]+\.test\.ts$/.test(f);
+      ["playwright.config.ts", "src/lib/server/kindred-auth.ts", "src/lib/server/session.ts", "src/lib/server/supabaseAuth.ts", "CLAUDE.md"].includes(f) || /^tests\/[\w.-]+\.test\.ts$/.test(f);
     expect(files.filter((f) => !allowed(f))).toEqual([]);
     // and none of the places a deployment reads it from
     expect(files.filter((f) => /^\.env|vercel\.(json|ts)$|^\.github\/|next\.config|package\.json/.test(f))).toEqual([]);

@@ -21,7 +21,8 @@ struct RootView: View {
         switch route {
         case .home: HomeView()
         case .snap(let unreadable): SnapView(unreadable: unreadable)
-        case .account: AccountView()
+        // keyed on the query, so a save's answer (/account?profile=…) loads the screen again with its message
+        case .account(let query): AccountView(query: query).id(query)
         case .resume(let query): ResumeView(query: query)
         case .signIn: SignedOutView()
         case .caseScreen(let id, let name, let query): CaseScreen(id: id, name: name, query: query)
@@ -592,11 +593,26 @@ struct ResolvedView: View {
 
 // MARK: Account and Find Your Case
 
+/// Account's two reads: its newest case (/api/v1/account) and its profile (/api/v1/profile), as the web page reads both.
+struct AccountPage: Equatable {
+    let account: AccountScreen
+    let profile: ProfileScreen
+}
+
 struct AccountView: View {
     @Environment(AppModel.self) private var app
+    let query: String
 
     var body: some View {
-        Loader(load: { try await app.api.account() }) { (a: AccountScreen, _) in
+        Loader(load: {
+            async let account = app.api.account()
+            async let profile = app.api.profile(query: query)
+            switch (try await account, try await profile) {
+            case (.value(let a), .value(let p)): return .value(AccountPage(account: a, profile: p))
+            case (.next(let next), _), (_, .next(let next)): return .next(next)
+            }
+        }) { (page: AccountPage, _) in
+            let a = page.account
             Shell {
                 pad {
                     Text("Account").h1()
@@ -612,9 +628,38 @@ struct AccountView: View {
                         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
                     }
                     Button("Find Your Case") { app.open("/resume") }.buttonStyle(.secondary)
+                    ProfileSection(profile: page.profile)
                     TalkToPerson(code: a.latest?.code)
                 }
             }
+        }
+    }
+}
+
+/// The web's Profile section: the session's email (read only), the name, Save, and the message the save left. The name is
+/// shown as plain text (`Text(verbatim:)` and a text field), never as markup.
+struct ProfileSection: View {
+    @Environment(AppModel.self) private var app
+    let profile: ProfileScreen
+    @State private var name: String
+    @State private var runner = ActionRunner()
+
+    init(profile: ProfileScreen) {
+        self.profile = profile
+        _name = State(initialValue: profile.name ?? "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Profile").h2()
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Email").snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
+                Text(verbatim: profile.email).snapFont().foregroundStyle(Palette.ink).accessibilityIdentifier("profile-email")
+            }
+            FieldView(label: "Your name", text: $name, words: true)
+            Button("Save") { runner.run(app, pending: "save", replace: true) { try await app.api.saveProfile(name: name) } }
+                .buttonStyle(.secondary).disabled(runner.pending != nil)
+            status(runner.message ?? profile.message)
         }
     }
 }

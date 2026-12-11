@@ -5,7 +5,7 @@ import Foundation
 enum Route: Hashable {
     case home
     case snap(unreadable: String?)
-    case account
+    case account(query: String)
     case resume(query: String)
     /// `/case/<id>` (name "case": the server answers which screen) or `/case/<id>/<name>`.
     case caseScreen(id: String, name: String, query: String)
@@ -22,7 +22,7 @@ enum Route: Hashable {
         case nil: return .home
         case "snap":
             return .snap(unreadable: c.queryItems?.first(where: { $0.name == "unreadable" })?.value)
-        case "account": return .account
+        case "account": return .account(query: query)
         case "resume": return .resume(query: query)
         case "sign-in": return .signIn
         case "case" where parts.count == 2:

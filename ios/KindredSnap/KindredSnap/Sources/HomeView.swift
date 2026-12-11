@@ -220,12 +220,25 @@ struct HomeGround: View {
     }
 
     private func cloud(width: CGFloat, height: CGFloat, x: CGFloat, y: CGFloat, drift: CGFloat, seconds: Double) -> some View {
+        // .home-cloud: the two box-shadows are painted only outside the cloud itself (CSS clips an outer shadow under its
+        // box), so they are masked out under the main capsule here; stacked, the three whites read as a solid shape
         ZStack {
-            Capsule().fill(.white.opacity(0.42)).frame(width: width + 4, height: height + 4).offset(x: -26, y: 10)
-            Capsule().fill(.white.opacity(0.48)).frame(width: width + 12, height: height + 12).offset(x: 28, y: 8)
+            ZStack {
+                Capsule().fill(.white.opacity(0.42)).frame(width: width + 4, height: height + 4).offset(x: -26, y: 10)
+                Capsule().fill(.white.opacity(0.48)).frame(width: width + 12, height: height + 12).offset(x: 28, y: 8)
+            }
+            .frame(width: width + 80, height: height + 48)
+            .mask {
+                ZStack {
+                    Rectangle()
+                    Capsule().frame(width: width, height: height).blendMode(.destinationOut)
+                }
+                .compositingGroup()
+            }
             Capsule().fill(.white.opacity(0.62)).frame(width: width, height: height)
         }
-        .offset(x: x + (on && !reduce ? drift : 0), y: y)
+        // the larger mask frame (80 by 48 over the cloud, was 12 by 12) is taken back, so each cloud stays where it was
+        .offset(x: x - 34 + (on && !reduce ? drift : 0), y: y - 18)
         .animation(reduce ? nil : .linear(duration: seconds).repeatForever(autoreverses: true), value: on)
     }
 }

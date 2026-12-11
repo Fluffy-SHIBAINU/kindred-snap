@@ -157,3 +157,15 @@ export type Case = {
   /** set on the tombstone `deleteCaseData` leaves behind; personal fields are blank from then on */
   deletedAt?: string;
 };
+
+/**
+ * One signed-in account (table `accounts`). `id` is the `kindred:<sub>` string cases carry as `ownerId`; `email` is the
+ * verified session's, refreshed at most hourly; `name` is the account's own, null when unset. Never read for access.
+ */
+export type Account = {
+  id: string;
+  email: string;
+  name: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+};
