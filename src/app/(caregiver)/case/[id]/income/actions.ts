@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { runInvestigation } from "@/lib/pipeline";
 import { caseAccess } from "@/lib/server/access";
@@ -16,10 +17,14 @@ export async function setIncomeAndStart(formData: FormData): Promise<void> {
     const hh = Number(formData.get("household"));
     const hints = { incomeCents, householdSize: Number.isInteger(hh) && hh >= 1 && hh <= 20 ? hh : 1 };
     await caseAccess(id, hints, { write: true });
+    refresh();
     redirect(`/case/${id}/working${walkQuery(hints)}`);
   }
   const { store, c, actor } = await caseAccess(id, {}, { write: true });
-  if (c.state !== "created") redirect(hrefFor(c));
+  if (c.state !== "created") {
+    refresh();
+    redirect(hrefFor(c));
+  }
 
   const annualCents = parseIncome(String(formData.get("income") ?? ""));
   if (annualCents == null) redirect(`/case/${id}/income?error=income`);
@@ -34,6 +39,8 @@ export async function setIncomeAndStart(formData: FormData): Promise<void> {
   await store.appendAudit(id, { at, actor: actor.id, role: actor.role, action: "consent.granted", details: { scope: consent.scope } });
 
   await runInvestigation(store, id, pipelineDeps(), { delayMs: 400 });
+  // clears the pages Next keeps for Back, so Back asks the server again and lands where the case is now
+  refresh();
   redirect(`/case/${id}/working`);
 }
 
@@ -47,5 +54,6 @@ export async function addIncomeDocument(formData: FormData): Promise<void> {
   if (!r || !r.ok || annualCents == null) redirect(`/case/${id}/income?error=document`);
   await storeDocument(store, r.doc, actor);
   await store.cases.put({ ...c, income: { annualCents, householdSize: c.income?.householdSize ?? 1, source: "document" }, updatedAt: now() });
+  refresh();
   redirect(`/case/${id}/income`);
 }

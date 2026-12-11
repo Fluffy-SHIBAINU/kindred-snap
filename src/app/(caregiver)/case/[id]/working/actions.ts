@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { resumeInvestigation, runInvestigation } from "@/lib/pipeline";
 import { caseAccess } from "@/lib/server/access";
@@ -11,12 +12,17 @@ const PARKED = ["needs_notice", "connector_unavailable"];
 export async function addNoticeAndResume(formData: FormData): Promise<void> {
   const id = String(formData.get("caseId") ?? "");
   const { store, c, actor } = await caseAccess(id, {}, { write: true });
-  if (!PARKED.includes(c.state)) redirect(hrefFor(c));
+  if (!PARKED.includes(c.state)) {
+    refresh();
+    redirect(hrefFor(c));
+  }
   const up = await uploadFrom(formData);
   const r = up && (await extractDocument(id, "msn", up));
   if (!r || !r.ok) redirect(`/case/${id}/working?error=${encodeURIComponent(r ? r.reason : "No photo or file was chosen.")}`);
   await storeDocument(store, r.doc, actor);
   await resumeInvestigation(store, id, pipelineDeps(), { delayMs: 400 });
+  // the case has moved on: Back to this parked screen asks the server again instead of showing it as it was
+  refresh();
   redirect(`/case/${id}/working`);
 }
 
@@ -24,9 +30,13 @@ export async function addNoticeAndResume(formData: FormData): Promise<void> {
 export async function retryMedicare(formData: FormData): Promise<void> {
   const id = String(formData.get("caseId") ?? "");
   const { store, c } = await caseAccess(id, {}, { write: true });
-  if (!PARKED.includes(c.state)) redirect(hrefFor(c));
+  if (!PARKED.includes(c.state)) {
+    refresh();
+    redirect(hrefFor(c));
+  }
   // resumeInvestigation only re-asks the connector from connector_unavailable; needs_notice → reading is legal, so the run starts over from the bill on file
   if (c.state === "needs_notice") await runInvestigation(store, id, pipelineDeps(), { delayMs: 400 });
   else await resumeInvestigation(store, id, pipelineDeps(), { delayMs: 400 });
+  refresh();
   redirect(`/case/${id}/working`);
 }

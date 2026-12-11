@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// refresh() (next/cache) runs only inside a Server Action request; here it is a no-op, and tests/backFresh.test.ts holds the calls
+vi.mock("next/cache", async (orig) => ({ ...(await orig<object>()), refresh: () => {} }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), connection: async () => {} }));
 // the signed-in account: /sample and the send make copies it owns, and the case pages read it
 vi.mock("@/lib/server/supabaseAuth", () => ({ getViewer: async () => ({ id: "kindred:user-a", role: "helper" }) }));

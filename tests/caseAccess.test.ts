@@ -34,6 +34,8 @@ import type { Case } from "@/lib/types";
  */
 
 const jar = vi.hoisted(() => new Map<string, string>());
+// refresh() (next/cache) runs only inside a Server Action request; here it is a no-op, and tests/backFresh.test.ts holds the calls
+vi.mock("next/cache", async (orig) => ({ ...(await orig<object>()), refresh: () => {} }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
@@ -338,6 +340,16 @@ describe("user A, the owner", () => {
     expect(await outcome(() => deleteCaseAction("case-ready"))).toBe("redirect:/snap");
     expect((await store.cases.get("case-ready"))!.deletedAt).toBeTruthy();
     expect((await store.audit("case-ready")).find((e) => e.action === "case.deleted")).toMatchObject({ actor: OWNER });
+  });
+
+  it("a second Send, from a result screen the case has left, moves on to where the case is and sends nothing", async () => {
+    expect(await outcome(() => approveAndSendAction("case-ready"))).toBe("redirect:/case/case-ready/done");
+    const audit = (await store.audit("case-ready")).length;
+    expect(await outcome(() => approveAndSendAction("case-ready"))).toBe("redirect:/case/case-ready/done");
+    expect((await store.audit("case-ready")).length).toBe(audit);
+    // not yet investigated: Send sends nothing and goes to the screen the case is at
+    expect(await outcome(() => approveAndSendAction("case-new"))).toBe("redirect:/case/case-new/income");
+    expect(await stateOf("case-new")).toBe("created");
   });
 
   it("owns the case they start, and B cannot reach it", async () => {

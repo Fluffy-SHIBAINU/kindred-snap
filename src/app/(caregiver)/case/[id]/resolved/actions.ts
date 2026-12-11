@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteCase, demoClockFor } from "@/lib/caseFlow";
 import { caseAccess } from "@/lib/server/access";
@@ -8,5 +9,6 @@ import { caseAccess } from "@/lib/server/access";
 export async function deleteCaseAction(id: string): Promise<void> {
   const { store, actor } = await caseAccess(id, {}, { write: true });
   await deleteCase(store, id, actor, (await demoClockFor(store)).now());
+  refresh();
   redirect("/snap");
 }
