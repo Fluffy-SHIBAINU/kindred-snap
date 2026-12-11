@@ -42,3 +42,22 @@ describe("0001_init.sql", () => {
     expect(read("0001_init.sql")).not.toMatch(/create\s+(unique\s+)?index/i);
   });
 });
+
+describe("0003_accounts.sql", () => {
+  const sql = read("0003_accounts.sql");
+  const body = statements(sql);
+
+  it("adds the accounts table, row level security and the self-only read rule, and nothing else", () => {
+    expect(body).toEqual([
+      "create table if not exists accounts (id text primary key, email text not null, name text, first_seen_at timestamptz not null default now(), last_seen_at timestamptz not null default now())",
+      "alter table accounts enable row level security",
+      "create policy accounts_self on accounts for select using (id = auth.uid()::text)",
+    ]);
+  });
+
+  it("is additive: no drop, alter of another table, foreign key or staff rule", () => {
+    const code = body.join(";\n");
+    expect(code).not.toMatch(/\bdrop\b|\breferences\b|is_staff|\bgrant\b/i);
+    expect(code.match(/alter table (\w+)/gi)).toEqual(["alter table accounts"]);
+  });
+});

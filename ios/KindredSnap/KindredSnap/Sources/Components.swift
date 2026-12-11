@@ -496,14 +496,16 @@ struct FieldView: View {
     var numeric = false
     var placeholder = ""
     var characters = false
+    /// A person's name: any script, each word capitalised, no autocorrect.
+    var words = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
             TextField(placeholder, text: $text)
                 .snapFont(numeric ? .mono : .body, .md)
-                .keyboardType(numeric ? .numberPad : .asciiCapable)
-                .textInputAutocapitalization(characters ? .characters : .never)
+                .keyboardType(numeric ? .numberPad : words ? .default : .asciiCapable)
+                .textInputAutocapitalization(characters ? .characters : words ? .words : .never)
                 .autocorrectionDisabled()
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 16)

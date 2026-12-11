@@ -1,6 +1,6 @@
 import { appendAudit } from "@/lib/audit";
-import type { Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
-import type { Collection, Store } from "./types";
+import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
+import type { Accounts, Collection, Store } from "./types";
 
 /** Map-backed collection. Items are cloned on the way in and out so callers never share references with the store. */
 class MemCollection<T extends object> implements Collection<T> {
@@ -31,6 +31,19 @@ export class MemoryStore implements Store {
   resolutions = new MemCollection<Resolution>((r) => r.caseId);
   consents = new MemCollection<Consent>((c) => c.caseId);
   responses = new MemCollection<ResponseLetter>((r) => r.id);
+
+  private accountRows = new Map<string, Account>();
+  accounts: Accounts = {
+    get: async (id) => structuredClone(this.accountRows.get(id) ?? null),
+    touch: async (id, email, now) => {
+      const row = this.accountRows.get(id);
+      this.accountRows.set(id, row ? { ...row, email, lastSeenAt: now } : { id, email, name: null, firstSeenAt: now, lastSeenAt: now });
+    },
+    saveName: async (id, email, name, now) => {
+      const row = this.accountRows.get(id);
+      this.accountRows.set(id, { id, email, name, firstSeenAt: row?.firstSeenAt ?? now, lastSeenAt: now });
+    },
+  };
 
   private metaMap = new Map<string, string>();
   meta = {

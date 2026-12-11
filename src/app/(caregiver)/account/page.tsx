@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { CaseTile } from "@/components/snap/CaseTile";
+import { Field } from "@/components/snap/Field";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
-import { accountScreen } from "@/lib/server/screens";
+import { accountScreen, profileScreen } from "@/lib/server/screens";
+import { saveProfile } from "./actions";
+
+type Props = { searchParams?: Promise<{ profile?: string }> };
 
 /** The account's cases are read per request. */
 export const instant = false;
 
-/** Account: the signed-in account's newest case. Signed out goes to sign-in and back here. */
-export default async function AccountPage() {
-  const { latest } = await accountScreen();
+/** Account: the signed-in account's newest case, then its profile (email and name). Signed out goes to sign-in and back here. */
+export default async function AccountPage({ searchParams }: Props = {}) {
+  const [{ latest }, profile] = await Promise.all([accountScreen(), profileScreen((await searchParams) ?? {})]);
 
   return (
     <div className="flex flex-col gap-4 px-6 pb-4">
@@ -26,6 +30,20 @@ export default async function AccountPage() {
       <Link href="/resume" className={SECONDARY_CLASS}>
         Find Your Case
       </Link>
+      <form action={saveProfile} className="flex flex-col gap-4" aria-labelledby="profile-title">
+        <h2 id="profile-title">Profile</h2>
+        <div className="flex flex-col gap-2">
+          <p className="font-medium">Email</p>
+          <p className="break-all">{profile.email}</p>
+        </div>
+        <Field id="name" name="name" label="Your name" defaultValue={profile.name ?? ""} autoComplete="name" />
+        <button type="submit" className={SECONDARY_CLASS}>
+          Save
+        </button>
+        <p role="status" className="text-sm">
+          {profile.message ?? ""}
+        </p>
+      </form>
       <TalkToPerson code={latest?.code} />
     </div>
   );

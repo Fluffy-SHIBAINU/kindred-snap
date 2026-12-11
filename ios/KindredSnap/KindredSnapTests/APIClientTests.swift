@@ -94,6 +94,27 @@ final class APIClientTests: XCTestCase {
         await assertThrows(.invalidCode) { _ = try await self.client().redeem(code: "c", verifier: "v") }
     }
 
+    func testProfileReadsAndSaves() async throws {
+        StubProtocol.reply = (200, #"{"screen":"profile","email":"a@example.test","name":"<b>x</b>","message":"Saved."}"#)
+        let reply: Reply<ProfileScreen> = try await client().profile(query: "?profile=saved")
+        XCTAssertEqual(reply, .value(ProfileScreen(email: "a@example.test", name: "<b>x</b>", message: "Saved.")))
+        XCTAssertEqual(StubProtocol.lastRequest?.url?.absoluteString, "http://127.0.0.1:3102/api/v1/profile?profile=saved")
+        StubProtocol.reply = (200, #"{"screen":"profile","email":"a@example.test","name":null,"message":null}"#)
+        let empty: Reply<ProfileScreen> = try await client().profile()
+        XCTAssertEqual(empty, .value(ProfileScreen(email: "a@example.test", name: nil, message: nil)))
+
+        StubProtocol.reply = (200, #"{"next":"/account?profile=saved"}"#)
+        let next = try await client().saveProfile(name: "Ann")
+        XCTAssertEqual(next, "/account?profile=saved")
+        XCTAssertEqual(StubProtocol.lastRequest?.httpMethod, "POST")
+        XCTAssertEqual(StubProtocol.lastRequest?.url?.path, "/api/v1/profile")
+        let body = String(decoding: StubProtocol.lastRequest!.httpBodyStreamData(), as: UTF8.self)
+        XCTAssertTrue(body.contains("name=\"name\"\r\n\r\nAnn\r\n"), body)
+        XCTAssertEqual(body.components(separatedBy: "Content-Disposition").count - 1, 1, "the name is the only field: no account is named")
+        StubProtocol.reply = (401, #"{"error":"unauthenticated"}"#)
+        await assertThrows(.unauthenticated) { _ = try await self.client().saveProfile(name: "Ann") }
+    }
+
     // MARK: errors
 
     func testStatusMapping() async {

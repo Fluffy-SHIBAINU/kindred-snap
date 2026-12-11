@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
-import type { Collection, Meta, Store } from "./types";
+import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, Resolution, ResponseLetter } from "@/lib/types";
+import type { Accounts, Collection, Meta, Store } from "./types";
 
 /** Next.js memoises identical GET fetches within one render; a row written moments earlier would then read back as missing. Every Supabase call gets its own signal and no-store, which opts out. */
 const noMemoFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? new AbortController().signal });
@@ -77,6 +77,10 @@ function auditFromRow(r: Row): AuditEvent {
   return e;
 }
 
+function accountFromRow(r: Row): Account {
+  return { id: String(r.id), email: String(r.email), name: r.name == null ? null : String(r.name), firstSeenAt: new Date(r.first_seen_at as string).toISOString(), lastSeenAt: new Date(r.last_seen_at as string).toISOString() };
+}
+
 /** Server only: built with the service-role key, which bypasses RLS. Access checks live in src/lib/server/authz.ts. */
 export class SupabaseStore implements Store {
   cases: SupaCollection<Case>;
@@ -86,6 +90,7 @@ export class SupabaseStore implements Store {
   resolutions: SupaCollection<Resolution>;
   consents: SupaCollection<Consent>;
   responses: SupaCollection<ResponseLetter>;
+  accounts: Accounts;
   meta: Meta;
 
   constructor(private db: SupabaseLike) {
@@ -96,6 +101,15 @@ export class SupabaseStore implements Store {
     this.resolutions = new SupaCollection(db, "resolutions", "caseId", ["recordedBy", "recordedAt"], ["confirmedAdjustmentCents", "actualSavingsCents", "basisDocumentId"]);
     this.consents = new SupaCollection(db, "consents", "caseId");
     this.responses = new SupaCollection(db, "responses", "id", [], ["tierApplied"]);
+    // upsert merges: PostgREST sets only the columns sent, so a touch keeps `name` and `first_seen_at` (default now()) stays
+    this.accounts = {
+      get: async (id) => {
+        const row = (await run<Row[]>("accounts", db.from("accounts").select("*").eq("id", id)))?.[0];
+        return row ? accountFromRow(row) : null;
+      },
+      touch: async (id, email, now) => void (await run("accounts", db.from("accounts").upsert({ id, email, last_seen_at: now }))),
+      saveName: async (id, email, name, now) => void (await run("accounts", db.from("accounts").upsert({ id, email, name, last_seen_at: now }))),
+    };
     this.meta = {
       get: async (key) => (await run<Row[]>("meta", db.from("meta").select("value").eq("key", key)))?.[0]?.value as string | undefined,
       set: async (key, value) => void (await run("meta", db.from("meta").upsert({ key, value }))),

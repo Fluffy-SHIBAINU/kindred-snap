@@ -8,6 +8,7 @@ import { billIsBeingRead, lineMarks, paperworkReady, policyMatches } from "@/lib
 import { buildSteps } from "@/lib/progress";
 import { estimateOpportunity } from "@/lib/savings";
 import { caseAccess, ownCases, requireViewer } from "@/lib/server/access";
+import { NAME_MAX } from "@/lib/server/accounts";
 import { daysLeft, daysLeftText, firstName, hrefFor, shortDate } from "@/lib/server/cases";
 import { getServerStore } from "@/lib/server/store";
 import { parseWalkHints, walkSuffix } from "@/lib/server/walk";
@@ -253,6 +254,28 @@ export async function accountScreen() {
   const viewer = await requireViewer("/account");
   const [latest] = await ownCases(await getServerStore(), viewer);
   return { screen: "account" as const, latest: latest ? caseTile(latest) : null };
+}
+
+export const PROFILE_MESSAGES: Record<string, string> = {
+  saved: "Saved.",
+  too_long: `Your name is too long. Use ${NAME_MAX} characters or fewer.`,
+  failed: "Your name could not be saved. Try again.",
+};
+
+/**
+ * The Profile section of Account: the email of the verified session (never the stored row's) and the saved name. A
+ * failed read (for example, no accounts table yet) shows the email and an empty name, so Account still opens.
+ */
+export async function profileScreen(sp: SearchParams = {}) {
+  const viewer = await requireViewer("/account");
+  let name: string | null = null;
+  try {
+    name = (await (await getServerStore()).accounts.get(viewer.id))?.name ?? null;
+  } catch {
+    console.error("profile read skipped: the accounts read failed");
+  }
+  const key = typeof sp.profile === "string" ? sp.profile : "";
+  return { screen: "profile" as const, email: viewer.email ?? "", name, message: PROFILE_MESSAGES[key] ?? null };
 }
 
 /** Find Your Case: the signed-in account's own cases, newest first. Signed out: sign-in (the API answers 401). */

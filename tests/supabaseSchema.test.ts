@@ -104,8 +104,8 @@ const sampleResponse: Required<ResponseLetter> = {
 };
 const sampleAudit: Required<Omit<AuditEvent, "id" | "caseId">> = { at: "2026-11-09T00:00:00.000Z", actor: "u1", role: "helper", action: "case.created", details: { k: "v" } };
 
-// The nine tables the store writes.
-const STORE_TABLES = ["cases", "documents", "findings", "actions", "resolutions", "consents", "responses", "audit_events", "meta"];
+// The ten tables the store writes.
+const STORE_TABLES = ["cases", "documents", "findings", "actions", "resolutions", "consents", "responses", "audit_events", "meta", "accounts"];
 
 describe("supabase migration columns", () => {
   it("parses every create table in the migrations", () => {
@@ -125,6 +125,8 @@ describe("supabase migration columns", () => {
     await store.responses.put(sampleResponse);
     await store.appendAudit("c1", sampleAudit);
     await store.meta.set("k", "v");
+    await store.accounts.touch("kindred:a", "a@example.test", "2026-11-09T00:00:00.000Z");
+    await store.accounts.saveName("kindred:a", "a@example.test", "A", "2026-11-09T00:00:00.000Z");
 
     expect(Object.keys(written).sort()).toEqual([...STORE_TABLES].sort());
     for (const [table, keys] of Object.entries(written)) {

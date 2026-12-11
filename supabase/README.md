@@ -10,9 +10,9 @@ migration `kindred_snap_init`. The file mirrors what is live; change both togeth
 ## Apply to a new project
 
 - Supabase MCP: `apply_migration` with name `kindred_snap_init` and 0001's contents as the query, then
-  `apply_migration` with name `case_id_indexes` and 0002's contents.
-- Supabase CLI, only for a new, empty project: `supabase link --project-ref <ref>` then `supabase db push` (reads every file in `supabase/migrations/`, 0001 then 0002).
-- Or paste 0001 and then 0002 into the dashboard SQL editor.
+  `apply_migration` with name `case_id_indexes` and 0002's contents, then `accounts` and 0003's contents.
+- Supabase CLI, only for a new, empty project: `supabase link --project-ref <ref>` then `supabase db push` (reads every file in `supabase/migrations/`, 0001, 0002 then 0003).
+- Or paste 0001, 0002 and then 0003 into the dashboard SQL editor.
 
 ## 0002: case_id indexes
 
@@ -21,6 +21,16 @@ responses and audit events. It was applied to the live project on 2026-12-09. Ap
 the dashboard SQL editor, or MCP `apply_migration` with name `case_id_indexes` and that file only. Never
 with `supabase db push` on the live project: its history holds the MCP-recorded `kindred_snap_init`, which
 has no matching local file.
+
+## 0003: accounts
+
+`migrations/0003_accounts.sql` adds one table, `accounts` (one row per signed-in account: `id` is the
+`kindred:<sub>` string cases carry in `owner_id`, then `email`, `name`, `first_seen_at`, `last_seen_at`), with
+row level security on and one read rule: a browser session reads only its own row. No staff rule and no
+foreign key. It is not yet applied to the live project. Apply it on its own, before or with the merge that
+ships it: the dashboard SQL editor, or MCP `apply_migration` with name `accounts` and that file only. Never
+with `supabase db push` on the live project. Until it is applied, sign-in, Home, Account and cases work as
+before; Account shows the email with an empty name, and saving a name says it could not be saved.
 
 ## Environment
 

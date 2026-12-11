@@ -1,6 +1,7 @@
 import type { Case, Role } from "@/lib/types";
 
-export type Viewer = { id: string; role: Role };
+/** `email` is the verified session's (absent only for a viewer built in tests or from an older source). */
+export type Viewer = { id: string; role: Role; email?: string };
 
 /** Staff and admins see every case. */
 export function canStaff(viewer: Viewer | null): boolean {

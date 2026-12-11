@@ -1,0 +1,245 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { saveProfile } from "@/app/(caregiver)/account/actions";
+import AccountPage from "@/app/(caregiver)/account/page";
+import { GET as accountGet } from "@/app/api/v1/account/route";
+import { POST as createPost } from "@/app/api/v1/cases/route";
+import { GET as homeGet } from "@/app/api/v1/home/route";
+import { GET as profileGet, POST as profilePost } from "@/app/api/v1/profile/route";
+import { GET as signInGet } from "@/app/sign-in/route";
+import { MemoryStore, seedDemo, SupabaseStore, type Store } from "@/lib/adapters/store";
+import type { SupabaseLike } from "@/lib/adapters/store/supabase";
+import { cleanName, NAME_MAX, noteAccount, resetAccountTouches, TOUCH_INTERVAL_MS } from "@/lib/server/accounts";
+
+/**
+ * The accounts row and the Profile section of Account (web page, server action, /api/v1/profile). The session runs
+ * through the real getViewer: only the Kindred ID verifier is stood in for, so a cookie value names the account.
+ */
+
+const jar = vi.hoisted(() => new Map<string, string>());
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
+    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+    set: (name: string, value: string) => void jar.set(name, value),
+    delete: (name: string) => void jar.delete(name),
+  }),
+  headers: async () => new Headers({ host: "snap.kindred-ai.dev" }),
+}));
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
+// two synthetic Google accounts: the cookie value is the token, the verifier answers its claims
+const SESSIONS = vi.hoisted(() => ({
+  "token-a": { sub: "user-a", email: "profile-a@example.test", exp: 4102444800 },
+  "token-b": { sub: "user-b", email: "profile-b@example.test", exp: 4102444800 },
+}) as Record<string, { sub: string; email: string; exp: number }>);
+vi.mock("@/lib/server/kindred-auth", async (original) => ({
+  ...(await original<object>()),
+  verifySession: async (token: string | undefined) => (token ? (SESSIONS[token] ?? null) : null),
+}));
+
+const A = "kindred:user-a";
+const B = "kindred:user-b";
+const BASE = "http://localhost:3000";
+let store: Store;
+
+const as = (token: "token-a" | "token-b" | null) => {
+  jar.clear();
+  if (token) jar.set("kindred_session", token);
+};
+const form = (fields: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.set(k, v);
+  return f;
+};
+const post = (path: string, body?: FormData) => new NextRequest(BASE + path, { method: "POST", body });
+const get = (path: string) => new NextRequest(BASE + path);
+const bodyOf = async (r: Response) => ({ status: r.status, body: await r.json() });
+/** Runs a server action and returns the path it redirected to. */
+async function redirectOf(run: () => Promise<unknown>): Promise<string> {
+  try {
+    await run();
+  } catch (e) {
+    const digest = (e as { digest?: string }).digest ?? "";
+    if (digest.startsWith("NEXT_REDIRECT")) return digest.split(";")[2];
+    throw e;
+  }
+  throw new Error("no redirect");
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const page = async (profile?: string) => renderToStaticMarkup(await AccountPage({ searchParams: Promise.resolve(profile ? { profile } : {}) }));
+
+beforeEach(async () => {
+  process.env.STAFF_BYPASS = "0";
+  for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "KINDRED_AUTH_BYPASS"]) delete process.env[k];
+  store = new MemoryStore();
+  await seedDemo(store);
+  const g = globalThis as typeof globalThis & { __snapStore?: Store; __snapSeeded?: Promise<void> };
+  g.__snapStore = store;
+  g.__snapSeeded = Promise.resolve();
+  resetAccountTouches();
+  as(null);
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("cleanName", () => {
+  it("trims, removes control characters and line breaks, and stores empty as null", () => {
+    expect(cleanName("  Ann Lee  ")).toEqual({ ok: true, name: "Ann Lee" });
+    expect(cleanName("Ann\nLee\r\t\u0000 ")).toEqual({ ok: true, name: "AnnLee" });
+    expect(cleanName("   ")).toEqual({ ok: true, name: null });
+    expect(cleanName(null)).toEqual({ ok: true, name: null });
+    expect(cleanName("<b>x</b>")).toEqual({ ok: true, name: "<b>x</b>" });
+  });
+
+  it(`allows ${NAME_MAX} characters, counted as a person sees them, and refuses more without cutting`, () => {
+    expect(cleanName("a".repeat(NAME_MAX))).toEqual({ ok: true, name: "a".repeat(NAME_MAX) });
+    expect(cleanName("🙂".repeat(NAME_MAX))).toEqual({ ok: true, name: "🙂".repeat(NAME_MAX) });
+    expect(cleanName("a".repeat(NAME_MAX + 1))).toEqual({ ok: false, error: "too_long" });
+    // the length is counted after trimming
+    expect(cleanName(` ${"a".repeat(NAME_MAX)} `)).toEqual({ ok: true, name: "a".repeat(NAME_MAX) });
+  });
+});
+
+describe("recording the account", () => {
+  it("creates the row on first sight with the session's email, and refreshes it at most once an hour", async () => {
+    as("token-a");
+    await accountGet();
+    await flush();
+    expect(await store.accounts.get(A)).toMatchObject({ id: A, email: "profile-a@example.test", name: null });
+    const touch = vi.spyOn(store.accounts, "touch");
+    await accountGet();
+    await homeGet();
+    await flush();
+    expect(touch).not.toHaveBeenCalled();
+    noteAccount(A, "profile-a@example.test", performance.now() + TOUCH_INTERVAL_MS + 1);
+    await flush();
+    expect(touch).toHaveBeenCalledTimes(1);
+  });
+
+  it("a touch keeps a saved name and the first-seen time", async () => {
+    await store.accounts.saveName(A, "old@example.test", "Ann", "2026-12-01T00:00:00.000Z");
+    await store.accounts.touch(A, "new@example.test", "2026-12-02T00:00:00.000Z");
+    expect(await store.accounts.get(A)).toEqual({ id: A, email: "new@example.test", name: "Ann", firstSeenAt: "2026-12-01T00:00:00.000Z", lastSeenAt: "2026-12-02T00:00:00.000Z" });
+  });
+
+  it("on Supabase, a touch sends only id, email and last_seen_at, so the name and first_seen_at are left alone", async () => {
+    const rows: object[] = [];
+    const client = { from: () => ({ upsert: (row: object) => (rows.push(row), Promise.resolve({ data: null, error: null })) }) } as unknown as SupabaseLike;
+    const supa = new SupabaseStore(client);
+    await supa.accounts.touch(A, "a@example.test", "2026-12-02T00:00:00.000Z");
+    await supa.accounts.saveName(A, "a@example.test", null, "2026-12-02T00:00:00.000Z");
+    expect(rows.map((r) => Object.keys(r).sort())).toEqual([["email", "id", "last_seen_at"], ["email", "id", "last_seen_at", "name"]]);
+  });
+});
+
+describe("the account write failing", () => {
+  const failing = () => {
+    const err = () => Promise.reject(new Error("relation accounts does not exist: profile-a@example.test"));
+    store.accounts = { get: err, touch: err, saveName: err };
+  };
+
+  it("does not break sign-in, Home, Account or starting a case, and logs no email", async () => {
+    failing();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    as("token-a");
+    const signIn = await signInGet(get("/sign-in?next=/account"));
+    expect(signIn.status).toBe(303);
+    expect(signIn.headers.get("location")).toBe(`${BASE}/account`);
+    expect((await bodyOf(await homeGet())).body.signedIn).toBe(true);
+    expect((await accountGet()).status).toBe(200);
+    expect((await bodyOf(await profileGet(get("/api/v1/profile")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", name: null, message: null });
+    expect(await page()).toContain("profile-a@example.test");
+    const started = await bodyOf(await createPost(post("/api/v1/cases", form({ demo: "main" }))));
+    expect(started.body.next).toMatch(/^\/case\/walk-\w+\/income$/);
+    // a save answers the failed message
+    expect(await redirectOf(() => saveProfile(form({ name: "Ann" })))).toBe("/account?profile=failed");
+    expect(await page("failed")).toContain("Your name could not be saved. Try again.");
+    await flush();
+    expect(log).toHaveBeenCalled();
+    for (const call of log.mock.calls) expect(call.join(" ")).not.toMatch(/@example\.test/);
+  });
+
+  it("a write that never answers does not hold up the request", async () => {
+    store.accounts.touch = () => new Promise(() => {});
+    as("token-a");
+    expect((await accountGet()).status).toBe(200);
+  });
+});
+
+describe("profile: one's own row only", () => {
+  it("saves a name, which reads back after signing out and in, the same on the web and in the app", async () => {
+    as("token-a");
+    expect(await redirectOf(() => saveProfile(form({ name: "  Ann Lee " })))).toBe("/account?profile=saved");
+    as(null);
+    as("token-a");
+    expect((await bodyOf(await profileGet(get("/api/v1/profile?profile=saved")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", name: "Ann Lee", message: "Saved." });
+    const html = await page("saved");
+    expect(html).toContain('value="Ann Lee"');
+    expect(html).toContain("Saved.");
+  });
+
+  it("the app's route saves the same way and answers the web's next screen", async () => {
+    as("token-a");
+    expect(await bodyOf(await profilePost(post("/api/v1/profile", form({ name: "Ann" }))))).toEqual({ status: 200, body: { next: "/account?profile=saved" } });
+    expect((await store.accounts.get(A))!.name).toBe("Ann");
+  });
+
+  it("empty clears the name", async () => {
+    as("token-a");
+    await redirectOf(() => saveProfile(form({ name: "Ann" })));
+    expect(await redirectOf(() => saveProfile(form({ name: "   " })))).toBe("/account?profile=saved");
+    expect((await store.accounts.get(A))!.name).toBeNull();
+  });
+
+  it(`over ${NAME_MAX} characters is refused and the saved name is kept`, async () => {
+    as("token-a");
+    await redirectOf(() => saveProfile(form({ name: "Ann" })));
+    expect(await redirectOf(() => saveProfile(form({ name: "a".repeat(NAME_MAX + 1) })))).toBe("/account?profile=too_long");
+    expect(await bodyOf(await profilePost(post("/api/v1/profile", form({ name: "a".repeat(NAME_MAX + 1) }))))).toEqual({ status: 200, body: { next: "/account?profile=too_long" } });
+    expect((await store.accounts.get(A))!.name).toBe("Ann");
+    expect(await page("too_long")).toContain(`Your name is too long. Use ${NAME_MAX} characters or fewer.`);
+  });
+
+  it("markup in a name is stored as text and never interpreted", async () => {
+    as("token-a");
+    await redirectOf(() => saveProfile(form({ name: "<b>x</b>" })));
+    expect((await store.accounts.get(A))!.name).toBe("<b>x</b>");
+    const html = await page();
+    expect(html).not.toContain("<b>x</b>");
+    expect(html).toContain('value="&lt;b&gt;x&lt;/b&gt;"');
+    expect((await bodyOf(await profileGet(get("/api/v1/profile")))).body.name).toBe("<b>x</b>");
+  });
+
+  it("account B cannot read or change account A's name by any input", async () => {
+    as("token-a");
+    await redirectOf(() => saveProfile(form({ name: "Ann" })));
+    as("token-b");
+    // B reads only B's own profile, whatever the query names
+    for (const q of ["", `?id=${A}`, `?account=${A}`, "?email=profile-a@example.test"]) {
+      expect((await bodyOf(await profileGet(get(`/api/v1/profile${q}`)))).body).toEqual({ screen: "profile", email: "profile-b@example.test", name: null, message: null });
+    }
+    const html = await page();
+    expect(html).not.toContain("Ann");
+    expect(html).not.toContain("profile-a@example.test");
+    // B's saves, naming A in every field and query it could, change only B's row
+    const naming = { name: "Bee", id: A, account: A, email: "profile-a@example.test", accountId: A };
+    await redirectOf(() => saveProfile(form(naming)));
+    await profilePost(post(`/api/v1/profile?id=${encodeURIComponent(A)}`, form(naming)));
+    expect(await store.accounts.get(A)).toMatchObject({ email: "profile-a@example.test", name: "Ann" });
+    expect(await store.accounts.get(B)).toMatchObject({ email: "profile-b@example.test", name: "Bee" });
+  });
+
+  it("signed out: the route answers 401 and the action goes to sign-in, changing nothing", async () => {
+    expect(await bodyOf(await profileGet(get("/api/v1/profile")))).toEqual({ status: 401, body: { error: "unauthenticated" } });
+    expect(await bodyOf(await profilePost(post("/api/v1/profile", form({ name: "X" }))))).toEqual({ status: 401, body: { error: "unauthenticated" } });
+    expect(await redirectOf(() => saveProfile(form({ name: "X" })))).toBe("/sign-in?next=%2Faccount");
+    expect(await store.accounts.get(A)).toBeNull();
+  });
+
+  it("another site's Origin changes nothing", async () => {
+    as("token-a");
+    const r = await profilePost(new NextRequest(BASE + "/api/v1/profile", { method: "POST", body: form({ name: "X" }), headers: { origin: "https://evil.example" } }));
+    expect(await bodyOf(r)).toEqual({ status: 403, body: { error: "origin" } });
+    expect((await store.accounts.get(A))?.name ?? null).toBeNull();
+  });
+});

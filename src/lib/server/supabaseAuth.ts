@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
+import { noteAccount } from "./accounts";
 import type { Viewer } from "./authz";
 import { bypassUser, COOKIE, verifySession, type Verifier } from "./kindred-auth";
 
@@ -38,7 +39,7 @@ export async function supabaseSession() {
 export async function viewerFrom(token: string | undefined, verify: Verifier): Promise<Viewer | null> {
   const user = await verify(token);
   // the prefix keeps an account subject apart from an old guest (visitor) id or an older Supabase user id in cases.owner_id
-  return user ? { id: "kindred:" + user.sub, role: "helper" } : null;
+  return user ? { id: "kindred:" + user.sub, role: "helper", email: user.email } : null;
 }
 
 type Env = Record<string, string | undefined>;
@@ -53,7 +54,7 @@ export async function viewerFor(token: string | undefined, host: string | null, 
   if (signedIn) return signedIn;
   // `now` only sets the stand-in's exp, unused here; 0 keeps Date.now() out of a prerender (cacheComponents refuses it)
   const stand = bypassUser(env, 0, host);
-  return stand ? { id: "kindred:" + stand.sub, role: "helper" } : null;
+  return stand ? { id: "kindred:" + stand.sub, role: "helper", email: stand.email } : null;
 }
 
 /**
@@ -62,5 +63,8 @@ export async function viewerFor(token: string | undefined, host: string | null, 
  */
 export async function getViewer(): Promise<Viewer | null> {
   const [jar, h] = await Promise.all([cookies(), headers()]);
-  return viewerFor(jar.get(COOKIE)?.value, h.get("host"));
+  const viewer = await viewerFor(jar.get(COOKIE)?.value, h.get("host"));
+  // the one place a request's session is resolved: the accounts row is recorded here, off the request's path
+  if (viewer?.email) noteAccount(viewer.id, viewer.email);
+  return viewer;
 }

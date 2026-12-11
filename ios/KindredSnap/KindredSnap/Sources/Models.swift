@@ -160,6 +160,13 @@ struct CaseTileData: Decodable, Equatable, Identifiable {
 
 struct AccountScreen: Decodable, Equatable { let latest: CaseTileData? }
 
+/// GET /api/v1/profile: the session's email, the saved name (nil when unset) and the message a save left.
+struct ProfileScreen: Decodable, Equatable {
+    let email: String
+    let name: String?
+    let message: String?
+}
+
 struct ResumeScreen: Decodable, Equatable {
     let notFound: Bool
     let cases: [CaseTileData]

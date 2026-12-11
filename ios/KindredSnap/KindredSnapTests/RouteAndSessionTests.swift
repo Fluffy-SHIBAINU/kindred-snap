@@ -7,7 +7,8 @@ final class RouteTests: XCTestCase {
         XCTAssertEqual(Route.parse("/snap"), .snap(unreadable: nil))
         XCTAssertEqual(Route.parse("/snap?unreadable=Too%20dark"), .snap(unreadable: "Too dark"))
         XCTAssertEqual(Route.parse("/resume?notfound=1"), .resume(query: "?notfound=1"))
-        XCTAssertEqual(Route.parse("/account"), .account)
+        XCTAssertEqual(Route.parse("/account"), .account(query: ""))
+        XCTAssertEqual(Route.parse("/account?profile=saved"), .account(query: "?profile=saved"))
         XCTAssertEqual(Route.parse("/case/c1"), .caseScreen(id: "c1", name: "case", query: ""))
         XCTAssertEqual(Route.parse("/case/walk-AB12CD/done?income=3756000&hh=1&sent=1"),
                        .caseScreen(id: "walk-AB12CD", name: "done", query: "?income=3756000&hh=1&sent=1"))
