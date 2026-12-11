@@ -109,20 +109,24 @@ struct ActionBar<Content: View>: View {
 /// The caregiver layout: header, the page in a scroll view with the footer at its end, and the page's ActionBar.
 struct Shell<Body: View, Bar: View>: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var type
     @ViewBuilder let content: Body
     @ViewBuilder let bar: Bar
 
     var body: some View {
+        // At the accessibility text sizes a pinned bar would cover most of the screen; it scrolls with the page instead
+        let inline = type.isAccessibilitySize
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if inline { bar }
                 SiteFooter().padding(.horizontal, 24)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .top, spacing: 0) { Header() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !inline { bar } }
         .background(Palette.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
