@@ -16,7 +16,7 @@ const KIND = { fast_scan: "Fast Scan", case_review: "Case review" } as const;
  * details, as on /admin/users.
  */
 export default async function AdminPaymentsPage() {
-  const { accounts, duplicates, disputes, fraudWarnings } = await adminPaymentsScreen();
+  const { accounts, duplicates, disputes, fraudWarnings, refundNotes } = await adminPaymentsScreen();
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-8">
       <h1 className="text-2xl">Payments</h1>
@@ -50,6 +50,7 @@ export default async function AdminPaymentsPage() {
       <PurchaseList title="Duplicate Payments" note="A second Case review payment for one case. Refund it by hand in Stripe." rows={duplicates} />
       <PurchaseList title="Disputes" note="Open or lost disputes." rows={disputes} />
       <PurchaseList title="Fraud Warnings" note="Stripe's early fraud warnings. Nothing is refunded automatically." rows={fraudWarnings} />
+      <PurchaseList title="Partial Refunds" note="Purchases with part of the payment refunded in Stripe. The purchase stays paid." rows={refundNotes} />
     </main>
   );
 }
@@ -72,6 +73,7 @@ function PurchaseList({ title, note, rows }: { title: string; note: string; rows
               <th scope="col">Created</th>
               <th scope="col">Paid</th>
               <th scope="col">Fraud warning</th>
+              <th scope="col">Refund note</th>
               <th scope="col">Stripe payment id</th>
             </tr>
           </thead>
@@ -81,10 +83,11 @@ function PurchaseList({ title, note, rows }: { title: string; note: string; rows
                 <td className="font-mono break-all">{p.accountId}</td>
                 <td>{KIND[p.kind]}</td>
                 <td className="font-mono">{p.amountCents != null ? formatUsd(p.amountCents) : ""}</td>
-                <td>{p.status}{p.refundNote ? ` (${p.refundNote})` : ""}</td>
+                <td>{p.status}</td>
                 <td className="font-mono whitespace-nowrap">{when(p.createdAt)}</td>
                 <td className="font-mono whitespace-nowrap">{when(p.paidAt)}</td>
                 <td className="font-mono whitespace-nowrap">{when(p.fraudWarningAt)}</td>
+                <td>{p.refundNote ?? ""}</td>
                 <td className="font-mono break-all">{p.stripePaymentIntentId ?? ""}</td>
               </tr>
             ))}

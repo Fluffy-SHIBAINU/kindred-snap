@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AdminPaymentsPage from "@/app/admin/payments/page";
 import AdminUsersPage from "@/app/admin/users/page";
 import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
 import { loadCaseFixture } from "@/lib/fixtures";
 import { adminEmails, adminFor } from "@/lib/server/admin";
+import type { Purchase } from "@/lib/types";
 import { proxy } from "@/proxy";
 
 /**
@@ -180,5 +182,34 @@ describe("/admin/users", () => {
     vi.stubEnv("SNAP_ADMIN_EMAILS", "");
     as(ADMIN);
     expect(await notFoundOf(() => AdminUsersPage())).toBe(true);
+  });
+});
+
+describe("/admin/payments: refund notes", () => {
+  const paid = (id: string, refundNote?: string): Purchase => ({
+    id, accountId: "kindred:payer-a", kind: "fast_scan", source: "stripe", livemode: false, status: "paid", intendedCaseId: "case-a",
+    createdAt: `2026-12-11T01:0${id.length}:00.000Z`, paidAt: "2026-12-11T01:10:00.000Z", amountCents: 99, currency: "usd",
+    stripeCheckoutSessionId: `cs_test_${id}`, stripePaymentIntentId: `pi_test_${id}`, ...(refundNote ? { refundNote } : {}),
+  });
+
+  it("a row with a refund note is listed under Partial Refunds with its note; a row without one is not", async () => {
+    await store.purchases.insertOnce(paid("p1", "50 of 99 usd refunded"));
+    await store.purchases.insertOnce(paid("p22"));
+    as(ADMIN);
+    const html = renderToStaticMarkup(await AdminPaymentsPage());
+    expect(html).toContain("<th scope=\"col\">Refund note</th>");
+    const section = html.slice(html.indexOf("Partial Refunds"));
+    expect(section).toContain("<td>50 of 99 usd refunded</td>");
+    expect(section).toContain("pi_test_p1");
+    expect(section).not.toContain("pi_test_p22");
+  });
+
+  it("with no refund note anywhere, Partial Refunds says None and no note shows", async () => {
+    await store.purchases.insertOnce(paid("p1"));
+    as(ADMIN);
+    const html = renderToStaticMarkup(await AdminPaymentsPage());
+    const section = html.slice(html.indexOf("Partial Refunds"));
+    expect(section).toContain("None.");
+    expect(html).not.toContain("refunded</td>");
   });
 });
