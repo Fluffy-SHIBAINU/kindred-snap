@@ -2,7 +2,7 @@
 // Redirects are read, not followed: following one would leave this machine for id.kindred-ai.dev.
 import { expect, test } from "@playwright/test";
 
-const ENTRY_POINTS = ["/snap", "/sample", "/account", "/resume", "/case/demo/result", "/case/walk-ABC234/result?income=3756000&hh=1"];
+const ENTRY_POINTS = ["/snap", "/sample", "/account", "/resume", "/case/demo/result", "/case/walk-ABC234/result?income=3756000&hh=1", "/pay/return?purchase=p-1"];
 
 test("Home shows, with Sign in", async ({ page }) => {
   await page.goto("/");
