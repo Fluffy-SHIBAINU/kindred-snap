@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import type Stripe from "stripe";
-import { BadSignature, getPayments, sessionView, type Payments, type SessionParams, type SessionView } from "@/lib/adapters/payments";
+import { BadSignature, getPayments, sessionView, verifyStripeEvent, type Payments, type SessionParams, type SessionView } from "@/lib/adapters/payments";
 import { PurchaseNotFound, type Purchases, type Store } from "@/lib/adapters/store/types";
 import { DEMO_CASE_ID } from "@/lib/caseFlow";
 import { SNAP_ORIGIN } from "@/lib/signIn";
@@ -77,7 +77,8 @@ export async function startCheckout(form: FormData, requestUrl: string, deps: Pa
   const nowMs = deps.now();
   const open = mine.filter((p) => p.status === "pending" && p.kind === kind && p.intendedCaseId === caseId && p.stripeCheckoutSessionId && Date.parse(p.expiresAt ?? "") > nowMs + 60_000);
   for (const p of open.reverse()) {
-    const s = await payments.getSession(p.stripeCheckoutSessionId!);
+    // a session Stripe cannot show right now is not reused; a new one is tried below
+    const s = await payments.getSession(p.stripeCheckoutSessionId!).catch(() => null);
     if (s?.status === "open" && s.url) return json({ url: s.url });
   }
   // shortcut: count, then insert; two requests at the same moment can both pass the last free place. Make it one statement if that ever matters.
@@ -142,8 +143,9 @@ async function apply(ledger: Purchases, event: Stripe.Event, at: string): Promis
       return to(await byIntent(ledger, event.data.object.payment_intent), "disputed");
     case "charge.dispute.closed": {
       const d = event.data.object;
-      // won: back to paid. Lost (or any other close): stays disputed; a dispute whose opening event never came is marked now
-      return to(await byIntent(ledger, d.payment_intent), d.status === "won" ? "dispute_won" : "disputed");
+      // won, or an inquiry closed without a chargeback: back to paid. Lost (or any other close): stays disputed; a dispute
+      // whose opening event never came is marked now
+      return to(await byIntent(ledger, d.payment_intent), d.status === "won" || d.status === "warning_closed" ? "dispute_won" : "disputed");
     }
     case "radar.early_fraud_warning.created":
       return to(await byIntent(ledger, event.data.object.payment_intent), "fraud_warning");
@@ -161,7 +163,9 @@ async function apply(ledger: Purchases, event: Stripe.Event, at: string): Promis
 export async function stripeWebhook(rawBody: string, signature: string | null, deps: PaymentDeps & { payments?: Payments; store?: Store } = defaults()): Promise<Response> {
   let event: Stripe.Event;
   try {
-    event = (deps.payments ?? getPayments(deps.env)).verifyEvent(rawBody, signature);
+    // only the webhook secret is needed to verify: with no Stripe settings at all this is still a 400, never a 500
+    const payments = deps.payments ?? globalThis.__snapPayments;
+    event = payments ? payments.verifyEvent(rawBody, signature) : verifyStripeEvent(rawBody, signature, deps.env.STRIPE_WEBHOOK_SECRET);
   } catch (e) {
     if (e instanceof BadSignature) return json({ error: "bad_signature" }, 400);
     throw e;

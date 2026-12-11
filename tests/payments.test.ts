@@ -161,6 +161,13 @@ describe("POST /api/v1/checkout", () => {
     expect((await checkout({ kind: "fast_scan", caseId: "case-a" })).status).toBe(200);
   });
 
+  it("an open session Stripe cannot show right now is not reused; a new one is made", async () => {
+    await checkout({ kind: "fast_scan", caseId: "case-a" });
+    fake.getSession = async () => { throw new Error("fake Stripe unreachable"); };
+    expect((await checkout({ kind: "fast_scan", caseId: "case-a" })).status).toBe(200);
+    expect(fake.requests).toHaveLength(2);
+  });
+
   it("Stripe unreachable: 502, and the pending row is expired so it grants nothing", async () => {
     fake.failNext = true;
     expect(await bodyOf(await checkout({ kind: "fast_scan", caseId: "case-a" }))).toEqual({ status: 502, body: { error: "stripe_unavailable" } });
@@ -255,6 +262,21 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(await bodyOf(await deliver(event("checkout.session.completed", completed(99), "evt_bad")))).toEqual({ status: 200, body: { received: true, result: "moved" } });
   });
 
+  it("criterion 12: with no Stripe settings at all (production today), any delivery gets 400 and writes nothing", async () => {
+    globalThis.__snapPayments = undefined;
+    for (const k of SWITCH_KEYS) delete process.env[k];
+    const { body, signature } = fake.sign(event("checkout.session.completed", completed(99)));
+    const r = await webhookPost(new NextRequest(BASE + "/api/v1/stripe/webhook", { method: "POST", body, headers: { "stripe-signature": signature } }));
+    expect(await bodyOf(r)).toEqual({ status: 400, body: { error: "bad_signature" } });
+    expect((await store.purchases.get(p.id))?.status).toBe("pending");
+  });
+
+  it("criterion 12: with only the webhook secret set (no adapter, no key), a good signature is accepted", async () => {
+    globalThis.__snapPayments = undefined;
+    process.env.STRIPE_SECRET_KEY = "";
+    expect(await bodyOf(await deliver(event("checkout.session.completed", completed(99))))).toEqual({ status: 200, body: { received: true, result: "moved" } });
+  });
+
   it("checkout.session.completed marks the purchase paid with Stripe's amount, currency and payment intent", async () => {
     expect((await deliver(event("checkout.session.completed", completed(99)))).status).toBe(200);
     expect(await store.purchases.get(p.id)).toMatchObject({ status: "paid", amountCents: 99, currency: "usd", stripePaymentIntentId: "pi_test_1" });
@@ -288,6 +310,11 @@ describe("POST /api/v1/stripe/webhook", () => {
     await deliver(event("charge.dispute.created", dispute("needs_response")));
     await deliver(event("charge.dispute.closed", dispute("lost")));
     expect((await store.purchases.get(p.id))?.status).toBe("disputed");
+    // an inquiry (no chargeback) that closes goes back to paid
+    await store.purchases.move(p.id, "dispute_won", { at: T0 });
+    await deliver(event("charge.dispute.created", dispute("warning_needs_response")));
+    await deliver(event("charge.dispute.closed", dispute("warning_closed")));
+    expect((await store.purchases.get(p.id))?.status).toBe("paid");
   });
 
   it("criterion 9: a fraud warning only records its time; nothing is refunded", async () => {

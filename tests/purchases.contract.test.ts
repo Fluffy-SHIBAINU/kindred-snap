@@ -143,6 +143,16 @@ function contract(name: string, make: () => Purchases) {
         expect((await ledger.get(p.id))?.status).toBe("paid");
       });
 
+      it("the 'none' move changes nothing and records the event", async () => {
+        const ledger = make();
+        const p = row({ accountId: account() });
+        await ledger.insertOnce(p);
+        const event = { id: `evt_${randomUUID()}`, type: "checkout.session.completed" };
+        expect(await ledger.move(p.id, "none", { at: LATER }, event)).toBe("unchanged");
+        expect(await ledger.move(p.id, "paid", paidFields, event)).toBe("seen");
+        expect((await ledger.get(p.id))?.status).toBe("pending");
+      });
+
       it("criterion 2 (ledger): three webhook deliveries and the return page at the same moment give exactly one paid row", async () => {
         const ledger = make();
         const p = row({ accountId: account(), stripeCheckoutSessionId: `cs_test_${randomUUID()}` });
