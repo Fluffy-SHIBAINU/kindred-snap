@@ -48,6 +48,6 @@ final class ScreensUITests: XCTestCase {
         change.tap()
         XCTAssertTrue(home.descendants(matching: .any)["Ground: Green ground"].firstMatch.waitForExistence(timeout: 5))
         home.terminate()
-        open("/snap?unreadable=The%20photo%20is%20too%20dark%20or%20blurred%20to%20read.", until: "The photo stays on this phone.", name: "02b-unreadable")
+        open("/snap?unreadable=The%20photo%20is%20too%20dark%20or%20blurred%20to%20read.", until: "Nothing you\u{2019}ve done is lost.", name: "02b-unreadable")
     }
 }
