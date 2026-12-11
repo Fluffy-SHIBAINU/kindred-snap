@@ -37,7 +37,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
           id="income"
           name="income"
           form="income-form"
-          label={`${first}'s yearly household income, about`}
+          label={`${first}’s yearly household income, about`}
           help="Social Security plus pension. A close guess is fine."
           type="text"
           inputMode="numeric"
@@ -53,7 +53,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
           </span>
         </UploadForm>
         <div className="mt-1">
-          <Field id="household" name="household" form="income-form" label={`People in ${first}'s home`} type="number" inputMode="numeric" min={1} max={20} step={1} defaultValue={household} required />
+          <Field id="household" name="household" form="income-form" label={`People in ${first}’s home`} type="number" inputMode="numeric" min={1} max={20} step={1} defaultValue={household} required />
         </div>
         <p className="mt-1 text-sm text-muted">
           By continuing you let Kindred handle this bill for {first} and prepare the letters. Nothing is sent until you tap Send.

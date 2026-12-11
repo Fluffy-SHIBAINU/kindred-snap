@@ -183,7 +183,7 @@ struct IncomeView: View {
                 FlowRow(step: 2)
                 Text("Your Income").h1().padding(.vertical, 4)
                 if let e = d.error { Text(e).snapFont(.body, .sm).padding(.top, 4) }
-                FieldView(label: "\(d.firstName)'s yearly household income, about", text: $income, help: "Social Security plus pension. A close guess is fine.", numeric: true)
+                FieldView(label: "\(d.firstName)\u{2019}s yearly household income, about", text: $income, help: "Social Security plus pension. A close guess is fine.", numeric: true)
                     .padding(.top, 4)
                 Menu {
                     Button("Choose a photo") { source = .photos }
@@ -202,7 +202,7 @@ struct IncomeView: View {
                 }
                 .buttonStyle(SnapButtonStyle(look: .compactTile))
                 .padding(.top, 8)
-                FieldView(label: "People in \(d.firstName)'s home", text: $household, numeric: true).padding(.top, 4)
+                FieldView(label: "People in \(d.firstName)\u{2019}s home", text: $household, numeric: true).padding(.top, 4)
                 Text("By continuing you let Kindred handle this bill for \(d.firstName) and prepare the letters. Nothing is sent until you tap Send.")
                     .small().padding(.top, 4)
                 status(runner.message).padding(.top, 8)
