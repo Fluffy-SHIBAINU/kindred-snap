@@ -24,4 +24,4 @@ export async function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL(`/sign-in?next=${encodeURIComponent(next)}`, request.url), 303);
 }
 
-export const config = { matcher: ["/snap", "/case/:path*", "/account", "/resume", "/sample", "/admin", "/admin/:path*"] };
+export const config = { matcher: ["/snap", "/case/:path*", "/account", "/resume", "/sample", "/pay/:path*", "/admin", "/admin/:path*"] };

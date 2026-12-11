@@ -10,11 +10,13 @@ const sameExceptRequestId = (html: string) =>
 
 test.describe.configure({ timeout: 120_000 }); // `next dev` compiles each route on first use
 
-test("/admin/users answers as a missing path for a signed-in account not on the list", async ({ request }) => {
-  await request.get("/no-such-page-0d9c"); // compile the not-found page first
-  const missing = await request.get("/no-such-page-0d9c");
-  const admin = await request.get("/admin/users", { maxRedirects: 0 });
-  expect(missing.status()).toBe(404);
-  expect(admin.status()).toBe(missing.status());
-  expect(sameExceptRequestId(await admin.text())).toBe(sameExceptRequestId(await missing.text()));
-});
+for (const path of ["/admin/users", "/admin/payments"]) {
+  test(`${path} answers as a missing path for a signed-in account not on the list`, async ({ request }) => {
+    await request.get("/no-such-page-0d9c"); // compile the not-found page first
+    const missing = await request.get("/no-such-page-0d9c");
+    const admin = await request.get(path, { maxRedirects: 0 });
+    expect(missing.status()).toBe(404);
+    expect(admin.status()).toBe(missing.status());
+    expect(sameExceptRequestId(await admin.text())).toBe(sameExceptRequestId(await missing.text()));
+  });
+}
