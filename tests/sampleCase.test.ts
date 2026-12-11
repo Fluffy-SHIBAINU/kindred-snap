@@ -1,15 +1,7 @@
-import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), connection: async () => {} }));
-// the request's cookies: /sample and the send give this browser its visitor id, and the case pages read it
-const jar = vi.hoisted(() => new Map<string, string>());
-vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-    set: (name: string, value: string) => void jar.set(name, value),
-  }),
-}));
+// the signed-in account: /sample and the send make copies it owns, and the case pages read it
+vi.mock("@/lib/server/supabaseAuth", () => ({ getViewer: async () => ({ id: "kindred:user-a", role: "helper" }) }));
 
 // redirect() throws in Next; here it throws the target so a test can read where the visitor was sent
 vi.mock("next/navigation", () => ({
@@ -21,8 +13,7 @@ import { approveAndSendAction } from "@/app/(caregiver)/case/[id]/result/actions
 import { getServerStore } from "@/lib/server/store";
 
 const g = globalThis as typeof globalThis & { __snapStore?: unknown; __snapSeeded?: unknown };
-/** The viewer this browser's cookie stands for (the owner id stores only its digest). */
-const visitor = () => ({ id: "visitor:" + createHash("sha256").update(jar.get("snap_visitor")!).digest("hex"), role: "helper" as const });
+const visitor = () => ({ id: "kindred:user-a", role: "helper" as const });
 
 async function redirectOf(p: Promise<unknown>): Promise<string> {
   try {
@@ -35,7 +26,6 @@ async function redirectOf(p: Promise<unknown>): Promise<string> {
 }
 
 beforeEach(() => {
-  jar.clear();
   g.__snapStore = undefined;
   g.__snapSeeded = undefined;
 });
@@ -70,7 +60,6 @@ describe("the sample entry (/sample)", () => {
 
     const res = await GET();
     expect(res.status).toBe(307);
-    expect(jar.get("snap_visitor")).toMatch(/^[0-9a-f-]{36}$/); // the copy belongs to this browser
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     const a = parse(res.headers.get("Location")!);
     expect(isWalkId(a.id)).toBe(true);

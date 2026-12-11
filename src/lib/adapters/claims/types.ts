@@ -4,7 +4,7 @@ import type { Document } from "@/lib/types";
 export type ClaimsState = "connected" | "unavailable" | "not_configured";
 
 /**
- * Synthetic, or (private mode) the notice the user dropped themselves, which contacts nobody.
+ * Synthetic, or a notice the user supplied themselves, which contacts nobody.
  * No sandbox or live connector exists (CLAUDE.md rule 2).
  */
 export interface ClaimsConnector {

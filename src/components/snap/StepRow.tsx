@@ -20,24 +20,20 @@ type Props = {
   step: Step;
   /** sits beside the summary (a badge) */
   children?: ReactNode;
-  /** drawn in a waiting row's circle, which is empty on every other screen (private mode's working screen, mock PM2) */
-  waitingIcon?: ReactNode;
-  /** a done row's summary in ink-2: muted on the mint ground is 4.44:1, under AA. Private mode only; off for every other screen */
-  strong?: boolean;
 };
 
 /** One row of the progress feed; the status word is already in `step.title` (progress.ts). Render inside an <ol>. */
-export function StepRow({ step, children, waitingIcon, strong }: Props) {
+export function StepRow({ step, children }: Props) {
   const sub = step.summary || (step.status === "waiting" ? "Next" : "");
   return (
     <li className={"flex items-start gap-3.5 rounded-card px-4 py-2 " + ROW[step.status]} aria-current={step.status === "active" ? "step" : undefined}>
       <span className={"flex size-7 shrink-0 items-center justify-center rounded-pill " + ICON[step.status]}>
-        {step.status === "done" ? <CheckIcon /> : step.status === "active" ? <SpinnerIcon /> : step.status === "waiting" ? waitingIcon : null}
+        {step.status === "done" ? <CheckIcon /> : step.status === "active" ? <SpinnerIcon /> : null}
       </span>
       <div className="min-w-0 flex-1">
         <div className="font-medium">{step.title}</div>
         {(sub || children) && (
-          <div className={"flex flex-wrap items-center gap-2 text-sm " + (strong && step.status === "done" ? "text-ink-2" : "text-muted")}>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
             {sub}
             {children}
           </div>

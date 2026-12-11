@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The synthetic demo bill as a download, so a visitor can run the flow with a file of their own.
+ * The synthetic demo bill as a download, so a caregiver can run the flow with a file of their own. Public: it is the
+ * repository's synthetic fixture and reads no case; starting a case with it still needs sign-in (owner, 2026-12-10).
  * Served from the fixture itself, never a copy, so its bytes match fixtures/documents/index.json and the
  * fixture extractor recognises the upload.
  */
@@ -12,7 +13,7 @@ export async function GET() {
     headers: {
       "Content-Type": "image/png",
       "Content-Disposition": 'attachment; filename="kindred-snap-practice-bill.png"',
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "private, max-age=3600",
     },
   });
 }

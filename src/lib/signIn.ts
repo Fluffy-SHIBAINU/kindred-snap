@@ -7,7 +7,7 @@
 export const SNAP_ORIGIN = "https://snap.kindred-ai.dev";
 const ISSUER = "https://id.kindred-ai.dev";
 
-/** A path on Snap to come back to, or "/". Sign-in (a loop) and private mode (nothing in a URL) also go to "/". */
+/** A path on Snap to come back to, or "/". Sign-in (a loop) and the removed /private path also go to "/". */
 export function returnPath(raw: unknown): string {
   if (typeof raw !== "string" || raw.length > 1024 || !raw.startsWith("/") || raw.startsWith("//") || /[\\\s\x00-\x1f\x7f]/.test(raw)) return "/";
   let u: URL;

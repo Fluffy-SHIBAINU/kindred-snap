@@ -1,9 +1,6 @@
-import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
-import { sha256 } from "@/lib/adapters/extract/fixture";
+import { notFound, redirect } from "next/navigation";
 import type { Store } from "@/lib/adapters/store/types";
 import { DEMO_CASE_ID } from "@/lib/caseFlow";
-import { DEMO_STAFF } from "@/lib/staff/caseDetail";
 import type { Actor, Case } from "@/lib/types";
 import { currentRole } from "./auth";
 import { canReadCase, canStaff, type Viewer } from "./authz";
@@ -13,91 +10,59 @@ import { getViewer } from "./supabaseAuth";
 import { ensureWalkCase, isWalkId, type WalkHints } from "./walk";
 
 /**
- * Who may open a case on the caregiver screens. A signed-in viewer is their Kindred ID account (supabaseAuth.ts getViewer); anyone else is the anonymous
- * id this browser was given when it started its first case. Staff are the profile role, or STAFF_BYPASS (auth.ts).
+ * Who may open a case on the caregiver screens: the signed-in Kindred ID account that started it (supabaseAuth.ts
+ * getViewer), and nobody signed out. Staff are the profile role, or STAFF_BYPASS (auth.ts), and still need a session here.
  */
 
-const VISITOR_COOKIE = "snap_visitor";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// a case waits weeks for the hospital's reply, so the browser keeps its id for a year
-const VISITOR_MAX_AGE = 60 * 60 * 24 * 365;
-
-/** The owner id a cookie stands for. Only the digest is stored, so an owner id read from a case row or the audit log cannot be replayed as the cookie. */
-const ownerIdOf = (secret: string) => "visitor:" + sha256(new TextEncoder().encode(secret));
-
-/** This browser's owner id, or null. The format check and the prefix keep a forged cookie from naming any other owner. */
-async function visitorId(): Promise<string | null> {
-  const v = (await cookies()).get(VISITOR_COOKIE)?.value;
-  return v && UUID.test(v) ? ownerIdOf(v) : null;
-}
-
-type Who = { signedIn: Viewer | null; visitor: string | null; bypass: boolean };
-
-const who = async (): Promise<Who> => ({ signedIn: await getViewer(), visitor: await visitorId(), bypass: (await currentRole()) === "staff" });
-
-/**
- * The viewer for a case owned by `ownerId`: the session, else this browser's visitor id, or null with neither. A case this
- * browser started as a guest stays this browser's after signing in, as the guest line on the case screens promises.
- */
-function viewerOf({ signedIn, visitor, bypass }: Who, ownerId?: string): Viewer | null {
-  const id = visitor && visitor === ownerId ? visitor : (signedIn?.id ?? visitor);
-  const role = bypass ? "staff" : (signedIn?.role ?? "helper");
-  return id ? { id, role } : bypass ? { id: "staff", role } : null;
-}
-
-/** The viewer of this request for a case owned by `ownerId`. */
-export const caseViewer = async (ownerId?: string) => viewerOf(await who(), ownerId);
-
-/** Owner ids Account may list: the signed-in user, and this browser when its visitor cookie is present and valid. */
-export async function accountOwnerIds(): Promise<string[]> {
-  const [signedIn, visitor] = await Promise.all([getViewer(), visitorId()]);
-  const ids: string[] = [];
-  if (signedIn) ids.push(signedIn.id);
-  if (visitor && !ids.includes(visitor)) ids.push(visitor);
-  return ids;
-}
-
-/** The owner of a case this request starts: the signed-in user, else this browser's visitor id, minted here. Server actions only: it writes a cookie. */
-export async function newCaseOwner(): Promise<string> {
+/** The signed-in viewer, or a redirect to sign-in that comes back to `next`. Every case entry point starts here or in caseAccess. */
+export async function requireViewer(next: string): Promise<Viewer> {
   const signedIn = await getViewer();
-  if (signedIn) return signedIn.id;
-  const existing = await visitorId();
-  if (existing) return existing;
-  const v = crypto.randomUUID();
-  (await cookies()).set(VISITOR_COOKIE, v, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: VISITOR_MAX_AGE });
-  return ownerIdOf(v);
+  if (!signedIn) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
+  return signedIn;
 }
 
-/** The seeded showcase the landing links to ("See a case"): synthetic, so anyone may read it; only DEMO_CONTROLS changes it. */
+/** The viewer as the case screens see them: the session, with the staff role when STAFF_BYPASS applies; null signed out. */
+async function caseViewer(): Promise<Viewer | null> {
+  const [signedIn, role] = await Promise.all([getViewer(), currentRole()]);
+  if (!signedIn) return null;
+  return role === "staff" ? { id: signedIn.id, role: "staff" } : signedIn;
+}
+
+/** The seeded showcase (/case/demo): synthetic, so any signed-in viewer may read it; only DEMO_CONTROLS changes it. */
 const isShowcase = (c: Pick<Case, "id">) => c.id === DEMO_CASE_ID;
 
-/** The owner or staff (canReadCase), or anyone for the showcase. */
-export const canOpenCase = (viewer: Viewer | null, c: Pick<Case, "id" | "ownerId">) => canReadCase(viewer, c) || isShowcase(c);
+/** The owner or staff (canReadCase), or a signed-in viewer for the showcase. */
+export const canOpenCase = (viewer: Viewer | null, c: Pick<Case, "id" | "ownerId">) => viewer != null && (canReadCase(viewer, c) || isShowcase(c));
 
-/** `guest`: the case is this browser's and nobody is signed in, so the screens say where it can be reopened. */
-export type CaseAccess = { store: Store; c: Case; canWrite: boolean; actor: Actor; guest: boolean };
+export type CaseAccess = { store: Store; c: Case; canWrite: boolean; actor: Actor };
 
 /**
  * Every caregiver page and server action that reads or changes a case starts here, before any case data is read out.
- * A viewer who may not open the case gets notFound(), the same page as for a case that does not exist. Changes (income,
- * notice, send, close, delete) are the owner's own; staff read here and act in the staff workspace. `write: true`
- * refuses anyone else. A walk case is rebuilt from its URL for its owner only (walk.ts). A staff view of someone else's
- * case is logged.
+ * Signed out: a redirect to sign-in, back to the case. A viewer who may not open the case gets notFound(), the same page
+ * as for a case that does not exist. Changes (income, notice, send, close, delete) are the owner's own; staff read here
+ * and act in the staff workspace. `write: true` refuses anyone else. A walk case is rebuilt from its URL for its owner
+ * only (walk.ts). A staff view of someone else's case is logged.
  */
 export async function caseAccess(id: string, hints: WalkHints = {}, opts: { write?: boolean } = {}): Promise<CaseAccess> {
-  const w = await who();
+  const viewer = await caseViewer();
+  if (!viewer) redirect(`/sign-in?next=${encodeURIComponent(`/case/${id}`)}`);
   const store = await getServerStore();
   let c = await store.cases.get(id);
   if (isWalkId(id)) {
-    await ensureWalkCase(store, id, hints, viewerOf(w, c?.ownerId));
+    await ensureWalkCase(store, id, hints, viewer);
     c = await store.cases.get(id);
   }
-  const viewer = viewerOf(w, c?.ownerId);
   if (!c || !canOpenCase(viewer, c)) notFound();
-  const owner = viewer?.id === c.ownerId;
+  const owner = viewer.id === c.ownerId;
   const canWrite = isShowcase(c) ? demoControlsEnabled() : owner;
   if (opts.write && !canWrite) notFound();
   // who, which case and when; nothing of the case itself goes in the event
-  if (!owner && canStaff(viewer)) await store.appendAudit(c.id, { at: new Date().toISOString(), actor: w.signedIn?.id ?? DEMO_STAFF.id, role: "staff", action: "case.viewed" });
-  return { store, c, canWrite, actor: { id: c.ownerId, role: "helper" }, guest: owner && !w.signedIn };
+  if (!owner && canStaff(viewer)) await store.appendAudit(c.id, { at: new Date().toISOString(), actor: viewer.id, role: "staff", action: "case.viewed" });
+  return { store, c, canWrite, actor: { id: c.ownerId, role: "helper" } };
+}
+
+/** The viewer's own cases, newest first; deleted ones left out. One query by owner, so no other account's case is read. */
+export async function ownCases(store: Store, viewer: Viewer): Promise<Case[]> {
+  const owned = (await store.cases.list({ ownerId: viewer.id })).filter((c) => !c.deletedAt);
+  return owned.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
 }

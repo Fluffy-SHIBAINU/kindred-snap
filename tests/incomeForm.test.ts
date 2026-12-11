@@ -1,14 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), connection: async () => {} }));
-// the request's cookies: a walk case is only built for a browser that already has its visitor id
-const jar = vi.hoisted(() => new Map<string, string>());
-vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-    set: (name: string, value: string) => void jar.set(name, value),
-  }),
-}));
+// a walk case is only built for the signed-in account that opens it
+vi.mock("@/lib/server/supabaseAuth", () => ({ getViewer: async () => ({ id: "kindred:user-a", role: "helper" }) }));
 
 // redirect() throws in Next; here it throws the target so a test can read where the visitor was sent
 vi.mock("next/navigation", () => ({
@@ -42,10 +35,8 @@ function form(id: string, income: string, household: string): FormData {
 }
 
 beforeEach(() => {
-  jar.clear();
   g.__snapStore = undefined;
   g.__snapSeeded = undefined;
-  jar.set("snap_visitor", "11111111-1111-4111-8111-111111111111");
 });
 
 // Every value here differs from the fallback (3756000 cents, household 1): a renamed or dropped field shows as the fallback and fails.

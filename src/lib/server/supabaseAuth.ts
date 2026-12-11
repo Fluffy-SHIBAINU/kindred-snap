@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { Viewer } from "./authz";
-import { COOKIE, verifySession, type Verifier } from "./kindred-auth";
+import { bypassUser, COOKIE, verifySession, type Verifier } from "./kindred-auth";
 
 /** fetch with a 10 s limit, joined with the caller's own signal; the timer is cleared once the request settles. */
 async function limitedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -37,8 +37,23 @@ export async function supabaseSession() {
 /** The viewer a Kindred session names, or null. Every Google account is a helper; staff stay on the env gate (auth.ts). */
 export async function viewerFrom(token: string | undefined, verify: Verifier): Promise<Viewer | null> {
   const user = await verify(token);
-  // the prefix keeps an account subject apart from a visitor id or an older Supabase user id in cases.owner_id
+  // the prefix keeps an account subject apart from an old guest (visitor) id or an older Supabase user id in cases.owner_id
   return user ? { id: "kindred:" + user.sub, role: "helper" } : null;
+}
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * The viewer of a request: its Kindred session, else the local test stand-in (bypassUser: KINDRED_AUTH_BYPASS, honoured
+ * only outside a production build and only for a request whose Host is localhost). getViewer and the proxy both use it,
+ * so a page and the sign-in redirect in front of it never disagree.
+ */
+export async function viewerFor(token: string | undefined, host: string | null, env: Env = process.env, verify: Verifier = verifySession): Promise<Viewer | null> {
+  const signedIn = await viewerFrom(token, verify);
+  if (signedIn) return signedIn;
+  // `now` only sets the stand-in's exp, unused here; 0 keeps Date.now() out of a prerender (cacheComponents refuses it)
+  const stand = bypassUser(env, 0, host);
+  return stand ? { id: "kindred:" + stand.sub, role: "helper" } : null;
 }
 
 /**
@@ -46,5 +61,6 @@ export async function viewerFrom(token: string | undefined, verify: Verifier): P
  * Issuer's published keys. Cases kept under an older emailed-code (Supabase) account are not reached from it.
  */
 export async function getViewer(): Promise<Viewer | null> {
-  return viewerFrom((await cookies()).get(COOKIE)?.value, verifySession);
+  const [jar, h] = await Promise.all([cookies(), headers()]);
+  return viewerFor(jar.get(COOKIE)?.value, h.get("host"));
 }

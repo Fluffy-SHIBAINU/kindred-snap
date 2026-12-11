@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { arithmetic } from "@/lib/compare";
 import { listCaseFixtures, loadCaseFixture } from "@/lib/fixtures";
@@ -85,41 +84,7 @@ describe("document images", () => {
   });
 });
 
-describe("private mode's demo files", () => {
-  const raw = readFileSync("fixtures/private/reads.json", "utf8");
-  const reads = JSON.parse(raw) as Record<string, { sha256: string; read: { kind: string } }>;
-  const index = JSON.parse(readFileSync("fixtures/documents/index.json", "utf8")) as Array<{ sha256: string; file: string }>;
-  const html = (name: string) => readFileSync(`fixtures/documents/html/${name}.html`, "utf8");
-  const main = ["bill-main", "msn-main", "income-letter"];
-
-  it("reads.json has the three sets and the amount-covered bill, each hash matching its file", () => {
-    expect(Object.keys(reads)).toEqual([...main, ...main.map((n) => n + "-covered"), ...main.map((n) => n + "-partly"), "bill-main-amount-covered"]);
-    for (const [name, r] of Object.entries(reads)) expect(createHash("sha256").update(readFileSync(`fixtures/documents/${name}.png`)).digest("hex"), name).toBe(r.sha256);
-    expect(new Set(Object.values(reads).map((r) => r.sha256)).size).toBe(10);
-    // the uncovered set is the regular demo's own three files, byte for byte
-    for (const name of main) expect(index.find((e) => e.file === `${name}.png`)?.sha256).toBe(reads[name].sha256);
-    expect(Object.values(reads).map((r) => r.read.kind)).toEqual(["bill", "msn", "income", "bill", "msn", "income", "bill", "msn", "income", "bill"]);
-  });
-
-  it("reads.json carries no name and no number of the fixture patient", () => {
-    const medicare = (JSON.parse(readFileSync("fixtures/case-synthetic.json", "utf8")) as { patient: { medicare_id_masked: string } }).patient.medicare_id_masked;
-    expect(medicare).toMatch(/^1EG4/);
-    for (const s of ["Dorothy", "Hale", "4821", medicare, medicare.slice(0, 4)]) expect(raw.includes(s), s).toBe(false);
-  });
-
-  it("a covered value is gone from the page's HTML, not hidden", () => {
-    for (const name of main) expect(html(name)).toMatch(/Dorothy M\. Hale/);
-    for (const name of [...main.map((n) => n + "-covered"), ...main.map((n) => n + "-partly")]) {
-      expect(html(name), name).not.toMatch(/Dorothy|Hale/);
-      expect(html(name), name).toContain('<span class="cover"');
-      expect(html(name), name).not.toMatch(/display:\s*none|visibility|opacity|color:\s*transparent/);
-    }
-    expect(html("bill-main-covered")).not.toContain("4821");
-    expect(html("bill-main-partly")).toContain("4821");
-    expect(html("bill-main-amount-covered")).not.toContain("$466.00");
-    expect(html("bill-main-amount-covered")).toContain("Dorothy M. Hale");
-  });
-
+describe("the staff photo fixture", () => {
   it("bill-main-exif.jpg is a JPEG whose first segment is EXIF with a GPS block", () => {
     const jpg = readFileSync("fixtures/documents/bill-main-exif.jpg");
     expect([...jpg.subarray(0, 4)]).toEqual([0xff, 0xd8, 0xff, 0xe1]);
@@ -128,79 +93,6 @@ describe("private mode's demo files", () => {
     expect(exif.includes(Buffer.from([0x88, 0x25]))).toBe(true);
     // the page itself follows untouched: a second marker right after the EXIF segment
     expect(jpg[4 + jpg.readUInt16BE(4)]).toBe(0xff);
-  });
-
-  /** A PDF as pdf.js opens it: its page count, its text, its annotations by page (in the order they are drawn) and its details. */
-  const read = async (name: string) => {
-    const raw = readFileSync(`fixtures/documents/${name}.pdf`);
-    const task = getDocument({ data: new Uint8Array(raw), verbosity: 0 });
-    const pdf = await task.promise;
-    const texts: string[] = [];
-    const annotations: string[][] = [];
-    for (let n = 1; n <= pdf.numPages; n++) {
-      const page = await pdf.getPage(n);
-      texts.push((await page.getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(" "));
-      annotations.push((await page.getAnnotations()).map((a: { subtype: string; hasAppearance: boolean }) => a.subtype + (a.hasAppearance ? "" : ", no appearance")));
-    }
-    const info = (await pdf.getMetadata()).info as Record<string, unknown>;
-    await task.destroy();
-    return { pages: pdf.numPages, texts, text: texts.join(" "), annotations, info, raw: raw.toString("latin1") };
-  };
-
-  it("bill-main-boxed.pdf is one page whose text still holds what its boxes cover, and four-pages.pdf has four", async () => {
-    const boxed = await read("bill-main-boxed");
-    const four = await read("four-pages");
-    // one page, or the stub reader of the e2e spec would take a second page for the notice
-    expect(boxed.pages).toBe(1);
-    expect(four.pages).toBe(4);
-    // live text: anyone who opens the file reads the name and the account number the page shows as black boxes,
-    // which is what tests/e2e/private-pdf.spec.ts shows never leaves the phone
-    for (const hidden of ["Dorothy M. Hale", "****4821"]) expect(boxed.text, hidden).toContain(hidden);
-    expect(boxed.text).toContain("$466.00");
-    // its boxes are part of the page's own drawing, not annotations (covers.pdf has those)
-    expect(boxed.annotations).toEqual([[]]);
-    // and nothing of the machine that printed them: the title is the page's own (Chrome writes the file's address when a
-    // page has none), read from the decoded details, since a title can sit in the file as hex or inside a packed stream
-    for (const [name, { text, raw, info }] of Object.entries({ "bill-main-boxed": boxed, "four-pages": four })) {
-      expect(info.Title, name).toBe(/<title>([^<]+)<\/title>/.exec(html(name))![1]);
-      expect(JSON.stringify(info), name).not.toMatch(/file:|Users|localhost/);
-      expect(text + raw, name).not.toMatch(/file:|\/Users\//);
-    }
-  });
-
-  it("the hand-made PDFs hold what their tests need: covers of two kinds, a field under a box, three pages", async () => {
-    const covers = await read("covers");
-    expect(covers.pages).toBe(1);
-    // the name and the account number are live text, and plain bytes of the file: what the e2e spec looks for in every request
-    for (const hidden of ["Dorothy M. Hale", "****4821"]) {
-      expect(covers.text, hidden).toContain(hidden);
-      expect(covers.raw, hidden).toContain(hidden);
-    }
-    expect(covers.text).toContain("$466.00");
-    // one cover is an annotation with its own appearance, the other a JPEG 2000 picture
-    expect(covers.annotations).toEqual([["Square"]]);
-    expect(covers.raw).toContain("/Filter /JPXDecode");
-    expect(covers.raw).toContain("/BaseFont /ZapfDingbats");
-
-    const field = await read("field-under-box");
-    expect(field.text).not.toContain("Dorothy");
-    expect(field.raw).toContain("/V (Dorothy M. Hale)");
-    // in the file the field comes first and the box after it, so a viewer shows the box; pdf.js draws the field last
-    expect(field.raw).toMatch(/\/Annots \[6 0 R 7 0 R\][^]*\n6 0 obj\n<< \/Type \/Annot \/Subtype \/Widget[^]*\n7 0 obj\n<< \/Type \/Annot \/Subtype \/Square/);
-    expect(field.annotations).toEqual([["Square", "Widget"]]);
-
-    const three = await read("three-pages");
-    expect(three.pages).toBe(3);
-    expect(three.texts.map((t) => /Page \d of 3/.exec(t)?.[0])).toEqual(["Page 1 of 3", "Page 2 of 3", "Page 3 of 3"]);
-    for (const { raw, info } of [covers, field, three]) expect(JSON.stringify(info) + raw).not.toMatch(/file:|Users|localhost/);
-  });
-
-  it("the demo policy adds a city, a state and the sentence on insured patients", () => {
-    expect(JSON.parse(readFileSync("fixtures/private/demo-policy.json", "utf8"))).toEqual({
-      city: "Tacoma", state: "WA",
-      insuredCovered: { value: true, quote: "Patients with insurance, including Medicare, may apply for help with the amount they owe after insurance.", sourceUrl: null, checkedOn: null },
-      otherConditions: [],
-    });
   });
 });
 

@@ -21,7 +21,7 @@ const SUMMARY = TEXT_CLASS + " cursor-pointer list-none [&::-webkit-details-mark
 export default async function ResolvedPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
   const hints = parseWalkHints(await searchParams);
-  const { store, c, canWrite, guest } = await caseAccess(id, hints);
+  const { store, c, canWrite } = await caseAccess(id, hints);
   if (c.state !== "responded" && c.state !== "resolved" && c.state !== "closed") redirect(hrefFor(c, hints));
 
   const letter = (await store.responses.list({ caseId: id }))[0];
@@ -83,7 +83,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
       </div>
       <ActionBar>
         <PrimaryAction href="/snap">Snap another bill</PrimaryAction>
-        <TalkToPerson code={c.code} guest={guest} />
+        <TalkToPerson code={c.code} />
       </ActionBar>
     </>
   );
