@@ -64,7 +64,7 @@ export function fixtureKeyOf(bytes: Uint8Array): string | undefined {
 
 export type Extracted = { ok: true; doc: Document } | { ok: false; reason: string };
 
-/** Runs the extractor and shapes a readable Document for the case. Bytes are never stored: the photo stays on the phone. */
+/** Runs the extractor and shapes a readable Document for the case. Bytes are never stored. */
 export async function extractDocument(caseId: string, kind: ExtractKind, up: Upload): Promise<Extracted> {
   const id = crypto.randomUUID();
   const { result: r } = validateExtraction(await selectExtractor(process.env).extract({ bytes: up.bytes, mime: up.mime, kind, documentId: id }));

@@ -86,7 +86,6 @@ struct SnapView: View {
                     Text("The numbers are too blurry to trust, so we won\u{2019}t use them.").snapFont()
                     Text(unreadable).snapFont().padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper3))
-                    Text("The photo stays on this phone.").small()
                     Text("Try again with the page flat on a table, in good light. Hold still.").snapFont()
                     Text("Nothing you\u{2019}ve done is lost.").snapFont()
                     if app.demoOnly { DemoNotice() }

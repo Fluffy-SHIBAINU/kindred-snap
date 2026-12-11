@@ -64,7 +64,6 @@ function Unreadable({ reason, demoOnly }: { reason: string; demoOnly: boolean })
         <div role="status" className="rounded-card bg-paper-3 px-4 py-3">
           {reason}
         </div>
-        <p className="text-sm text-muted">The photo stays on this phone.</p>
         <p>Try again with the page flat on a table, in good light. Hold still.</p>
         <p>Nothing you&rsquo;ve done is lost.</p>
         {demoOnly && <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>}
