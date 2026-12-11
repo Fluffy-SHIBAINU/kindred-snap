@@ -50,7 +50,8 @@ src/lib/compare.ts       bill vs Medicare notice line matching, discrepancies wi
 src/lib/eligibility.ts   FPL percent and the hospital's tier, with the quoted policy line
 src/lib/atlas.ts         Waive atlas loader (fixtures/atlas or ATLAS_DIR)
 src/lib/savings.ts       estimated / confirmed / actual rules
-src/lib/adapters/        extract (gemini, fixture), claims (synthetic Blue Button), hospital (demo partner), store (memory, supabase)
+src/lib/adapters/        extract (gemini, fixture), claims (synthetic Blue Button), hospital (demo partner), store (memory, supabase), waive (live sheet read at WAIVE_URL, fake)
+src/lib/cleared.ts       the cleared list (ccn and sheet version, ships empty) and sheetGate
 src/lib/audit.ts         append-only audit events
 fixtures/                synthetic case, edge cases, hospitals.json (the three pilot hospitals); no atlas copies
 vendor/waive-data/       git submodule: the private Waive atlas source (data/atlas/*.json)
