@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CCN as CCN_FORMAT, FakeWaive, getWaive, LiveWaive, readSheet, syntheticHeld, syntheticSheet } from "@/lib/adapters/waive";
+import { readSheet as readRulesSheet } from "@/lib/fastScan/sheet";
 
 // Synthetic sheets only: a fictional hospital, no real policy figures.
 const CCN = "990001";
@@ -127,5 +128,33 @@ describe("fixtures/hospital-list.json", () => {
       expect(h.state).toMatch(/^[A-Z]{2}$/);
     }
     expect(new Set(list.hospitals.map((h) => h.ccn)).size).toBe(list.count);
+  });
+});
+
+describe("the programs section passes through for the rules engine", () => {
+  const PROGRAMS = { presumptive: { value: ["Synthetic Food Program"], quote: "Members of the Synthetic Food Program qualify.", source_id: "s1", checked_on: "2026-12-01" } };
+  const withPrograms = () => ({ ...syntheticSheet(CCN, 2, "TX"), programs: PROGRAMS });
+
+  it("a published sheet with programs.presumptive comes out with that section intact, live and fake alike", async () => {
+    const got = readSheet(CCN, withPrograms());
+    expect(got.ok && got.sheet.programs).toEqual(PROGRAMS);
+    const fromLive = await live(json(withPrograms())).waive.fetchSheet(CCN);
+    expect(fromLive.ok && fromLive.sheet.programs).toEqual(PROGRAMS);
+    const fromFake = await new FakeWaive({ [CCN]: { body: withPrograms() } }).fetchSheet(CCN);
+    expect(fromFake.ok && fromFake.sheet.programs).toEqual(PROGRAMS);
+  });
+
+  it("a sheet without programs comes out with no programs key", () => {
+    const got = readSheet(CCN, syntheticSheet(CCN, 2, "TX"));
+    expect(got.ok).toBe(true);
+    expect(got.ok && "programs" in got.sheet).toBe(false);
+  });
+
+  it("the adapter's sheet goes straight into fastScan's readSheet, presumptive program present", () => {
+    const got = readSheet(CCN, withPrograms());
+    if (!got.ok) throw new Error("expected a sheet");
+    const sheet = readRulesSheet(got.sheet);
+    expect(sheet.programs?.presumptive?.value).toEqual(["Synthetic Food Program"]);
+    expect(sheet.eligibility).toEqual(withPrograms().eligibility);
   });
 });

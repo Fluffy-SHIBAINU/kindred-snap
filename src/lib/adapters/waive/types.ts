@@ -4,7 +4,8 @@
  * - published: 200, `{ hospital: { ccn, state, ... }, version, status: "published", eligibility, ..., second_check?, ledger }`;
  * - newest version held or waiting for a check: 200, `{ ccn, name, city, state, status: "under_review", ledger }`, no version;
  * - no such hospital or no sheet: 404 (an HTML page).
- * Only what the cleared-sheet gate needs is typed. The eligibility body stays raw: the rules engine (src/lib/fastScan) reads it.
+ * Only what the cleared-sheet gate needs is typed. The eligibility and programs bodies stay raw: the rules engine
+ * (src/lib/fastScan) reads them.
  */
 
 /** Who checked the published version a second time (Waive `repo.second_check`). Only `kind: "person"` counts in Snap. */
@@ -20,6 +21,8 @@ export type WaiveSheet = {
   secondCheck: SecondCheck | null;
   /** The sheet's `eligibility` section, untouched. */
   eligibility: unknown;
+  /** The sheet's `programs` section, untouched; the key is absent when Waive serves none (src/lib/fastScan/sheet.ts reads it). */
+  programs?: unknown;
 };
 
 export type SheetFetch =
@@ -61,6 +64,7 @@ export function readSheet(ccn: string, body: unknown): SheetFetch {
       held: false,
       secondCheck: readSecondCheck(body.second_check),
       eligibility: body.eligibility ?? null,
+      ...("programs" in body ? { programs: body.programs } : {}),
     },
   };
 }
