@@ -64,7 +64,7 @@ struct HomeView: View {
                             Text("Download a practice bill").snapFont(.body, .sm, weight: 600).underline().foregroundStyle(Palette.gold)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PlainPress())
                         if let m = runner.message { Text(m).snapFont(.body, .sm).foregroundStyle(Palette.ink) }
                     }
                 }
@@ -209,7 +209,7 @@ struct HomeGround: View {
                     .frame(width: sun, height: sun)
                     .position(x: w / 2, y: -0.18 * g.size.height + sun / 2)
                     .opacity(reduce ? 0.8 : (on ? 1 : 0.72))
-                    .animation(reduce ? nil : .easeInOut(duration: 7).repeatForever(autoreverses: true), value: on)
+                    .animation(reduce ? nil : Motion.ambient(7).repeatForever(autoreverses: true), value: on)
                 cloud(width: w * 0.34, height: 46, x: w * 0.04, y: g.size.height * 0.08, drift: w * 0.28, seconds: 70)
                 cloud(width: w * 0.42, height: 54, x: w * 0.42, y: g.size.height * 0.34, drift: -w * 0.22, seconds: 85)
                 cloud(width: w * 0.30, height: 42, x: w * 0.08, y: g.size.height * 0.62, drift: w * 0.34, seconds: 95)
@@ -240,7 +240,7 @@ struct HomeGround: View {
         }
         // the larger mask frame (80 by 48 over the cloud, was 12 by 12) is taken back, so each cloud stays where it was
         .offset(x: x - 34 + (on && !reduce ? drift : 0), y: y - 18)
-        .animation(reduce ? nil : .linear(duration: seconds).repeatForever(autoreverses: true), value: on)
+        .animation(reduce ? nil : Motion.ambient(seconds).repeatForever(autoreverses: true), value: on)
     }
 }
 
@@ -288,12 +288,12 @@ struct GroundSection: View {
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .background(Capsule().fill(g.btnBg))
                 }
-                .buttonStyle(GroundButton())
+                .buttonStyle(PlainPress())
             }
             .padding(24)
             .background(RoundedRectangle(cornerRadius: Radius.card).fill(g.bg).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
             .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(g.ink.opacity(0.25)))
-            .animation(.easeInOut(duration: 0.22), value: i)
+            .animation(Motion.ease(Motion.base), value: i)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 96)
@@ -302,6 +302,3 @@ struct GroundSection: View {
     }
 }
 
-private struct GroundButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.modifier(Press(pressed: configuration.isPressed)) }
-}

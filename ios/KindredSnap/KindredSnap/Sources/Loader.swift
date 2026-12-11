@@ -41,16 +41,30 @@ struct Loader<T: Equatable, Content: View>: View {
     }
 }
 
+/// The shape of a screen (steps, a heading, two lines, a card), still, as on the web's loading.tsx. It fades in only
+/// after a moment, so a quick load does not flash it; under Reduce Motion it is simply there.
 struct LoadingView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var shown = false
+
     var body: some View {
         Shell {
-            ProgressView()
-                .tint(Palette.gold)
-                .controlSize(.large)
-                .frame(maxWidth: .infinity, minHeight: 240)
-                .accessibilityLabel(Copy.loading)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 8) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(Palette.paper2).frame(width: 40, height: 32) } }
+                block.frame(width: 220, height: 32)
+                block.frame(height: 20)
+                block.frame(height: 20).padding(.trailing, 80)
+                block.frame(height: 112)
+            }
+            .padding(.horizontal, 24).padding(.bottom, 16)
+            .opacity(shown || reduce ? 1 : 0)
+            .onAppear { withAnimation(Motion.ease(Motion.base).delay(0.15)) { shown = true } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Copy.loading)
         }
     }
+
+    private var block: some View { RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper2) }
 }
 
 /// Offline, not available, or anything else. Each offers the one thing that can help.
@@ -72,6 +86,7 @@ struct ErrorView: View {
                 }
             }
             .padding(.horizontal, 24).padding(.bottom, 16)
+            .modifier(HapticOnAppear(.error))
         } bar: {
             ActionBar {
                 if error == .notFound || error == .refused {
