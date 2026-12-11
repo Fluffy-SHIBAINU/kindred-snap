@@ -136,6 +136,8 @@ struct Shell<Body: View, Bar: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // a screen's content arrives once, as the web's [data-enter]; the bar is outside, so it never waits
+                    .modifier(RiseOnce())
                 if inline { bar }
                 SiteFooter().padding(.horizontal, 24)
             }
@@ -260,6 +262,7 @@ struct FlowRow: View {
                         .frame(minWidth: 32, minHeight: 32)
                         .background(Capsule().fill(n == step ? Palette.accent : n < step ? Palette.green : .clear))
                         .overlay(Capsule().strokeBorder(n > step ? Palette.rule : .clear))
+                        .modifier(StepIn(current: n == step))
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -614,6 +617,20 @@ struct ReadyMark: View {
             .opacity(shown || reduce ? 1 : 0)
             .onAppear { withAnimation(Motion.ease(Motion.base)) { shown = true } }
             .accessibilityHidden(true)
+    }
+}
+
+/// The step the person is on lights up as the screen arrives (.step-in): scale .85 to 1 over Motion.base.
+struct StepIn: ViewModifier {
+    let current: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        let still = !current || reduce || shown
+        content
+            .scaleEffect(still ? 1 : 0.85)
+            .opacity(still ? 1 : 0.4)
+            .onAppear { withAnimation(Motion.ease(Motion.base).delay(Motion.stagger)) { shown = true } }
     }
 }
 
