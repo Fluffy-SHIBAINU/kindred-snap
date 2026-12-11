@@ -61,7 +61,7 @@ export default function ResultPreview() {
   return (
     <figure className="m-0 flex flex-col text-ink" aria-label={`Preview of a case result: ${r.firstName} may get ${r.percent}% off`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-6 pt-6 pb-1">
-        <span className="text-lg font-extrabold tracking-[-0.01em]">Kindred Snap</span>
+        <span className="text-lg font-semibold tracking-[-0.01em]">Kindred Snap</span>
       </div>
       <div className="flex flex-col gap-3 px-6 pb-2">
         <p className="font-display text-2xl font-normal leading-[1.15] tracking-[-0.018em]">

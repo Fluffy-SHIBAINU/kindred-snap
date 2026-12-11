@@ -44,7 +44,7 @@ struct SnapButtonStyle: ButtonStyle {
                 )
                 .contentShape(Capsule())
         case .text:
-            label.snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).underline()
+            label.snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).underline().multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 48).padding(.horizontal, 8)
                 .contentShape(Rectangle())
         case .tile, .compactTile:
@@ -109,20 +109,29 @@ struct ActionBar<Content: View>: View {
 /// The caregiver layout: header, the page in a scroll view with the footer at its end, and the page's ActionBar.
 struct Shell<Body: View, Bar: View>: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var type
     @ViewBuilder let content: Body
     @ViewBuilder let bar: Bar
+    @State private var keyboard = false
 
     var body: some View {
+        // At the accessibility text sizes a pinned bar would cover most of the screen; it scrolls with the page instead
+        let inline = type.isAccessibilitySize
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if inline { bar }
                 SiteFooter().padding(.horizontal, 24)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { Header() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        // while the keyboard is up the bar steps aside, so the field being typed in is not covered (it was, on a small phone)
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !inline && !keyboard { bar } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
         .background(Palette.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -143,7 +152,7 @@ struct Header: View {
             Button { app.goHome() } label: {
                 HStack(spacing: 10) {
                     SnapMark()
-                    Text("Kindred Snap").snapFont(.body, .lg, weight: 800, tracking: -0.01).foregroundStyle(Palette.ink)
+                    Text("Kindred Snap").snapFont(.body, .lg, weight: 600, tracking: -0.01).foregroundStyle(Palette.ink)
                 }
                 .frame(minHeight: 44)
             }
@@ -156,6 +165,8 @@ struct Header: View {
         .padding(.top, 16)
         .padding(.bottom, 8)
         .background(Palette.paper.ignoresSafeArea(edges: .top))
+        // the wordmark and Sign in/out share one line; past this size they broke mid-word ("Kindre / d Snap")
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 

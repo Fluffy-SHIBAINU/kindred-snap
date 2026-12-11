@@ -1,6 +1,7 @@
 import { ActionBar } from "@/components/snap/ActionBar";
 import { Clipping, Highlight } from "@/components/snap/Clipping";
 import { FlowRow } from "@/components/snap/FlowSteps";
+import { FreshOnReturn } from "@/components/snap/FreshOnReturn";
 import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { DueAlert } from "@/components/snap/DueAlert";
 import { CheckIcon } from "@/components/snap/icons";
@@ -46,6 +47,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   return (
     <>
       <div className="flex flex-col gap-3 px-6 pb-2">
+        <FreshOnReturn />
         <FlowRow step={flowStep("result")} ready={r.ready} />
         <div className="rise-once flex flex-col gap-3">
         {body}

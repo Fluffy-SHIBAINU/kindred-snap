@@ -146,8 +146,9 @@ struct PhotoFrame: View {
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: Radius.card).fill(LinearGradient(colors: [Palette.accent.opacity(0.08), Palette.accent.opacity(0.02)], startPoint: .top, endPoint: .bottom)))
         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-        .overlay(alignment: .topLeading) { Corner().stroke(Palette.accent, style: StrokeStyle(lineWidth: 3, lineCap: .butt)).frame(width: 26, height: 26).padding(16) }
-        .overlay(alignment: .bottomTrailing) { Corner().stroke(Palette.accent, style: StrokeStyle(lineWidth: 3)).frame(width: 26, height: 26).rotationEffect(.degrees(180)).padding(16) }
+        // small and close to the edge, so the marks stay clear of the caption in the short frame
+        .overlay(alignment: .topLeading) { Corner().stroke(Palette.accent, style: StrokeStyle(lineWidth: 3, lineCap: .butt)).frame(width: 20, height: 20).padding(10) }
+        .overlay(alignment: .bottomTrailing) { Corner().stroke(Palette.accent, style: StrokeStyle(lineWidth: 3)).frame(width: 20, height: 20).rotationEffect(.degrees(180)).padding(10) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Camera view with a page guide")
         .accessibilityAddTraits(.isImage)
@@ -156,8 +157,8 @@ struct PhotoFrame: View {
     struct Corner: Shape {
         func path(in r: CGRect) -> Path {
             Path { p in
-                p.move(to: CGPoint(x: r.minX + 1.5, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX + 1.5, y: r.minY + 10))
-                p.addQuadCurve(to: CGPoint(x: r.minX + 10, y: r.minY + 1.5), control: CGPoint(x: r.minX + 1.5, y: r.minY + 1.5))
+                p.move(to: CGPoint(x: r.minX + 1.5, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX + 1.5, y: r.minY + 8))
+                p.addQuadCurve(to: CGPoint(x: r.minX + 8, y: r.minY + 1.5), control: CGPoint(x: r.minX + 1.5, y: r.minY + 1.5))
                 p.addLine(to: CGPoint(x: r.maxX, y: r.minY + 1.5))
             }
         }
@@ -182,7 +183,7 @@ struct IncomeView: View {
                 FlowRow(step: 2)
                 Text("Your Income").h1().padding(.vertical, 4)
                 if let e = d.error { Text(e).snapFont(.body, .sm).padding(.top, 4) }
-                FieldView(label: "\(d.firstName)'s yearly household income, about", text: $income, help: "Social Security plus pension. A close guess is fine.", numeric: true)
+                FieldView(label: "\(d.firstName)\u{2019}s yearly household income, about", text: $income, help: "Social Security plus pension. A close guess is fine.", numeric: true)
                     .padding(.top, 4)
                 Menu {
                     Button("Choose a photo") { source = .photos }
@@ -201,7 +202,7 @@ struct IncomeView: View {
                 }
                 .buttonStyle(SnapButtonStyle(look: .compactTile))
                 .padding(.top, 8)
-                FieldView(label: "People in \(d.firstName)'s home", text: $household, numeric: true).padding(.top, 4)
+                FieldView(label: "People in \(d.firstName)\u{2019}s home", text: $household, numeric: true).padding(.top, 4)
                 Text("By continuing you let Kindred handle this bill for \(d.firstName) and prepare the letters. Nothing is sent until you tap Send.")
                     .small().padding(.top, 4)
                 status(runner.message).padding(.top, 8)
@@ -219,6 +220,13 @@ struct IncomeView: View {
                 }
                 .buttonStyle(.primary).disabled(runner.pending != nil)
                 TalkToPerson(code: d.code)
+            }
+        }
+        .toolbar {
+            // the number pad has no return key: without this it cannot be closed to reach "Start the case"
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
             }
         }
         .onAppear {

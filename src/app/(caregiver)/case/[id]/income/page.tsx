@@ -1,8 +1,10 @@
 import { ActionBar } from "@/components/snap/ActionBar";
 import { Field } from "@/components/snap/Field";
 import { FlowRow } from "@/components/snap/FlowSteps";
+import { FreshOnReturn } from "@/components/snap/FreshOnReturn";
 import { DocumentIcon } from "@/components/snap/icons";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
+import { FormPending } from "@/components/snap/SubmitButton";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TILE_CLASS } from "@/components/snap/classes";
 import { UploadForm } from "@/components/snap/UploadForm";
@@ -25,6 +27,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
   return (
     <>
       <div className="flex flex-col px-6 pb-4">
+        <FreshOnReturn />
         <FlowRow step={flowStep("income")} />
         <h1 className="my-1">Your Income</h1>
         <p role="status" className={"mt-1 text-sm" + (error ? "" : " hidden")}>
@@ -34,7 +37,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
           id="income"
           name="income"
           form="income-form"
-          label={`${first}'s yearly household income, about`}
+          label={`${first}’s yearly household income, about`}
           help="Social Security plus pension. A close guess is fine."
           type="text"
           inputMode="numeric"
@@ -50,13 +53,14 @@ export default async function IncomePage({ params, searchParams }: Props) {
           </span>
         </UploadForm>
         <div className="mt-1">
-          <Field id="household" name="household" form="income-form" label={`People in ${first}'s home`} type="number" inputMode="numeric" min={1} max={20} step={1} defaultValue={household} required />
+          <Field id="household" name="household" form="income-form" label={`People in ${first}’s home`} type="number" inputMode="numeric" min={1} max={20} step={1} defaultValue={household} required />
         </div>
         <p className="mt-1 text-sm text-muted">
           By continuing you let Kindred handle this bill for {first} and prepare the letters. Nothing is sent until you tap Send.
         </p>
         <form id="income-form" className="mt-1" action={setIncomeAndStart}>
           <input type="hidden" name="caseId" value={id} />
+          <FormPending />
         </form>
       </div>
       <ActionBar>

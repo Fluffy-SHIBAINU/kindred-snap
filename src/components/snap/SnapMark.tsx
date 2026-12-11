@@ -17,8 +17,8 @@ export const PHOTO_FRAME =
 export function CornerMarks() {
   return (
     <>
-      <span aria-hidden="true" className="pointer-events-none absolute top-4 left-4 size-[26px] rounded-tl-[10px] border-t-[3px] border-l-[3px] border-accent" />
-      <span aria-hidden="true" className="pointer-events-none absolute right-4 bottom-4 size-[26px] rounded-br-[10px] border-r-[3px] border-b-[3px] border-accent" />
+      <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 size-5 rounded-tl-[8px] border-t-[3px] border-l-[3px] border-accent" />
+      <span aria-hidden="true" className="pointer-events-none absolute right-2.5 bottom-2.5 size-5 rounded-br-[8px] border-r-[3px] border-b-[3px] border-accent" />
     </>
   );
 }

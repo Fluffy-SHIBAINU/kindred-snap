@@ -45,6 +45,7 @@ struct HomeView: View {
                     }
                     .accessibilityLabel("Account")
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.top, 20)
 
                 VStack(alignment: .leading, spacing: 20) {
@@ -143,7 +144,7 @@ struct ResultPreview: View {
         let removed = Money.usd(r.billLine.chargeCents)
         let off = Money.usd(r.estimate.cents - r.billLine.chargeCents)
         VStack(alignment: .leading, spacing: 0) {
-            Text("Kindred Snap").snapFont(.body, .lg, weight: 800, tracking: -0.01).padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 4)
+            Text("Kindred Snap").snapFont(.body, .lg, weight: 600, tracking: -0.01).padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 4)
             VStack(alignment: .leading, spacing: 12) {
                 RichText(rich: .text("\(r.firstName) May Get ") + .accent("\(r.percent)% Off"), base: .display, size: .xxl, weight: 400)
                 RichText(rich: .text("And ") + .figure(removed) + .text(" of This Bill May Not Be Hers to Pay"), base: .display, size: .xl, weight: 400)
