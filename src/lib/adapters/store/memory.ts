@@ -43,6 +43,10 @@ export class MemoryStore implements Store {
       const row = this.accountRows.get(id);
       this.accountRows.set(id, { id, email, name, firstSeenAt: row?.firstSeenAt ?? now, lastSeenAt: now });
     },
+    newest: async (limit) => {
+      const all = [...this.accountRows.values()].sort((a, b) => (a.lastSeenAt < b.lastSeenAt ? 1 : a.lastSeenAt > b.lastSeenAt ? -1 : 0));
+      return { rows: structuredClone(all.slice(0, limit)), total: all.length };
+    },
   };
 
   private metaMap = new Map<string, string>();
@@ -67,6 +71,11 @@ export class MemoryStore implements Store {
     return (await this.cases.get(caseId))?.ownerId ?? null;
   }
   listCases(): Promise<Case[]> { return this.cases.list(); }
+  async caseCountsByOwner(): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    for (const c of await this.cases.list()) counts.set(c.ownerId, (counts.get(c.ownerId) ?? 0) + 1);
+    return counts;
+  }
   documentsFor(caseId: string): Promise<Document[]> { return this.documents.list({ caseId }); }
   findingsFor(caseId: string): Promise<Finding[]> { return this.findings.list({ caseId }); }
   actionsFor(caseId: string): Promise<Action[]> { return this.actions.list({ caseId }); }

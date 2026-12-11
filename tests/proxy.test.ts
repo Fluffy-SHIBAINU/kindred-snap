@@ -14,7 +14,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("proxy", () => {
   it("covers every case entry point and leaves Home, the practice bill, sign-in, staff and /demo alone", () => {
-    expect(config.matcher).toEqual(["/snap", "/case/:path*", "/account", "/resume", "/sample"]);
+    expect(config.matcher).toEqual(["/snap", "/case/:path*", "/account", "/resume", "/sample", "/admin", "/admin/:path*"]);
   });
 
   for (const path of ENTRY_POINTS) {

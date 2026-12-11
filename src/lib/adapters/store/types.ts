@@ -25,6 +25,8 @@ export type Accounts = {
   touch(id: string, email: string, now: string): Promise<void>;
   /** Sets `name` (null clears it), creating the row when it is missing. */
   saveName(id: string, email: string, name: string | null, now: string): Promise<void>;
+  /** The newest `limit` rows by `lastSeenAt`, newest first, and how many rows there are in all. Admin page only. */
+  newest(limit: number): Promise<{ rows: Account[]; total: number }>;
 };
 
 /**
@@ -48,6 +50,8 @@ export type Store = {
 
   ownerOf(caseId: string): Promise<string | null>;
   listCases(): Promise<Case[]>;
+  /** How many case rows each owner id has (tombstones included); reads `owner_id` only. Admin page only. */
+  caseCountsByOwner(): Promise<Map<string, number>>;
   documentsFor(caseId: string): Promise<Document[]>;
   findingsFor(caseId: string): Promise<Finding[]>;
   actionsFor(caseId: string): Promise<Action[]>;

@@ -135,7 +135,7 @@ describe("recording the account", () => {
 describe("the account write failing", () => {
   const failing = () => {
     const err = () => Promise.reject(new Error("relation accounts does not exist: profile-a@example.test"));
-    store.accounts = { get: err, touch: err, saveName: err };
+    store.accounts = { get: err, touch: err, saveName: err, newest: err };
   };
 
   it("does not break sign-in, Home, Account or starting a case, and logs no email", async () => {
