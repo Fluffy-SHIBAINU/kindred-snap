@@ -60,7 +60,7 @@ export default function Landing() {
         <section aria-labelledby="hero-h" className="relative flex items-center overflow-hidden">
           <WindowDust />
           <div className={`${wrap} relative grid items-center gap-10 py-8 lg:grid-cols-[minmax(0,1fr)_390px] lg:py-12`}>
-            <div className="flex min-w-0 flex-col gap-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-[250ms]">
+            <div className="enter-once flex min-w-0 flex-col gap-5">
               <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>
               <h1 id="hero-h" className="max-w-[15ch] text-3xl leading-[1.15] tracking-[-0.02em] lg:text-display">
                 Hospital Bills, Handled for <em>Your Parent.</em>

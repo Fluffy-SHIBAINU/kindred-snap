@@ -34,7 +34,7 @@ export function MoneyBlock({ amountCents, kind, label, badge, note }: Props) {
       Estimated
     </span>
   ) : (
-    <span className="inline-flex min-h-7 w-max items-center gap-1.5 rounded-pill bg-accent px-2.5 text-sm font-medium text-accent-ink">
+    <span className="stamp-land inline-flex min-h-7 w-max items-center gap-1.5 rounded-pill bg-accent px-2.5 text-sm font-medium text-accent-ink">
       <CheckIcon />
       {badge ?? "Confirmed by the hospital"}
     </span>
