@@ -98,7 +98,7 @@ describe("Account", () => {
     auth.viewer = { id: "acct-signed-in", role: "helper" };
     auth.session = {};
     const html = await renderAccount();
-    expect(html).toContain("Find Your Case");
+    expect(html).toContain("Find your case");
     expect(html).toContain("No case yet.");
     expect(html).not.toContain("Sign In");
   });

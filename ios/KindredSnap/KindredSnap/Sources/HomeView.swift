@@ -40,10 +40,7 @@ struct HomeView: View {
                     SnapMark()
                     Spacer()
                     AccountLink()
-                    Button { app.open("/account") } label: {
-                        PersonGlyph().stroke(Palette.gold, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).frame(width: 24, height: 24).frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Account")
+                    AccountButton()
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.top, 20)
@@ -80,7 +77,7 @@ struct HomeView: View {
                     VStack(spacing: 16) {
                         card(title: "Read It", text: "Snap reads every line of the hospital bill and keeps the exact text it rests on.") {
                             Clipping(line: "\(r.billLine.n) \(r.billLine.code) \(r.billLine.description)", amount: Money.usd(r.billLine.chargeCents),
-                                     source: .text("Bill, line \(r.billLine.n), statement dated \(r.statementDate)"), tone: .flag, pulse: true, connect: r.policyMatched)
+                                     source: .text("Bill, line \(r.billLine.n), statement \(Dates.short(r.statementDate))"), tone: .flag, pulse: true, connect: r.policyMatched)
                         }
                         card(title: "Compare It", text: "Medicare's notice for the same visit says this item is included in the CT scan payment.") {
                             Clipping(line: "\(r.msnLine.n) \(Self.withoutDate(r.msnLine.service))", amount: Money.usd(r.msnLine.youMayBeBilledCents),
@@ -97,7 +94,6 @@ struct HomeView: View {
                 .padding(.vertical, 96)
             }
             .padding(.horizontal, 16)
-            GroundSection(r: r) { seeACase() }
             SiteFooter().padding(.horizontal, 16)
         }
         .background(HomeGround().ignoresSafeArea())
@@ -122,7 +118,7 @@ struct HomeView: View {
         s.replacingOccurrences(of: #" \(\d{4}-\d{2}-\d{2}\)$"#, with: "", options: .regularExpression)
     }
 
-    /// "See a case" and "Read the letter" both go to /sample on the web, behind sign-in.
+    /// "See a case" goes to /sample on the web, behind sign-in.
     private func seeACase() {
         Task { await app.gated { runner.run(app, pending: "") { try await app.api.sample() } } }
     }
@@ -136,7 +132,7 @@ struct HomeView: View {
     }
 }
 
-/// The landing hero's static picture of the result screen (ResultPreview.tsx). Its controls are not interactive.
+/// The landing hero's static picture of the result screen (ResultPreview.tsx). It draws no buttons.
 struct ResultPreview: View {
     let r: HomeData.Preview
 
@@ -159,14 +155,7 @@ struct ResultPreview: View {
                 Text("In a real case, one tap sends both letters to \(r.hospital).").small()
                 DueAlert(text: .text("Bill due \(Dates.short(r.dueDate)). We ask \(r.hospital) to hold the account while they review."))
             }
-            .padding(.horizontal, 24).padding(.bottom, 8)
-            VStack(spacing: 8) {
-                Text("Draft the letters and send").snapFont(.body, .md, weight: 600).foregroundStyle(Palette.ink)
-                    .frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Palette.accent).shadow(color: Color(hex: 0xEC4B37, opacity: 0.28), radius: 11, y: 8))
-                Text("Show the letters first").snapFont(.body, .md, weight: 500).underline().foregroundStyle(Palette.gold).frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 24)
-            .accessibilityHidden(true)
+            .padding(.horizontal, 24).padding(.bottom, 24)
         }
         .foregroundStyle(Palette.ink)
         .accessibilityElement(children: .contain)
@@ -251,54 +240,3 @@ struct ShareSheet: UIViewControllerRepresentable {
 }
 
 extension URL: @retroactive Identifiable { public var id: String { absoluteString } }
-
-/// Home's "One System, Three Grounds" (GroundCard.tsx): the same card on white paper, the green ground and night, and
-/// "Read the letter", which goes where "See a case" goes.
-struct GroundSection: View {
-    let r: HomeData.Preview
-    let readTheLetter: () -> Void
-    @State private var i = 0
-
-    private struct Ground { let name: String; let bg: Color; let ink: Color; let btnBg: Color; let btnInk: Color }
-    private static let grounds = [
-        Ground(name: "White paper", bg: .white, ink: Palette.ink, btnBg: Palette.accent, btnInk: Palette.ink),
-        Ground(name: "Green ground", bg: Palette.green, ink: Palette.ink, btnBg: Palette.paper, btnInk: Palette.ink),
-        Ground(name: "Night", bg: Palette.ink, ink: Palette.paper, btnBg: Palette.sun, btnInk: Palette.ink),
-    ]
-
-    var body: some View {
-        let g = Self.grounds[i]
-        let amount = Money.usd(r.billLine.chargeCents)
-        VStack(alignment: .leading, spacing: 64) {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("One System, Three Grounds").snapFont(.display, .xxxl, weight: 500, tracking: -0.018).accessibilityAddTraits(.isHeader)
-                Text("The same screen on white paper, the green ground and night. Press to change.").snapFont()
-                Button("Change the ground") { i = (i + 1) % Self.grounds.count }
-                    .buttonStyle(.secondary).fixedSize().frame(minWidth: 208, alignment: .leading)
-                Text("Ground: \(g.name)").snapFont().foregroundStyle(Palette.muted)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
-            VStack(alignment: .leading, spacing: 16) {
-                RichText(rich: .text("A \(amount) Line Medicare Says the Patient Does Not Owe"), base: .display, size: .xl, weight: 500, color: g.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Clipping(line: "\(r.billLine.n) \(r.billLine.code) \(r.billLine.description)", amount: amount,
-                         source: .text("Bill, line \(r.billLine.n), statement dated \(r.statementDate)"), tone: .ink, inkColor: g.ink)
-                Button(action: readTheLetter) {
-                    Text("Read the letter").snapFont(.body, .md, weight: 600).foregroundStyle(g.btnInk)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(Capsule().fill(g.btnBg))
-                }
-                .buttonStyle(PlainPress())
-            }
-            .padding(24)
-            .background(RoundedRectangle(cornerRadius: Radius.card).fill(g.bg).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
-            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(g.ink.opacity(0.25)))
-            .animation(Motion.ease(Motion.base), value: i)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 96)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.paper2)
-    }
-}
-

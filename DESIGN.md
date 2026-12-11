@@ -6,7 +6,7 @@ This file is the design source of truth for Kindred Snap. Hallmark, Impeccable, 
 
 **Night ground.** The screen is the night ground: green-black `#071410`, cream type `#F4EEE0`, and gold `#E6C07B` for a heading word the markup already italicizes, for large amounts, and for the primary button. Cards are glass. It stays exact and unhurried. It is not a clinical blue portal, not a wellness pastel, not an alarm.
 
-Theme lineage: Hallmark deal `Dose` (1/3, seed `kindred-snap-phone-app-deb4·6ae2ed86·2026-11-09·r0`), genre modern-minimal, posture committed, ground **night**. The landing card still cycles the three Dose grounds. Day tokens exist only for that card's white-paper state. The theme lends palette, radii and surfaces, never layout.
+Theme lineage: Hallmark deal `Dose` (1/3, seed `kindred-snap-phone-app-deb4·6ae2ed86·2026-11-09·r0`), genre modern-minimal, posture committed, ground **night**. The landing page has no ground card (removed 2026-12-11): it showed design-system words, not product words, and its day tokens went with it. The theme lends palette, radii and surfaces, never layout.
 
 **Signature — the clipping.** Every material finding shows the exact line it rests on: a strip of the actual document (bill line or Medicare Summary Notice line) set as a paper clipping, the amount marked with a mint highlighter stroke, and a one-line source caption ("Bill, page 1, line 3"). Two clippings side by side are the discrepancy. The clipping is the Kindred standard made visible: every value carries its quote.
 
@@ -14,7 +14,7 @@ Theme lineage: Hallmark deal `Dose` (1/3, seed `kindred-snap-phone-app-deb4·6ae
 
 | Surface | Mode | Lead skill | What it is |
 |---|---|---|---|
-| Landing `/` | Persuade | taste (hero), frontend-design (editorial), algorithmic-art (field), theme-factory (ground card) | One screen hero: the real phone UI in an app frame, headline naming category and buyer, one hard fact, two actions. Below: an editorial "how a case moves" section built on clippings; an interactive card whose press cycles the three Dose grounds (white, green, night); the particle field drifts behind the hero like dust in window light. |
+| Landing `/` | Persuade | taste (hero), frontend-design (editorial), algorithmic-art (field), theme-factory (palette) | One screen hero: the real phone UI in an app frame, headline naming category and buyer, one hard fact, two actions. Below: an editorial "how a case moves" section built on clippings; the particle field drifts behind the hero like dust in window light. |
 | Caregiver app `/case/*` | Operate | hallmark (floor), ui-ux-pro-max (a11y rules) | One primary action per screen, a progress feed of auto steps, clippings for evidence, 56px controls. Minimal, simple, clear. |
 | Staff workspace `/staff/*` | Operate | impeccable (operate.md), ui-ux-pro-max (palette + charts) | Top bar + tabs, tables before cards, four states per region, two charts (cases by state; estimated vs confirmed savings). |
 | Poster | Experience | canvas-design | One printable key visual: the clipping at monumental scale. Used as the video's opening and closing card. |
@@ -45,10 +45,6 @@ All colour and type go through tokens. No literal colour or `font-family` outsid
 | `--color-accent-soft` | `rgb(230 192 123 / 0.18)` | done row, highlighter |
 | `--color-accent-ink` | `#13181E` | text on an accent fill |
 | `--color-focus` | `#E6C07B` | focus ring, 3px, offset 2px |
-| `--color-night` | `#071410` | night state of the existing ground card |
-| `--color-green-ground` | `#006B40` | green state of that card |
-| `--color-day` / `--color-day-ink` | `#FAF7EF` / `#0C1C16` | white-paper state of that card only |
-| `--color-day-accent` / `--color-day-on` | `#007948` / `#F8FDFA` | button on the white-paper state |
 
 Small text stays cream. Gold is the heading emphasis, the large amount, and the primary button, not captions. Printed letters force white paper and `#13181E` ink so a night token does not print blank.
 
@@ -132,6 +128,6 @@ Never: literal colours outside tokens · `transition: all` · animating width/he
 
 ```
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: Dose (deal 1/3, seed kindred-snap-phone-app-deb4·6ae2ed86·2026-11-09·r0)
- * nav: top bar, one wordmark and one action · signature: the clipping · states: loading, empty, error, full · dose: white
+ * nav: top bar, one wordmark, Sign in or Sign out, and the Account icon; Back on the iPhone · signature: the clipping · states: loading, empty, error, full · dose: white
  * axes: light/grotesk-sans/chromatic-green · posture: committed · contrast: pass · v2.0.0 */
 ```

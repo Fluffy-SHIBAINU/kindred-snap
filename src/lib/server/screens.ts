@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { screenFor } from "@/lib/case/route";
-import { WORKING_STATES } from "@/lib/case/state";
+import { WORKING_STATES, type CaseState } from "@/lib/case/state";
 import { DELETE_TEXT, DELETED_TEXT, deliverResponse, demoClockFor } from "@/lib/caseFlow";
 import { matchLines } from "@/lib/compare";
 import { formatUsd } from "@/lib/money";
@@ -93,7 +93,8 @@ export async function workingScreen(id: string, sp: SearchParams) {
     due: dueOf(c),
     error,
     review,
-    caseHref: `/case/${id}${q}`,
+    // Find Your Case: /case/<id> would only reload this screen. The name stays for iPhone builds that read it.
+    caseHref: "/resume",
     resultHref: c.state === "ready_to_send" ? `/case/${id}/result${q}` : null,
   };
 }
@@ -115,7 +116,9 @@ export async function resultScreen(id: string, sp: SearchParams) {
   const e = c.eligibility;
   const reduction = estimate.cents - gap;
   const corrected = Math.max(0, (c.balanceCents ?? 0) - gap);
-  const estimateNote = [gap > 0 ? `${formatUsd(gap)} removed` : "", reduction > 0 ? `${formatUsd(reduction)} off ${formatUsd(corrected)}` : ""].filter(Boolean).join(" + ");
+  // a discount of the whole balance reads "$226.00 off", not "$226.00 off $226.00"
+  const off = reduction === corrected ? `${formatUsd(reduction)} off` : `${formatUsd(reduction)} off ${formatUsd(corrected)}`;
+  const estimateNote = [gap > 0 ? `${formatUsd(gap)} removed` : "", reduction > 0 ? off : ""].filter(Boolean).join(" + ");
 
   const discrepancy =
     gap > 0 && billLine && msnLine
@@ -165,6 +168,8 @@ export async function resultScreen(id: string, sp: SearchParams) {
     marks: lineMarks(Boolean(flagged), policyMatches(e)),
     ready: paperworkReady(c.state, actions.length),
     letters: actions.map((a) => ({ id: a.id, title: a.title, draft: a.draft })),
+    /** "You may still qualify…" shows only when there is a help-program letter to prepare. */
+    helpProgramLetter: actions.some((a) => a.kind === "assistance_application"),
     dueShort: c.dueDate ? shortDate(c.dueDate) : null,
   };
 }
@@ -195,7 +200,7 @@ export async function doneScreen(id: string, sp: SearchParams) {
     estimate: estimate.cents > 0 ? { cents: estimate.cents, note: estimate.parts.map((p) => formatUsd(p.cents)).join(" + ") } : null,
     dueShort: !answered && c.dueDate ? shortDate(c.dueDate) : null,
     resolvedHref: `/case/${id}/resolved${q}`,
-    caseHref: `/case/${id}${q}`,
+    caseHref: "/resume",
   };
 }
 
@@ -237,10 +242,35 @@ export async function resolvedScreen(id: string, sp: SearchParams) {
   };
 }
 
-/** One case as a tile: the code, the patient's first name, the amount and due date when known, and its current screen. */
+/**
+ * The one line a case tile says about where the case stands, by state (approved 2026-12-11, spot 6). A case still on
+ * the income step (`created`) has no approved line, so it shows none.
+ */
+export function tileStatus(c: Pick<Case, "state" | "hospitalName">): string | null {
+  const lines: Record<CaseState, string | null> = {
+    created: null,
+    reading: "We’re on it",
+    comparing: "We’re on it",
+    checking_assistance: "We’re on it",
+    drafting: "We’re on it",
+    unreadable: "We couldn’t read that photo",
+    needs_notice: "We need Medicare’s notice",
+    connector_unavailable: "Medicare isn’t responding right now",
+    needs_review: "Waiting for a billing specialist",
+    ready_to_send: "Ready for you",
+    sent: "You will hear back in 2 to 4 weeks",
+    responded: `${c.hospitalName} answered`,
+    resolved: "Case closed",
+    closed: "Case closed",
+  };
+  return lines[c.state];
+}
+
+/** One case as a tile: the code, the patient's first name, the amount and due date when known, its status line and its current screen. */
 export function caseTile(c: Case) {
   return {
     code: c.code,
+    status: tileStatus(c),
     firstName: c.patientName ? firstName(c.patientName) : null,
     balanceCents: c.balanceCents ?? null,
     dueShort: c.dueDate ? shortDate(c.dueDate) : null,

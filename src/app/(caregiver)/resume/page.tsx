@@ -35,11 +35,11 @@ export default async function ResumePage({ searchParams }: Props) {
           {notFound ? "No case has that code. Check the letters and try again." : ""}
         </p>
         <FormPending />
+        <TalkToPerson />
       </form>
       <ActionBar>
         <PrimaryAction form="resume-form">Open my case</PrimaryAction>
         <TextAction href="/snap">Start a new case instead</TextAction>
-        <TalkToPerson />
       </ActionBar>
     </>
   );

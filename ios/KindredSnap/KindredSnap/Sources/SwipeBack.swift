@@ -6,12 +6,17 @@ import UIKit
 /// browser does. Under Reduce Motion the screen does not slide with the finger: the same swipe goes back at once.
 /// Put once inside the NavigationStack (RootView); it finds the stack's navigation controller.
 struct SwipeBack: UIViewControllerRepresentable {
+    /// AppModel.canGoBack: the header's Back shows by the same rule.
+    let canGoBack: () -> Bool
     /// Goes back one screen without the slide (Reduce Motion).
     let back: () -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(back: back) }
+    func makeCoordinator() -> Coordinator { Coordinator(canGoBack: canGoBack, back: back) }
     func makeUIViewController(context: Context) -> Probe { Probe(coordinator: context.coordinator) }
-    func updateUIViewController(_ probe: Probe, context: Context) { context.coordinator.back = back }
+    func updateUIViewController(_ probe: Probe, context: Context) {
+        context.coordinator.canGoBack = canGoBack
+        context.coordinator.back = back
+    }
 
     final class Probe: UIViewController {
         let coordinator: Coordinator
@@ -29,11 +34,15 @@ struct SwipeBack: UIViewControllerRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var canGoBack: () -> Bool
         var back: () -> Void
         private weak var nav: UINavigationController?
         private let still = UIScreenEdgePanGestureRecognizer()
 
-        init(back: @escaping () -> Void) { self.back = back }
+        init(canGoBack: @escaping () -> Bool, back: @escaping () -> Void) {
+            self.canGoBack = canGoBack
+            self.back = back
+        }
 
         func attach(_ nav: UINavigationController) {
             guard self.nav !== nav else { return }
@@ -47,7 +56,7 @@ struct SwipeBack: UIViewControllerRepresentable {
 
         /// The system's sliding swipe when motion is allowed, the still one under Reduce Motion; never on Home or mid-move.
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            guard let nav, nav.viewControllers.count > 1, nav.transitionCoordinator == nil else { return false }
+            guard canGoBack(), let nav, nav.viewControllers.count > 1, nav.transitionCoordinator == nil else { return false }
             let reduce = UIAccessibility.isReduceMotionEnabled
             return g === still ? reduce : !reduce
         }

@@ -43,7 +43,7 @@ The Waive atlas is a source, never a copy: `git submodule update --init` checks 
 ```
 src/app/                 routes: / (landing), /snap, /case/[id]/{income,working,result,done,resolved}, /staff/*
 src/components/ui/       shadcn primitives (copied source; edit heights/sizes here, do not override)
-src/components/landing/  WindowDust (particle field), GroundCard (three grounds)
+src/components/landing/  WindowDust (particle field), HomeGround, ResultPreview
 src/lib/money.ts         integer cents helpers
 src/lib/case/            state machine, transitions, approval gate
 src/lib/compare.ts       bill vs Medicare notice line matching, discrepancies with evidence

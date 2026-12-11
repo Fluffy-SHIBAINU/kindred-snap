@@ -1,5 +1,5 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: night ground
- * nav: top bar, one wordmark and one action · signature: the clipping · states: loading, empty, error, full · dose: night
+ * nav: top bar, one wordmark, Sign in or Sign out, and the Account icon; Back on the iPhone · signature: the clipping · states: loading, empty, error, full · dose: night
  * axes: night/serif-display/gold · posture: committed · contrast: pass · v2.1.0 */
 /* Hallmark · pre-emit critique: P_ H_ E_ S_ R_ V_ · weakest: _, filled at the first build pass */
 @import "tailwindcss";

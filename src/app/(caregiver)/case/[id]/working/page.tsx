@@ -58,11 +58,13 @@ export default async function WorkingPage({ params, searchParams }: Props) {
             </DueAlert>
           )}
           {feed}
-        </CaseView>
-        <ActionBar>
           <TalkToPerson code={w.code} />
-          {w.resultHref && <TextAction href={w.resultHref}>Preview the result</TextAction>}
-        </ActionBar>
+        </CaseView>
+        {w.resultHref && (
+          <ActionBar>
+            <TextAction href={w.resultHref}>Preview the result</TextAction>
+          </ActionBar>
+        )}
       </>
     );
   }
@@ -104,6 +106,7 @@ function NeedsNotice({ w, feed, notice }: VariantProps) {
           Until we have it, we won&rsquo;t say whether {w.balanceCents != null && <span className="font-mono">{formatUsd(w.balanceCents)}</span>} is right. The notice comes
           by mail or from Medicare.gov.
         </p>
+        <TalkToPerson code={w.code} />
       </CaseView>
       <ActionBar>
         <UploadForm action={addNoticeAndResume} capture hidden={{ caseId: w.id }} className={PRIMARY_CLASS} pendingText="Reading the notice and continuing…">
@@ -114,7 +117,6 @@ function NeedsNotice({ w, feed, notice }: VariantProps) {
           <input type="hidden" name="caseId" value={w.id} />
           <TextAction type="submit">Connect Medicare</TextAction>
         </form>
-        <TalkToPerson code={w.code} />
       </ActionBar>
     </>
   );
@@ -138,6 +140,7 @@ function ConnectorUnavailable({ w, feed, notice }: VariantProps) {
           and we continue now.
         </p>
         <p className="text-sm text-muted">Nothing has been sent. Nothing leaves without your OK.</p>
+        <TalkToPerson code={w.code} />
       </CaseView>
       <ActionBar>
         <UploadForm action={addNoticeAndResume} capture hidden={{ caseId: w.id }} className={PRIMARY_CLASS} pendingText="Reading the notice and continuing…">
@@ -148,7 +151,6 @@ function ConnectorUnavailable({ w, feed, notice }: VariantProps) {
           <input type="hidden" name="caseId" value={w.id} />
           <TextAction type="submit">Wait and try later</TextAction>
         </form>
-        <TalkToPerson code={w.code} />
       </ActionBar>
     </>
   );
@@ -171,10 +173,10 @@ function NeedsReview({ w }: { w: Working }) {
         ))}
         <p>This can be correct. A billing specialist will look before we ask {w.hospitalName} anything.</p>
         <p className="text-sm text-muted">Nothing has been sent. We&rsquo;ll tell you what they find, usually within 2 business days.</p>
+        <TalkToPerson code={w.code} />
       </CaseView>
       <ActionBar>
-        <PrimaryAction href={w.caseHref}>Back to my case</PrimaryAction>
-        <TalkToPerson code={w.code} />
+        <PrimaryAction href={w.caseHref}>Find your case</PrimaryAction>
       </ActionBar>
     </>
   );

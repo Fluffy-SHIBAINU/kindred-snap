@@ -28,6 +28,15 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(app.path, [])
     }
 
+    func testBackIsThereOnlyWithAScreenToGoBackTo() {
+        let app = AppModel()
+        XCTAssertFalse(app.canGoBack)
+        app.path = [.snap(unreadable: nil)]
+        XCTAssertTrue(app.canGoBack)
+        app.back()
+        XCTAssertFalse(app.canGoBack)
+    }
+
     func testARedirectReplacesTheScreen() {
         let app = AppModel()
         app.signedIn = true

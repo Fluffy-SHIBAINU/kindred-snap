@@ -29,7 +29,7 @@ export default async function AccountPage({ searchParams }: Props = {}) {
         </div>
       )}
       <Link href="/resume" className={SECONDARY_CLASS}>
-        Find Your Case
+        Find your case
       </Link>
       <form action={saveProfile} className="flex flex-col gap-4" aria-labelledby="profile-title">
         <h2 id="profile-title">Profile</h2>
