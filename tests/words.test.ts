@@ -99,7 +99,7 @@ describe("Account", () => {
     auth.session = {};
     const html = await renderAccount();
     expect(html).toContain("Find Your Case");
-    expect(html).toContain("No case on this phone yet.");
+    expect(html).toContain("No case yet.");
     expect(html).not.toContain("Sign In");
   });
 
@@ -108,13 +108,13 @@ describe("Account", () => {
     await (await getServerStore()).cases.put(ownedCase("acct-user-case", "acct-user", "2026-12-01T00:00:00.000Z"));
     const html = await renderAccount();
     expect(html).toContain("acct-user-case");
-    expect(html).not.toContain("No case on this phone yet.");
+    expect(html).not.toContain("No case yet.");
   });
 
   it("shows the empty card when a signed-in person has no case", async () => {
     auth.viewer = { id: "acct-empty", role: "helper" };
     const html = await renderAccount();
-    expect(html).toContain("No case on this phone yet.");
+    expect(html).toContain("No case yet.");
   });
 
   it("sends a signed-out visit to sign-in, back to Account", async () => {
@@ -126,7 +126,7 @@ describe("Account", () => {
     await (await getServerStore()).cases.put(ownedCase("acct-deleted-case", "acct-deleted", "2026-12-03T00:00:00.000Z", "2026-12-04T00:00:00.000Z"));
     const html = await renderAccount();
     expect(html).not.toContain("acct-deleted-case");
-    expect(html).toContain("No case on this phone yet.");
+    expect(html).toContain("No case yet.");
   });
 
   it("hides another account's case, and an old guest case", async () => {
@@ -136,6 +136,6 @@ describe("Account", () => {
     const html = await renderAccount();
     expect(html).not.toContain("acct-other-case");
     expect(html).not.toContain("acct-guest-case");
-    expect(html).toContain("No case on this phone yet.");
+    expect(html).toContain("No case yet.");
   });
 });
