@@ -167,7 +167,7 @@ struct Header: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             // Back, whenever there is a screen to go back to: the same rule and the same screen as the edge swipe (SwipeBack)
             if app.canGoBack {
                 Button {
@@ -196,8 +196,11 @@ struct Header: View {
             }
             .buttonStyle(PlainPress())
             .accessibilityLabel("Kindred Snap")
+            // offered the whole free width first, so ViewThatFits drops the words only when they truly do not fit
+            .layoutPriority(1)
             Spacer(minLength: 0)
-            AccountLink()
+            // Back, Sign in/out and Account always keep their size; only the wordmark gives way
+            AccountLink().fixedSize()
             AccountButton().padding(.trailing, -10)
         }
         .padding(.horizontal, 24)
