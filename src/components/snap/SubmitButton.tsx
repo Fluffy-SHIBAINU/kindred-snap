@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { useLinkStatus } from "next/link";
 import { SpinnerIcon } from "./icons";
 
 type Props = { className: string; children: ReactNode } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "className" | "children">;
@@ -54,4 +55,13 @@ export function FormPending() {
     else delete form.dataset.pending;
   }, [pending]);
   return <span ref={ref} hidden />;
+}
+
+/**
+ * Put inside a <Link> to a screen the server has to build: the link's own spinner from the tap until that screen
+ * arrives (useLinkStatus is the router's real state; a prefetched link skips it).
+ */
+export function LinkPending() {
+  const { pending } = useLinkStatus();
+  return pending ? <SpinnerIcon /> : null;
 }

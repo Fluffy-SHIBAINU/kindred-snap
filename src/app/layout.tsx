@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Mono, Caveat, Fraunces, Inter_Tight } from "next/font/google";
+import { Springs } from "@/components/snap/Springs";
 import "./globals.css";
 
 // Headings are Fraunces. Body and controls are Inter Tight. Accent words are Caveat.
@@ -57,7 +58,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable} ${accent.variable} ${hyperlegibleMono.variable}`}>
-      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">{children}</body>
+      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
+        {children}
+        <Springs />
+      </body>
     </html>
   );
 }
