@@ -44,7 +44,7 @@ struct SnapButtonStyle: ButtonStyle {
                 )
                 .contentShape(Capsule())
         case .text:
-            label.snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).underline()
+            label.snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).underline().multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 48).padding(.horizontal, 8)
                 .contentShape(Rectangle())
         case .tile, .compactTile:
