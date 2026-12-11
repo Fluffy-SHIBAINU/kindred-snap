@@ -12,7 +12,7 @@ const row = (p: Purchase): AdminPurchase => ({
 
 /**
  * /admin/payments (admins only, SNAP_ADMIN_EMAILS): purchase counts per account, and the three lists that need a person:
- * duplicate payments (to refund by hand in Stripe), disputes, and fraud warnings. Each row carries the Stripe payment id
+ * duplicate payments (to refund by hand in Stripe), disputes, fraud warnings, and partial refunds with their refund note. Each row carries the Stripe payment id
  * the manual refund needs. Nothing of a case is read.
  */
 export async function adminPaymentsScreen() {
@@ -36,5 +36,6 @@ export async function adminPaymentsScreen() {
     duplicates: newestFirst(all.filter((p) => p.status === "duplicate_paid")),
     disputes: newestFirst(all.filter((p) => p.status === "disputed")),
     fraudWarnings: newestFirst(all.filter((p) => p.fraudWarningAt)),
+    refundNotes: newestFirst(all.filter((p) => p.refundNote)),
   };
 }

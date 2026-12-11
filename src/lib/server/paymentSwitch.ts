@@ -41,7 +41,7 @@ export function paymentMode(kind: PurchaseKind, env: Env = process.env, cleared:
   return { on: true, mode: "live", priceId };
 }
 
-/** Open checkouts one account may start in an hour (PAYMENTS_CHECKOUTS_PER_HOUR, default 5). */
+/** Checkout sessions Stripe made that one account may start in an hour (PAYMENTS_CHECKOUTS_PER_HOUR, default 5). */
 export function checkoutsPerHour(env: Env = process.env): number {
   const n = Number(env.PAYMENTS_CHECKOUTS_PER_HOUR);
   return Number.isInteger(n) && n > 0 ? n : 5;
