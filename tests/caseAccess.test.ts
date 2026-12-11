@@ -17,7 +17,6 @@ import { resumeByCode } from "@/app/(caregiver)/resume/actions";
 import { createCaseFromUpload } from "@/app/(caregiver)/snap/actions";
 import AccountPage from "@/app/(caregiver)/account/page";
 import ResumePage from "@/app/(caregiver)/resume/page";
-import { GET as PracticeBillGET } from "@/app/practice-bill/route";
 import { GET as SampleGET } from "@/app/sample/route";
 import StaffCasePage from "@/app/staff/cases/[id]/page";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
@@ -158,10 +157,9 @@ describe("signed out", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("every entry point sends to sign-in: upload, practice bill, See a case, Account, Find Your Case", async () => {
+  it("every entry point sends to sign-in: upload, See a case, Account, Find Your Case", async () => {
     expect(await outcome(() => createCaseFromUpload(form({ demo: "main" })))).toBe(signInTo("/snap"));
     expect(await outcome(() => SampleGET())).toBe(signInTo("/sample"));
-    expect(await outcome(() => PracticeBillGET())).toBe(signInTo("/practice-bill"));
     expect(await outcome(() => AccountPage())).toBe(signInTo("/account"));
     expect(await outcome(() => ResumePage({ searchParams: Promise.resolve({}) }))).toBe(signInTo("/resume"));
     expect(await outcome(() => resumeByCode(form({ code: "SNAP-AAAAAA" })))).toBe(signInTo("/resume"));

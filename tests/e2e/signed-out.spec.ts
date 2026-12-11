@@ -1,13 +1,28 @@
-// Signed out, on the production build: Home and Sign in are open; every case entry point sends to sign-in and back.
+// Signed out, on the production build: Home, Sign in and the practice bill download are open; every case entry point sends to sign-in and back.
 // Redirects are read, not followed: following one would leave this machine for id.kindred-ai.dev.
 import { expect, test } from "@playwright/test";
 
-const ENTRY_POINTS = ["/snap", "/sample", "/practice-bill", "/account", "/resume", "/case/demo/result", "/case/walk-ABC234/result?income=3756000&hh=1"];
+const ENTRY_POINTS = ["/snap", "/sample", "/account", "/resume", "/case/demo/result", "/case/walk-ABC234/result?income=3756000&hh=1"];
 
 test("Home shows, with Sign in", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2F");
+});
+
+test("the practice bill downloads without sign-in", async ({ request }) => {
+  const res = await request.get("/practice-bill", { maxRedirects: 0 });
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toBe("image/png");
+  expect(res.headers()["content-disposition"]).toBe('attachment; filename="kindred-snap-practice-bill.png"');
+});
+
+test("Home's practice bill link saves the file, signed out", async ({ page }) => {
+  await page.goto("/");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download a practice bill" }).click()]);
+  expect(download.suggestedFilename()).toBe("kindred-snap-practice-bill.png");
+  expect(await download.failure()).toBeNull();
+  expect(page.url()).not.toContain("/sign-in");
 });
 
 for (const path of ENTRY_POINTS) {
