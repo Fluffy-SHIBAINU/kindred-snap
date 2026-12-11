@@ -132,14 +132,18 @@ final class ActionRunner {
     var pending: String?
     var message: String?
 
-    func run(_ app: AppModel, pending text: String, replace: Bool = false, reload: (() async -> Void)? = nil, _ call: @escaping () async throws -> String?) {
+    func run(_ app: AppModel, pending text: String, reload: (() async -> Void)? = nil, _ call: @escaping () async throws -> String?) {
         guard pending == nil else { return }
         pending = text
         message = nil
+        let from = app.path.last
         Task {
             defer { pending = nil }
             do {
-                if let next = try await call() { app.open(next, replace: replace) } else { await reload?() }
+                let next = try await call()
+                // swiped back while it ran: the answer belongs to a screen the reader has left, so it opens nothing
+                guard app.path.last == from else { return }
+                if let next { app.open(next) } else { await reload?() }
             } catch APIError.unauthenticated {
                 // as the web's server actions do: to sign-in, then back to this screen
                 app.noteSignedOut()
