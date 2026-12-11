@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CODE_PATTERN, daysLeft, daysLeftText, hrefFor, incomeCentsFrom, newCaseCode, normalizeCode, parseIncome } from "@/lib/server/cases";
+import { CODE_PATTERN, daysLeft, daysLeftText, hrefFor, incomeCentsFrom, newCaseCode, normalizeCode, parseIncome, shortDate } from "@/lib/server/cases";
 
 const src = { documentId: "d", page: 1, quote: "" };
 const field = (key: string, value: string) => ({ key, value, originalValue: value, confidence: 1, source: src });
@@ -41,5 +41,14 @@ describe("resume", () => {
     expect(daysLeftText(21)).toBe("21 days left");
     expect(daysLeftText(0)).toBe("Due today");
     expect(daysLeftText(-1)).toBe("Past the due date");
+  });
+});
+
+describe("shortDate", () => {
+  it("writes a date as the screens do", () => {
+    expect(shortDate("2026-11-30")).toBe("Nov 30");
+  });
+  it("writes a full timestamp as its date, never the raw string", () => {
+    expect(shortDate("2026-12-23T05:02:20.503Z")).toBe("Dec 23");
   });
 });

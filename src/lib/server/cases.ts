@@ -107,8 +107,8 @@ export function parseIncome(input: string): number | null {
 
 export const firstName = (name: string) => name.split(/\s+/)[0] || "the patient";
 
-/** "2026-11-30" → "Nov 30" */
-export const shortDate = (iso: string) => formatDate(iso).replace(/, \d{4}$/, "");
+/** "2026-11-30" → "Nov 30". A full timestamp ("2026-12-23T05:02:20.503Z") gives its UTC date, as the date-only values do. */
+export const shortDate = (iso: string) => formatDate(iso.slice(0, 10)).replace(/, \d{4}$/, "");
 
 /** Whole days from today (UTC) to an ISO date; negative when past. */
 export function daysLeft(dueIso: string, today = new Date()): number {
