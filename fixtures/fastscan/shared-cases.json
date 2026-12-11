@@ -1,0 +1,2834 @@
+{
+ "about": "Synthetic households and synthetic financial-assistance sheets, each with the answer Waive's eligibility engine gives. Written by scripts/fastscan-waive-answers.py; do not edit by hand. tests/fastScanRules.test.ts checks Snap's rules against every case.",
+ "waive": {
+  "repository": "Fluffy-SHIBAINU/waive-data",
+  "commit": "8078243ebb387724c5002b92283fef19c655bc09",
+  "engine": "src/waive/rules/coverage.py (Medicaid/QMB first), then src/waive/rules/eligibility.py evaluate_eligibility",
+  "generated_on": "2026-12-11"
+ },
+ "sheets": {
+  "tiers": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "200",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 200% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "200",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 75
+      },
+      {
+       "min_fpl_exclusive": "300",
+       "max_fpl_inclusive": "400",
+       "discount_percent": 50
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "asset_test": {
+     "value": false,
+     "layer": "documented",
+     "quote": "Synthetic: assets are not counted.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "tiers-assets": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "200",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 200% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "200",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 75
+      },
+      {
+       "min_fpl_exclusive": "300",
+       "max_fpl_inclusive": "400",
+       "discount_percent": 50
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "asset_test": {
+     "value": true,
+     "layer": "documented",
+     "quote": "Synthetic: savings and other assets are counted.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "gap-bands": {
+   "eligibility": {
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "200",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 60
+      },
+      {
+       "min_fpl_exclusive": "350",
+       "max_fpl_inclusive": "400",
+       "discount_percent": 40
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 60% off from 201% to 300%; 40% off from 351% to 400%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "free-then-gap": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "100",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 100% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "200",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 50
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 50% off from 201% to 300%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "zero-band": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "150",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 150% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "0",
+       "max_fpl_inclusive": "250",
+       "discount_percent": 80
+      },
+      {
+       "min_fpl_exclusive": "250",
+       "max_fpl_inclusive": "400",
+       "discount_percent": 40
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 80% off from 0% to 250%; 40% off from 251% to 400%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "decimal-band": {
+   "eligibility": {
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "0",
+       "max_fpl_inclusive": "250.5",
+       "discount_percent": 63.28
+      },
+      {
+       "min_fpl_exclusive": "250.5",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 25
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 63.28% off up to 250.5%; 25% off from above 250.5% to 300%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "ceiling": {
+   "eligibility": {
+    "assistance_ceiling_fpl": {
+     "value": "300",
+     "layer": "documented",
+     "quote": "Synthetic: help may be given up to 300% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {
+    "presumptive": {
+     "value": [
+      "SNAP"
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: people enrolled in SNAP qualify without an income check.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   }
+  },
+  "free-and-ceiling": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "200",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 200% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "assistance_ceiling_fpl": {
+     "value": "400",
+     "layer": "documented",
+     "quote": "Synthetic: help may be given up to 400% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "presumptive-free": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "250",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 250% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {
+    "presumptive": {
+     "value": [
+      "SNAP",
+      "WIC"
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: SNAP or WIC enrollment qualifies for free care.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   }
+  },
+  "presumptive-only": {
+   "eligibility": {},
+   "programs": {
+    "presumptive": {
+     "value": [
+      "SNAP"
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: SNAP enrollment qualifies for free care.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   }
+  },
+  "residency": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "200",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 200% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "200",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 75
+      },
+      {
+       "min_fpl_exclusive": "300",
+       "max_fpl_inclusive": "400",
+       "discount_percent": 50
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "asset_test": {
+     "value": true,
+     "layer": "documented",
+     "quote": "Synthetic: savings and other assets are counted.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "residency": {
+     "value": [
+      "MA",
+      "RI"
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: the policy covers residents of the two states it serves.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "residency-islands": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "200",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 200% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "residency": {
+     "value": [
+      "HI"
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: the policy covers residents of the state it serves.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "gross-charges": {
+   "eligibility": {
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "0",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 70,
+       "applies_to": "gross_charges"
+      },
+      {
+       "min_fpl_exclusive": "300",
+       "max_fpl_inclusive": "500",
+       "discount_percent": 30,
+       "condition": "medical bills are more than a quarter of income"
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 70% off gross charges up to 300%; 30% off from 301% to 500% when bills are large.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "above-extras": {
+   "eligibility": {
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "0",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 60
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 60% off up to 300%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "medical_hardship": {
+     "value": {
+      "bills_percent_of_income": "25",
+      "discount_percent": "100"
+     },
+     "layer": "documented",
+     "quote": "Synthetic: full help when medical bills reach 25% of income.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "uninsured_discount": {
+     "value": [
+      {
+       "discount_percent": "40",
+       "care": "all"
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 40% off for patients without insurance.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "bands_without_percent": {
+     "value": [
+      {
+       "min_fpl_exclusive": "300",
+       "max_fpl_inclusive": "400",
+       "terms": "charged no more than amounts generally billed"
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: from 301% to 400%, no more than amounts generally billed.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "patient_share_of_charges": {
+     "value": {
+      "percent_paid": "27",
+      "max_fpl_inclusive": "500"
+     },
+     "layer": "documented",
+     "quote": "Synthetic: the patient pays 27% of charges up to 500%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "share-only": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "200",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 200% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "patient_share_of_charges": {
+     "value": {
+      "percent_paid": "27",
+      "max_fpl_inclusive": "600"
+     },
+     "layer": "documented",
+     "quote": "Synthetic: the patient pays 27% of charges up to 600%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "insured-excluded": {
+   "eligibility": {
+    "free_care_max_fpl": {
+     "value": "200",
+     "layer": "documented",
+     "quote": "Synthetic: free care at or below 200% of the poverty guideline.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "discount_tiers": {
+     "value": [
+      {
+       "min_fpl_exclusive": "200",
+       "max_fpl_inclusive": "300",
+       "discount_percent": 75
+      },
+      {
+       "min_fpl_exclusive": "300",
+       "max_fpl_inclusive": "400",
+       "discount_percent": 50
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "insured_patients_covered": {
+     "value": false,
+     "layer": "documented",
+     "quote": "Synthetic: the policy does not cover balances after insurance.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    },
+    "uninsured_discount": {
+     "value": [
+      {
+       "discount_percent": "35",
+       "care": "all"
+      }
+     ],
+     "layer": "documented",
+     "quote": "Synthetic: 35% off for patients without insurance.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  },
+  "no-limits": {
+   "eligibility": {
+    "asset_test": {
+     "value": true,
+     "layer": "documented",
+     "quote": "Synthetic: savings and other assets are counted.",
+     "source_id": "synthetic-policy",
+     "checked_on": "2026-12-01",
+     "confidence": 1.0,
+     "support_count": 0
+    }
+   },
+   "programs": {}
+  }
+ },
+ "cases": [
+  {
+   "id": "free-below-line",
+   "tags": [
+    "free"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 2394000,
+    "state": "WA",
+    "programs": [],
+    "insured": true
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "150.00",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "free-at-line",
+   "tags": [
+    "free",
+    "boundary"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 3192000,
+    "state": "WA",
+    "programs": [],
+    "insured": true
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "200.00",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "free-one-cent-over-rounds-down",
+   "tags": [
+    "free",
+    "boundary",
+    "rounding"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 3192001,
+    "state": "WA",
+    "programs": [],
+    "insured": true
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "200.00",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "tier-just-over-free",
+   "tags": [
+    "discount",
+    "boundary",
+    "rounding"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 3192638,
+    "state": "WA",
+    "programs": [],
+    "insured": true
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "200.04",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "tier-75",
+   "tags": [
+    "discount"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 3756000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "235.34",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "tier-top-exact",
+   "tags": [
+    "discount",
+    "boundary"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 6384000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "400.00",
+    "discount_percent": "50",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "above-top-by-a-hair",
+   "tags": [
+    "above_top",
+    "boundary",
+    "rounding"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 6384160,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "400.01",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "above-top",
+   "tags": [
+    "above_top"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 7200000,
+    "state": "WA",
+    "programs": [],
+    "insured": false
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "451.13",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "above-top-household-of-three",
+   "tags": [
+    "above_top"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 3,
+    "annual_cents": 15000000,
+    "state": "OH",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "549.05",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "assets-discount",
+   "tags": [
+    "assets",
+    "discount"
+   ],
+   "sheet": "tiers-assets",
+   "household": {
+    "size": 1,
+    "annual_cents": 3756000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "235.34",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "assets-free",
+   "tags": [
+    "assets",
+    "free"
+   ],
+   "sheet": "tiers-assets",
+   "household": {
+    "size": 2,
+    "annual_cents": 3000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "138.63",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "assets-above-top",
+   "tags": [
+    "assets",
+    "above_top"
+   ],
+   "sheet": "tiers-assets",
+   "household": {
+    "size": 1,
+    "annual_cents": 9000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "563.91",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "residency-outside",
+   "tags": [
+    "residency",
+    "assets"
+   ],
+   "sheet": "residency",
+   "household": {
+    "size": 1,
+    "annual_cents": 3000000,
+    "state": "CT",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "not_eligible",
+    "fpl_percent": null,
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [
+     {
+      "path": "eligibility.residency",
+      "quote": "Synthetic: the policy covers residents of the two states it serves."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "residency-inside-lowercase",
+   "tags": [
+    "residency",
+    "free",
+    "assets"
+   ],
+   "sheet": "residency",
+   "household": {
+    "size": 1,
+    "annual_cents": 3000000,
+    "state": "ma",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "187.97",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "residency-inside-discount",
+   "tags": [
+    "residency",
+    "discount",
+    "assets"
+   ],
+   "sheet": "residency",
+   "household": {
+    "size": 2,
+    "annual_cents": 5000000,
+    "state": "RI",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "231.05",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "residency-outside-no-income",
+   "tags": [
+    "residency"
+   ],
+   "sheet": "residency",
+   "household": {
+    "size": 1,
+    "annual_cents": null,
+    "state": "NY",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "not_eligible",
+    "fpl_percent": null,
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [
+     {
+      "path": "eligibility.residency",
+      "quote": "Synthetic: the policy covers residents of the two states it serves."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "residency-hawaii-inside",
+   "tags": [
+    "residency",
+    "hawaii",
+    "free"
+   ],
+   "sheet": "residency-islands",
+   "household": {
+    "size": 1,
+    "annual_cents": 3000000,
+    "state": "HI",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "163.40",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "residency-hawaii-outside-alaska",
+   "tags": [
+    "residency",
+    "alaska"
+   ],
+   "sheet": "residency-islands",
+   "household": {
+    "size": 1,
+    "annual_cents": 3000000,
+    "state": "AK",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "not_eligible",
+    "fpl_percent": null,
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.residency",
+      "quote": "Synthetic: the policy covers residents of the state it serves."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-medicaid",
+   "tags": [
+    "programs"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 3756000,
+    "state": "WA",
+    "programs": [
+     "medicaid"
+    ],
+    "insured": true
+   },
+   "waive": {
+    "tier": "not_owed",
+    "fpl_percent": null,
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "federal.cost_sharing",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-qmb",
+   "tags": [
+    "programs"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 7200000,
+    "state": "WA",
+    "programs": [
+     "qmb"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "not_owed",
+    "fpl_percent": null,
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "federal.cost_sharing",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-qmb-and-snap",
+   "tags": [
+    "programs"
+   ],
+   "sheet": "presumptive-free",
+   "household": {
+    "size": 1,
+    "annual_cents": 3756000,
+    "state": "WA",
+    "programs": [
+     "snap",
+     "qmb"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "not_owed",
+    "fpl_percent": null,
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "federal.cost_sharing",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-medicaid-outside-residency",
+   "tags": [
+    "programs",
+    "residency"
+   ],
+   "sheet": "residency",
+   "household": {
+    "size": 1,
+    "annual_cents": 3000000,
+    "state": "CT",
+    "programs": [
+     "medicaid"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "not_owed",
+    "fpl_percent": null,
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "federal.cost_sharing",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-qmb-no-limits-no-income",
+   "tags": [
+    "programs",
+    "no_limits"
+   ],
+   "sheet": "no-limits",
+   "household": {
+    "size": 1,
+    "annual_cents": null,
+    "state": "WA",
+    "programs": [
+     "qmb"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "not_owed",
+    "fpl_percent": null,
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "federal.cost_sharing",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-snap-presumptive-free",
+   "tags": [
+    "programs",
+    "presumptive"
+   ],
+   "sheet": "presumptive-free",
+   "household": {
+    "size": 1,
+    "annual_cents": 9000000,
+    "state": "WA",
+    "programs": [
+     "snap"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": null,
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "programs.presumptive",
+      "quote": "Synthetic: SNAP or WIC enrollment qualifies for free care."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-snap-presumptive-no-income",
+   "tags": [
+    "programs",
+    "presumptive"
+   ],
+   "sheet": "presumptive-free",
+   "household": {
+    "size": 2,
+    "annual_cents": null,
+    "state": "WA",
+    "programs": [
+     "snap"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": null,
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "programs.presumptive",
+      "quote": "Synthetic: SNAP or WIC enrollment qualifies for free care."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-snap-presumptive-ceiling",
+   "tags": [
+    "programs",
+    "presumptive",
+    "ceiling"
+   ],
+   "sheet": "ceiling",
+   "household": {
+    "size": 1,
+    "annual_cents": 9000000,
+    "state": "WA",
+    "programs": [
+     "snap"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "assistance",
+    "fpl_percent": null,
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "programs.presumptive",
+      "quote": "Synthetic: people enrolled in SNAP qualify without an income check."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-snap-presumptive-only-sheet",
+   "tags": [
+    "programs",
+    "presumptive"
+   ],
+   "sheet": "presumptive-only",
+   "household": {
+    "size": 1,
+    "annual_cents": null,
+    "state": "WA",
+    "programs": [
+     "snap"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": null,
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "programs.presumptive",
+      "quote": "Synthetic: SNAP enrollment qualifies for free care."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "program-snap-not-listed",
+   "tags": [
+    "programs",
+    "discount"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 3756000,
+    "state": "WA",
+    "programs": [
+     "snap"
+    ],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "235.34",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "needs-income",
+   "tags": [
+    "needs_income"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": null,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "needs_info",
+    "fpl_percent": null,
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "no-limits",
+   "tags": [
+    "no_limits",
+    "assets"
+   ],
+   "sheet": "no-limits",
+   "household": {
+    "size": 1,
+    "annual_cents": 3000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "unknown",
+    "fpl_percent": null,
+    "discount_percent": null,
+    "missing_income_limits": true,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "no-limits-no-income",
+   "tags": [
+    "no_limits",
+    "assets"
+   ],
+   "sheet": "no-limits",
+   "household": {
+    "size": 1,
+    "annual_cents": null,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "unknown",
+    "fpl_percent": null,
+    "discount_percent": null,
+    "missing_income_limits": true,
+    "warnings": [
+     "assets_counted"
+    ],
+    "evidence": [],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "no-limits-snap-only-sheet-without-snap",
+   "tags": [
+    "no_limits"
+   ],
+   "sheet": "presumptive-only",
+   "household": {
+    "size": 1,
+    "annual_cents": 3000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "unknown",
+    "fpl_percent": null,
+    "discount_percent": null,
+    "missing_income_limits": true,
+    "warnings": [],
+    "evidence": [],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gap-below-lowest-band",
+   "tags": [
+    "gap"
+   ],
+   "sheet": "gap-bands",
+   "household": {
+    "size": 1,
+    "annual_cents": 2394000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "unknown",
+    "fpl_percent": "150.00",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 60% off from 201% to 300%; 40% off from 351% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gap-between-bands",
+   "tags": [
+    "gap"
+   ],
+   "sheet": "gap-bands",
+   "household": {
+    "size": 1,
+    "annual_cents": 5107200,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "unknown",
+    "fpl_percent": "320.00",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 60% off from 201% to 300%; 40% off from 351% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gap-at-exclusive-minimum",
+   "tags": [
+    "gap",
+    "boundary"
+   ],
+   "sheet": "gap-bands",
+   "household": {
+    "size": 1,
+    "annual_cents": 5586000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "unknown",
+    "fpl_percent": "350.00",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 60% off from 201% to 300%; 40% off from 351% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gap-band-top-exact",
+   "tags": [
+    "discount",
+    "boundary"
+   ],
+   "sheet": "gap-bands",
+   "household": {
+    "size": 1,
+    "annual_cents": 4788000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "300.00",
+    "discount_percent": "60",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 60% off from 201% to 300%; 40% off from 351% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gap-upper-band",
+   "tags": [
+    "discount"
+   ],
+   "sheet": "gap-bands",
+   "household": {
+    "size": 1,
+    "annual_cents": 6000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "375.94",
+    "discount_percent": "40",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 60% off from 201% to 300%; 40% off from 351% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gap-above-top",
+   "tags": [
+    "above_top"
+   ],
+   "sheet": "gap-bands",
+   "household": {
+    "size": 1,
+    "annual_cents": 7000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "438.60",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 60% off from 201% to 300%; 40% off from 351% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gap-free-then-bands",
+   "tags": [
+    "gap"
+   ],
+   "sheet": "free-then-gap",
+   "household": {
+    "size": 2,
+    "annual_cents": 3246000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "unknown",
+    "fpl_percent": "150.00",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 50% off from 201% to 300%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gap-free-then-bands-free",
+   "tags": [
+    "free",
+    "boundary"
+   ],
+   "sheet": "free-then-gap",
+   "household": {
+    "size": 2,
+    "annual_cents": 2164000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "100.00",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 100% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "zero-band-no-income",
+   "tags": [
+    "discount",
+    "boundary"
+   ],
+   "sheet": "zero-band",
+   "household": {
+    "size": 3,
+    "annual_cents": 0,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "0.00",
+    "discount_percent": "80",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 80% off from 0% to 250%; 40% off from 251% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "zero-band-before-free",
+   "tags": [
+    "discount"
+   ],
+   "sheet": "zero-band",
+   "household": {
+    "size": 1,
+    "annual_cents": 2000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "125.31",
+    "discount_percent": "80",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 80% off from 0% to 250%; 40% off from 251% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "decimal-band-at-edge",
+   "tags": [
+    "discount",
+    "boundary",
+    "rounding"
+   ],
+   "sheet": "decimal-band",
+   "household": {
+    "size": 1,
+    "annual_cents": 3997980,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "250.50",
+    "discount_percent": "63.28",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 63.28% off up to 250.5%; 25% off from above 250.5% to 300%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "decimal-band-past-edge",
+   "tags": [
+    "discount",
+    "boundary",
+    "rounding"
+   ],
+   "sheet": "decimal-band",
+   "household": {
+    "size": 1,
+    "annual_cents": 3998140,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "250.51",
+    "discount_percent": "25",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 63.28% off up to 250.5%; 25% off from above 250.5% to 300%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "ceiling-under",
+   "tags": [
+    "ceiling"
+   ],
+   "sheet": "ceiling",
+   "household": {
+    "size": 1,
+    "annual_cents": 4000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "assistance",
+    "fpl_percent": "250.63",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.assistance_ceiling_fpl",
+      "quote": "Synthetic: help may be given up to 300% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "ceiling-exact",
+   "tags": [
+    "ceiling",
+    "boundary"
+   ],
+   "sheet": "ceiling",
+   "household": {
+    "size": 1,
+    "annual_cents": 4788000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "assistance",
+    "fpl_percent": "300.00",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.assistance_ceiling_fpl",
+      "quote": "Synthetic: help may be given up to 300% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "ceiling-over",
+   "tags": [
+    "ceiling",
+    "above_top"
+   ],
+   "sheet": "ceiling",
+   "household": {
+    "size": 1,
+    "annual_cents": 4800000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "300.75",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.assistance_ceiling_fpl",
+      "quote": "Synthetic: help may be given up to 300% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "free-and-ceiling-between",
+   "tags": [
+    "above_top",
+    "ceiling"
+   ],
+   "sheet": "free-and-ceiling",
+   "household": {
+    "size": 1,
+    "annual_cents": 4788000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "300.00",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     },
+     {
+      "path": "eligibility.assistance_ceiling_fpl",
+      "quote": "Synthetic: help may be given up to 400% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": "the free-care level",
+    "upper_limit": "400",
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "free-and-ceiling-over",
+   "tags": [
+    "above_top",
+    "ceiling"
+   ],
+   "sheet": "free-and-ceiling",
+   "household": {
+    "size": 1,
+    "annual_cents": 7000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "438.60",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.assistance_ceiling_fpl",
+      "quote": "Synthetic: help may be given up to 400% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gross-charges-insured",
+   "tags": [
+    "discount",
+    "insured"
+   ],
+   "sheet": "gross-charges",
+   "household": {
+    "size": 1,
+    "annual_cents": 4000000,
+    "state": "WA",
+    "programs": [],
+    "insured": true
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "250.63",
+    "discount_percent": "70",
+    "missing_income_limits": false,
+    "warnings": [
+     "insured_share_not_reduced"
+    ],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 70% off gross charges up to 300%; 30% off from 301% to 500% when bills are large."
+     }
+    ],
+    "limited_band": true,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gross-charges-not-sure",
+   "tags": [
+    "discount",
+    "insured"
+   ],
+   "sheet": "gross-charges",
+   "household": {
+    "size": 1,
+    "annual_cents": 4000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "250.63",
+    "discount_percent": "70",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 70% off gross charges up to 300%; 30% off from 301% to 500% when bills are large."
+     }
+    ],
+    "limited_band": true,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "gross-charges-uninsured",
+   "tags": [
+    "discount",
+    "insured"
+   ],
+   "sheet": "gross-charges",
+   "household": {
+    "size": 1,
+    "annual_cents": 4000000,
+    "state": "WA",
+    "programs": [],
+    "insured": false
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "250.63",
+    "discount_percent": "70",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 70% off gross charges up to 300%; 30% off from 301% to 500% when bills are large."
+     }
+    ],
+    "limited_band": true,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "condition-band",
+   "tags": [
+    "discount"
+   ],
+   "sheet": "gross-charges",
+   "household": {
+    "size": 1,
+    "annual_cents": 6000000,
+    "state": "WA",
+    "programs": [],
+    "insured": true
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "375.94",
+    "discount_percent": "30",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 70% off gross charges up to 300%; 30% off from 301% to 500% when bills are large."
+     }
+    ],
+    "limited_band": true,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "above-extras-in-band",
+   "tags": [
+    "above_top"
+   ],
+   "sheet": "above-extras",
+   "household": {
+    "size": 1,
+    "annual_cents": 5500000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "344.61",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 60% off up to 300%."
+     },
+     {
+      "path": "eligibility.patient_share_of_charges",
+      "quote": null
+     },
+     {
+      "path": "eligibility.bands_without_percent",
+      "quote": "Synthetic: from 301% to 400%, no more than amounts generally billed."
+     },
+     {
+      "path": "eligibility.medical_hardship",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": "the discount levels",
+    "upper_limit": "500",
+    "band": [
+     "300",
+     "400"
+    ],
+    "hardship": true
+   }
+  },
+  {
+   "id": "above-extras-share-only",
+   "tags": [
+    "above_top"
+   ],
+   "sheet": "above-extras",
+   "household": {
+    "size": 1,
+    "annual_cents": 7000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "438.60",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.bands_without_percent",
+      "quote": "Synthetic: from 301% to 400%, no more than amounts generally billed."
+     },
+     {
+      "path": "eligibility.patient_share_of_charges",
+      "quote": null
+     },
+     {
+      "path": "eligibility.medical_hardship",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": "the discount levels",
+    "upper_limit": "500",
+    "band": null,
+    "hardship": true
+   }
+  },
+  {
+   "id": "above-extras-past-all",
+   "tags": [
+    "above_top"
+   ],
+   "sheet": "above-extras",
+   "household": {
+    "size": 1,
+    "annual_cents": 10000000,
+    "state": "WA",
+    "programs": [],
+    "insured": false
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "626.57",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.patient_share_of_charges",
+      "quote": null
+     },
+     {
+      "path": "eligibility.medical_hardship",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": true
+   }
+  },
+  {
+   "id": "share-only-within",
+   "tags": [
+    "above_top"
+   ],
+   "sheet": "share-only",
+   "household": {
+    "size": 1,
+    "annual_cents": 6000000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "375.94",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     },
+     {
+      "path": "eligibility.patient_share_of_charges",
+      "quote": null
+     }
+    ],
+    "limited_band": false,
+    "above": "the free-care level",
+    "upper_limit": "600",
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "insured-excluded-insured",
+   "tags": [
+    "discount",
+    "insured"
+   ],
+   "sheet": "insured-excluded",
+   "household": {
+    "size": 1,
+    "annual_cents": 3756000,
+    "state": "WA",
+    "programs": [],
+    "insured": true
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "235.34",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "insured-excluded-uninsured-above",
+   "tags": [
+    "above_top",
+    "insured"
+   ],
+   "sheet": "insured-excluded",
+   "household": {
+    "size": 1,
+    "annual_cents": 8000000,
+    "state": "WA",
+    "programs": [],
+    "insured": false
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "501.25",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "alaska-free",
+   "tags": [
+    "alaska",
+    "free",
+    "boundary"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 3990000,
+    "state": "AK",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "200.00",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "alaska-same-income-elsewhere",
+   "tags": [
+    "discount"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 3990000,
+    "state": "WA",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "250.00",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "alaska-lowercase-discount",
+   "tags": [
+    "alaska",
+    "discount"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 2,
+    "annual_cents": 7000000,
+    "state": "ak",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "258.78",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "alaska-above-top",
+   "tags": [
+    "alaska",
+    "above_top"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 8000000,
+    "state": "AK",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "401.00",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "hawaii-family-of-four",
+   "tags": [
+    "hawaii",
+    "discount"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 4,
+    "annual_cents": 8918250,
+    "state": "HI",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "235.00",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "hawaii-same-income-elsewhere",
+   "tags": [
+    "discount"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 4,
+    "annual_cents": 8918250,
+    "state": "OR",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "discount",
+    "fpl_percent": "270.25",
+    "discount_percent": "75",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "hawaii-large-household",
+   "tags": [
+    "hawaii",
+    "free"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 9,
+    "annual_cents": 11000000,
+    "state": "HI",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "free",
+    "fpl_percent": "155.81",
+    "discount_percent": "100",
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.free_care_max_fpl",
+      "quote": "Synthetic: free care at or below 200% of the poverty guideline."
+     }
+    ],
+    "limited_band": false,
+    "above": null,
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  },
+  {
+   "id": "hawaii-above-top",
+   "tags": [
+    "hawaii",
+    "above_top"
+   ],
+   "sheet": "tiers",
+   "household": {
+    "size": 1,
+    "annual_cents": 7500000,
+    "state": "HI",
+    "programs": [],
+    "insured": null
+   },
+   "waive": {
+    "tier": "above_level",
+    "fpl_percent": "408.50",
+    "discount_percent": null,
+    "missing_income_limits": false,
+    "warnings": [],
+    "evidence": [
+     {
+      "path": "eligibility.discount_tiers",
+      "quote": "Synthetic: 75% off from 201% to 300%; 50% off from 301% to 400%."
+     }
+    ],
+    "limited_band": false,
+    "above": "the level",
+    "upper_limit": null,
+    "band": null,
+    "hardship": false
+   }
+  }
+ ]
+}
