@@ -8,7 +8,7 @@ import { TILE_CLASS } from "./UploadForm";
 /** One name per case, shared by its tile and its screen, so the tile can grow into the screen it opens. */
 const caseViewName = (id: string) => `case-${id.replace(/[^A-Za-z0-9_-]/g, "")}`;
 
-/** One case as a tile that opens at its current screen: the code, the patient's first name, the amount and due date when known. */
+/** One case as a tile that opens at its current screen: the code, the patient's first name, the amount and due date when known, and where the case stands. */
 export function CaseTile({ c }: { c: CaseTileData }) {
   // c.href is /case/<id>/<screen>
   const id = c.href.split(/[/?]/)[2] ?? "";
@@ -27,6 +27,7 @@ export function CaseTile({ c }: { c: CaseTileData }) {
           ) : c.dueShort ? (
             <span>Bill due {c.dueShort}</span>
           ) : null}
+          {c.status ? <span>{c.status}</span> : null}
         </span>
         <LinkPending />
       </Link>

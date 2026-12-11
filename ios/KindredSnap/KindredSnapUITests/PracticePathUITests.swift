@@ -31,7 +31,7 @@ final class PracticePathUITests: XCTestCase {
         shot("05b-result-letters")
         send.tap()
 
-        XCTAssertTrue(app.buttons["Back to my case"].waitForExistence(timeout: 60) || app.buttons["See what they said"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Find your case"].waitForExistence(timeout: 60) || app.buttons["See what they said"].waitForExistence(timeout: 5))
         shot("06-done")
     }
 

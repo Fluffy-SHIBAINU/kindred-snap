@@ -16,7 +16,7 @@ import { MoneyBlock } from "@/components/snap/MoneyBlock";
 // The synthetic demo household (same as tests/pipeline.test.ts): $37,560 for one person, about 235% of the guideline.
 const DEMO_INCOME = { annualCents: 3756000, householdSize: 1 };
 
-const short = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+export const short = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** The demo case's result, computed from the fixture with the same functions the pipeline uses. No store. */
 export function demoResult() {
@@ -51,7 +51,7 @@ const figure = `${FIGURE_CLASS} text-gold`;
 
 /**
  * A static picture of the M04 result screen for the landing hero. It is a figure, not a page:
- * its headings are styled text so the landing keeps one h1, and its controls are not interactive.
+ * its headings are styled text so the landing keeps one h1. It draws no buttons: nothing on it looks tappable.
  */
 export default function ResultPreview() {
   const r = demoResult();
@@ -63,7 +63,7 @@ export default function ResultPreview() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-6 pt-6 pb-1">
         <span className="text-lg font-semibold tracking-[-0.01em]">Kindred Snap</span>
       </div>
-      <div className="flex flex-col gap-3 px-6 pb-2">
+      <div className="flex flex-col gap-3 px-6 pb-6">
         <p className="font-display text-2xl font-normal leading-[1.15] tracking-[-0.018em]">
           {r.firstName} May Get <em className="accent-word">{r.percent}% Off</em>
         </p>
@@ -79,12 +79,6 @@ export default function ResultPreview() {
         <DueAlert>
           Bill due {short(r.dueDate)}. We ask {r.hospital} to hold the account while they review.
         </DueAlert>
-      </div>
-      <div className="flex flex-col gap-2 px-6 pt-3 pb-6" aria-hidden="true">
-        <span className="flex min-h-14 items-center justify-center rounded-pill bg-[linear-gradient(180deg,var(--color-gold-hi),var(--color-gold-lo))] px-5 font-semibold text-on-gold shadow-lift">
-          Draft the letters and send
-        </span>
-        <span className="flex min-h-12 items-center justify-center font-medium text-gold underline decoration-1 underline-offset-[0.16em]">Show the letters first</span>
       </div>
     </figure>
   );

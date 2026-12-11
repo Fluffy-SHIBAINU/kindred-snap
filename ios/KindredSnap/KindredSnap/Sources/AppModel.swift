@@ -33,6 +33,9 @@ final class AppModel {
 
     func goHome() { path = [] }
 
+    /// Whether there is a screen to go back to: the one rule for the header's Back and the edge swipe.
+    var canGoBack: Bool { !path.isEmpty }
+
     /// One screen back, as the web's Back button goes, without the slide (the swipe back under Reduce Motion).
     func back() {
         guard !path.isEmpty else { return }

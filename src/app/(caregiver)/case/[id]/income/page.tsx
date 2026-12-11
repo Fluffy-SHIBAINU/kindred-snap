@@ -63,10 +63,10 @@ export default async function IncomePage({ params, searchParams }: Props) {
           <input type="hidden" name="caseId" value={id} />
           <FormPending />
         </form>
+        <TalkToPerson code={code} />
       </CaseView>
       <ActionBar>
         <PrimaryAction form="income-form">Start the case</PrimaryAction>
-        <TalkToPerson code={code} />
       </ActionBar>
     </>
   );

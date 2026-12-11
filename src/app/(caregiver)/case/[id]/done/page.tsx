@@ -44,11 +44,11 @@ export default async function DonePage({ params, searchParams }: { params: Promi
             Bill due {d.dueShort}. We asked {d.hospitalName} to hold the account; the hold is asked for, not confirmed.
           </DueAlert>
         )}
+        <TalkToPerson code={d.code} />
       </CaseView>
       <ActionBar>
-        {answered ? <PrimaryAction href={d.resolvedHref}>See what they said</PrimaryAction> : <PrimaryAction href={d.caseHref}>Back to my case</PrimaryAction>}
-        {answered && <TextAction href={d.caseHref}>Back to my case</TextAction>}
-        <TalkToPerson code={d.code} />
+        {answered ? <PrimaryAction href={d.resolvedHref}>See what they said</PrimaryAction> : <PrimaryAction href={d.caseHref}>Find your case</PrimaryAction>}
+        {answered && <TextAction href={d.caseHref}>Find your case</TextAction>}
       </ActionBar>
     </>
   );

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { KeepFieldInView } from "@/components/snap/KeepFieldInView";
-import { Account } from "@/components/snap/Account";
+import { Account, AccountIcon } from "@/components/snap/Account";
 import { SiteFooter } from "@/components/snap/SiteFooter";
 import { SnapMark } from "@/components/snap/SnapMark";
 
@@ -19,13 +19,17 @@ export default function CaregiverLayout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <div className="flex h-full w-full max-w-[430px] flex-col md:min-w-[390px] md:border-x md:border-rule">
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-6 pt-4 pb-2">
+        <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-6 pt-4 pb-2">
           {/* no prefetch: it would fetch the start page under a query string from every screen */}
           <Link href="/" prefetch={false} className="inline-flex items-center gap-2.5 text-lg font-semibold tracking-[-0.01em] no-underline">
             <SnapMark />
             Kindred Snap
           </Link>
-          <Account />
+          {/* tight, so the wordmark, Sign out and the icon share one line on a 375px phone */}
+          <span className="inline-flex items-center gap-1">
+            <Account />
+            <AccountIcon />
+          </span>
         </header>
         <main id="main" className="flex min-h-0 flex-1 flex-col overflow-y-auto [&_h1]:text-2xl [&_h1]:leading-[1.15] [&_h2]:text-xl [&_h2]:leading-[1.15]">
           <KeepFieldInView />

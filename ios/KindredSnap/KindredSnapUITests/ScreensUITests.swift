@@ -34,19 +34,15 @@ final class ScreensUITests: XCTestCase {
         if let match = ProcessInfo.processInfo.environment["NODISC_ID"] {
             open("/case/\(match)/result", until: "This Bill Matches Medicare", name: "05c-result-matches")
         }
-        // Home's ground section, below the fold: change the ground once, as a reader would
+        // Home has no ground section and no drawn buttons in its preview (owner, 2026-12-11)
         let home = XCUIApplication()
         home.launchEnvironment["SNAP_OPEN"] = "/"
         home.launch()
-        let change = home.buttons["Change the ground"]
         XCTAssertTrue(home.buttons["Snap a bill"].firstMatch.waitForExistence(timeout: 60))
-        for _ in 0..<12 where !change.isHittable { home.swipeUp() }
-        XCTAssertTrue(change.isHittable, "Change the ground")
-        home.swipeUp(velocity: .slow)
-        XCTAssertTrue(home.buttons["Read the letter"].firstMatch.exists)
-        save("01b-home-ground")
-        change.tap()
-        XCTAssertTrue(home.descendants(matching: .any)["Ground: Green ground"].firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<12 { home.swipeUp() }
+        XCTAssertFalse(home.buttons["Change the ground"].exists)
+        XCTAssertFalse(home.buttons["Read the letter"].exists)
+        XCTAssertFalse(home.staticTexts["Draft the letters and send"].exists)
         home.terminate()
         open("/snap?unreadable=The%20photo%20is%20too%20dark%20or%20blurred%20to%20read.", until: "Nothing you\u{2019}ve done is lost.", name: "02b-unreadable")
     }

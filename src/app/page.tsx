@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Account } from "@/components/snap/Account";
+import { Account, AccountIcon } from "@/components/snap/Account";
 import { SiteFooter } from "@/components/snap/SiteFooter";
 import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
-import { CameraIcon, PersonIcon } from "@/components/snap/icons";
+import { CameraIcon } from "@/components/snap/icons";
 import { Clipping } from "@/components/snap/Clipping";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
-import GroundCard from "@/components/landing/GroundCard";
 import { HomeGround } from "@/components/landing/HomeGround";
-import ResultPreview, { demoResult } from "@/components/landing/ResultPreview";
+import ResultPreview, { demoResult, short } from "@/components/landing/ResultPreview";
 import WindowDust from "@/components/landing/WindowDust";
 import { formatUsd } from "@/lib/money";
 import { lineMarks } from "@/lib/motion";
@@ -29,16 +28,6 @@ export default function Landing() {
   const r = demoResult();
   const lineAmount = formatUsd(r.billLine.chargeCents);
   const flagMarks = lineMarks(true, r.policyMatched);
-  const billClip = (tone: "flag" | "ink") => (
-    <Clipping
-      tone={tone}
-      pulse={tone === "flag" && flagMarks.pulse}
-      connect={tone === "flag" && flagMarks.connect}
-      line={`${r.billLine.n} ${r.billLine.code} ${r.billLine.description}`}
-      amount={lineAmount}
-      source={`Bill, line ${r.billLine.n}, statement dated ${r.statementDate}`}
-    />
-  );
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-paper text-ink">
@@ -52,9 +41,7 @@ export default function Landing() {
           <SnapMark />
           <span className="inline-flex items-center gap-3">
             <Account />
-            <a href="/account" aria-label="Account" className={`inline-flex size-11 shrink-0 items-center justify-center text-gold ${focus}`}>
-              <PersonIcon />
-            </a>
+            <AccountIcon />
           </span>
         </div>
         <section aria-labelledby="hero-h" className="relative flex items-center overflow-hidden">
@@ -91,7 +78,14 @@ export default function Landing() {
               <div className="flex min-w-0 flex-col gap-4 rounded-card border border-rule bg-glass p-6 shadow-card-lg backdrop-blur-[10px]">
                 <h3>Read It</h3>
                 <p className="max-w-[40ch]">Snap reads every line of the hospital bill and keeps the exact text it rests on.</p>
-                {billClip("flag")}
+                <Clipping
+                  tone="flag"
+                  pulse={flagMarks.pulse}
+                  connect={flagMarks.connect}
+                  line={`${r.billLine.n} ${r.billLine.code} ${r.billLine.description}`}
+                  amount={lineAmount}
+                  source={`Bill, line ${r.billLine.n}, statement ${short(r.statementDate)}`}
+                />
               </div>
               <div className="flex min-w-0 flex-col gap-4 rounded-card border border-rule bg-glass p-6 shadow-card-lg backdrop-blur-[10px]">
                 <h3>Compare It</h3>
@@ -116,25 +110,6 @@ export default function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="ground-h" className="bg-paper-2 py-24">
-          <div className={wrap}>
-            <GroundCard>
-              <div className="flex flex-col gap-4">
-                <h3 className="text-xl text-inherit">
-                  A <span className={`${FIGURE_CLASS} text-inherit`}>{lineAmount}</span> Line Medicare Says the Patient Does Not Owe
-                </h3>
-                {billClip("ink")}
-                <a
-                  href="/sample"
-                  rel="nofollow"
-                  className={`${btnShape} w-full bg-(--card-btn-bg) text-[color:var(--card-btn-ink)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-current`}
-                >
-                  Read the letter
-                </a>
-              </div>
-            </GroundCard>
-          </div>
-        </section>
       </main>
 
       <SiteFooter className={`${wrap} relative z-10`} />

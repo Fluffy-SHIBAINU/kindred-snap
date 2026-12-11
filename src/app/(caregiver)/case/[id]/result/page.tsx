@@ -72,7 +72,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
             </details>
           </>
         ) : (
-          <p>Nothing to send. The bill agrees with the notice, and the hospital&rsquo;s help program does not apply at this income.</p>
+          <p>Nothing to send. The bill agrees with the notice.</p>
         )}
         {r.dueShort && (
           <DueAlert>
@@ -80,6 +80,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
           </DueAlert>
         )}
         </div>
+        <TalkToPerson code={r.code} />
       </CaseView>
       <ActionBar>
         {actions.length > 0 ? (
@@ -99,7 +100,6 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
             <TextAction type="submit">Done for now</TextAction>
           </form>
         )}
-        <TalkToPerson code={r.code} />
       </ActionBar>
     </>
   );
@@ -143,7 +143,7 @@ function NoDiscrepancy({ r }: { r: Result }) {
           Medicare says you may be billed <Highlight>{formatUsd(n.totals.maxYouMayBeBilledCents)}</Highlight>. {r.hospitalName} asks for <Highlight>{formatUsd(n.totals.patientOwesCents)}</Highlight>. Nothing to dispute.
         </p>
       )}
-      <p>{r.dueShort ? `Due ${r.dueShort}. ` : ""}You may still qualify for {r.hospitalName}&rsquo;s help program; we can prepare that application.</p>
+      {r.helpProgramLetter && <p>You may still qualify for {r.hospitalName}&rsquo;s help program; we can prepare that application.</p>}
     </>
   );
 }

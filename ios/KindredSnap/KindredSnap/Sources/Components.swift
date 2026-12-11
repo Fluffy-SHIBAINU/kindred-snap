@@ -164,20 +164,44 @@ extension Shell where Bar == EmptyView {
 
 struct Header: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 6) {
+            // Back, whenever there is a screen to go back to: the same rule and the same screen as the edge swipe (SwipeBack)
+            if app.canGoBack {
+                Button {
+                    // the swipe's pop: it slides, or under Reduce Motion it is instant
+                    if reduce { app.back() } else { app.path.removeLast() }
+                } label: {
+                    ChevronGlyph().stroke(Palette.ink, style: .icon).rotationEffect(.degrees(90)).frame(width: 24, height: 24).frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PlainPress())
+                .accessibilityLabel("Back")
+                // the glyph, not its 44pt box, lines up with the page edge, as the person icon does on the right
+                .padding(.leading, -10)
+            }
             Button { app.goHome() } label: {
-                HStack(spacing: 10) {
+                // the whole wordmark on one line when it fits, else the mark alone: it never breaks mid-word
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        SnapMark()
+                        Text("Kindred Snap").snapFont(.body, .lg, weight: 600, tracking: -0.01).foregroundStyle(Palette.ink)
+                            .lineLimit(1).fixedSize()
+                    }
                     SnapMark()
-                    Text("Kindred Snap").snapFont(.body, .lg, weight: 600, tracking: -0.01).foregroundStyle(Palette.ink)
                 }
                 .frame(minHeight: 44)
             }
             .buttonStyle(PlainPress())
             .accessibilityLabel("Kindred Snap")
+            // offered the whole free width first, so ViewThatFits drops the words only when they truly do not fit
+            .layoutPriority(1)
             Spacer(minLength: 0)
-            AccountLink()
+            // Back, Sign in/out and Account always keep their size; only the wordmark gives way
+            AccountLink().fixedSize()
+            AccountButton().padding(.trailing, -10)
         }
         .padding(.horizontal, 24)
         .padding(.top, 16)
@@ -185,6 +209,22 @@ struct Header: View {
         .background(Palette.paper.ignoresSafeArea(edges: .top))
         // the wordmark and Sign in/out share one line; past this size they broke mid-word ("Kindre / d Snap")
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+/// The person icon that opens Account, on Home and in every screen's header. On Account itself it opens nothing more.
+struct AccountButton: View {
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        Button {
+            if case .account = app.path.last { return }
+            app.open("/account")
+        } label: {
+            PersonGlyph().stroke(Palette.gold, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).frame(width: 24, height: 24).frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PlainPress())
+        .accessibilityLabel("Account")
     }
 }
 
@@ -502,7 +542,7 @@ struct Tray: View {
     }
 }
 
-/// CaseTile: the code, the first name, the amount and due date when known.
+/// CaseTile: the code, the first name, the amount and due date when known, and where the case stands.
 struct CaseTileView: View {
     @Environment(AppModel.self) private var app
     let c: CaseTileData
@@ -519,6 +559,7 @@ struct CaseTileView: View {
                 } else if let d = c.dueShort {
                     Text("Bill due \(d)").snapFont(.body, .md)
                 }
+                if let s = c.status { Text(s).snapFont(.body, .md) }
             }
         }
         .buttonStyle(.tile)

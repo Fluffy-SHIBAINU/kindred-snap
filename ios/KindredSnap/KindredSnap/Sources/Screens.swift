@@ -10,7 +10,7 @@ struct RootView: View {
         @Bindable var app = app
         NavigationStack(path: $app.path) {
             HomeView()
-                .background(SwipeBack { app.back() })
+                .background(SwipeBack(canGoBack: { app.canGoBack }) { app.back() })
                 .navigationDestination(for: Route.self) { route in
                     screen(route).toolbar(.hidden, for: .navigationBar).environment(\.screenRoute, route)
                 }
@@ -105,6 +105,7 @@ struct SnapView: View {
                         .accessibilityIdentifier("practice-bill")
                 }
                 status(runner.message)
+                TalkToPerson()
             }
         } bar: {
             ActionBar {
@@ -121,7 +122,6 @@ struct SnapView: View {
                     Button { practice() } label: { Text("Use the practice bill") }.buttonStyle(.textAction).disabled(runner.pending != nil)
                         .accessibilityIdentifier("practice-bill")
                 }
-                TalkToPerson()
             }
         }
         .uploadSheets($source) { upload in
@@ -214,6 +214,7 @@ struct IncomeView: View {
                 Text("By continuing you let Kindred handle this bill for \(d.firstName) and prepare the letters. Nothing is sent until you tap Send.")
                     .small().padding(.top, 4)
                 status(runner.message).padding(.top, 8)
+                TalkToPerson(code: d.code).padding(.top, 16)
             }
             .padding(.horizontal, 24).padding(.bottom, 16)
         } bar: {
@@ -227,7 +228,6 @@ struct IncomeView: View {
                     }
                 }
                 .buttonStyle(.primary).disabled(runner.pending != nil)
-                TalkToPerson(code: d.code)
             }
         }
         .toolbar {
@@ -317,9 +317,10 @@ struct WorkingView: View {
                     RichText(rich: .text("Until we have it, we won\u{2019}t say whether ") + (w.balanceCents.map { .mono(Money.usd($0)) } ?? .text(""))
                         + .text(" is right. The notice comes by mail or from Medicare.gov."))
                     status(runner.message)
+                    TalkToPerson(code: w.code)
                 }
             } bar: {
-                ActionBar { noticeButton; retryButton("Connect Medicare"); TalkToPerson(code: w.code) }
+                ActionBar { noticeButton; retryButton("Connect Medicare") }
             }
         case .connector_unavailable:
             Shell {
@@ -337,9 +338,10 @@ struct WorkingView: View {
                     Text("This is on Medicare\u{2019}s side, not yours. Your progress is saved and the case picks up here. If you have the paper notice for this visit, take a photo and we continue now.").snapFont()
                     Text("Nothing has been sent. Nothing leaves without your OK.").small()
                     status(runner.message)
+                    TalkToPerson(code: w.code)
                 }
             } bar: {
-                ActionBar { noticeButton; retryButton("Wait and try later"); TalkToPerson(code: w.code) }
+                ActionBar { noticeButton; retryButton("Wait and try later") }
             }
         case .needs_review:
             Shell {
@@ -354,11 +356,11 @@ struct WorkingView: View {
                     }
                     Text("This can be correct. A billing specialist will look before we ask \(w.hospitalName) anything.").snapFont()
                     Text("Nothing has been sent. We\u{2019}ll tell you what they find, usually within 2 business days.").small()
+                    TalkToPerson(code: w.code)
                 }
             } bar: {
                 ActionBar {
-                    Button("Back to my case") { app.open(w.caseHref) }.buttonStyle(.primary)
-                    TalkToPerson(code: w.code)
+                    Button("Find your case") { app.open(w.caseHref) }.buttonStyle(.primary)
                 }
             }
         case .working:
@@ -371,15 +373,16 @@ struct WorkingView: View {
                         DueAlert(text: .mono(Money.usd(due.balanceCents)) + .text(" due \(due.dueShort)"), note: "\(due.daysLeftText). Saved as \(w.code).")
                     }
                     feed
+                    TalkToPerson(code: w.code)
                 }
                 .accessibilityElement(children: .contain)
                 .onChange(of: w.current) { _, step in
                     if let step { AccessibilityNotification.Announcement("\(step.title). \(step.summary)").post() }
                 }
             } bar: {
-                ActionBar {
-                    TalkToPerson(code: w.code)
-                    if let href = w.resultHref { Button("Preview the result") { app.open(href) }.buttonStyle(.textAction) }
+                // no bar at all without "Preview the result": an empty one would only take room
+                if let href = w.resultHref {
+                    ActionBar { Button("Preview the result") { app.open(href) }.buttonStyle(.textAction) }
                 }
             }
         }
@@ -429,7 +432,7 @@ struct ResultView: View {
                             }
                         }
                     } else {
-                        Text("Nothing to send. The bill agrees with the notice, and the hospital\u{2019}s help program does not apply at this income.").snapFont()
+                        Text("Nothing to send. The bill agrees with the notice.").snapFont()
                     }
                     if let due = r.dueShort {
                         DueAlert(text: .text("Bill due \(due).\(r.letters.isEmpty ? "" : " We ask \(r.hospitalName) to hold the account while they review.")"))
@@ -438,6 +441,7 @@ struct ResultView: View {
                 }
                 .modifier(RiseOnce(spring: Motion.reveal))
                 .modifier(HapticOnAppear(.success))
+                TalkToPerson(code: r.code)
             }
             .padding(.horizontal, 24).padding(.bottom, 8)
         } bar: {
@@ -458,7 +462,6 @@ struct ResultView: View {
                     closeButton.buttonStyle(.primary)
                 }
                 if !r.letters.isEmpty && r.gapCents == 0 { closeButton.buttonStyle(.textAction) }
-                TalkToPerson(code: r.code)
             }
         }
     }
@@ -500,7 +503,9 @@ struct ResultView: View {
             RichText(rich: .text("Medicare says you may be billed ") + .figure(Money.usd(t.maxYouMayBeBilledCents)) + .text(". \(r.hospitalName) asks for ")
                 + .figure(Money.usd(t.patientOwesCents)) + .text(". Nothing to dispute."))
         }
-        Text("\(r.dueShort.map { "Due \($0). " } ?? "")You may still qualify for \(r.hospitalName)\u{2019}s help program; we can prepare that application.").snapFont()
+        if r.helpProgramLetter == true {
+            Text("You may still qualify for \(r.hospitalName)\u{2019}s help program; we can prepare that application.").snapFont()
+        }
     }
 }
 
@@ -530,17 +535,17 @@ struct DoneView: View {
                 if let due = d.dueShort {
                     DueAlert(text: .text("Bill due \(due). We asked \(d.hospitalName) to hold the account; the hold is asked for, not confirmed."))
                 }
+                TalkToPerson(code: d.code)
             }
             .padding(.horizontal, 24).padding(.bottom, 8)
         } bar: {
             ActionBar {
                 if d.answered {
                     Button("See what they said") { app.open(d.resolvedHref) }.buttonStyle(.primary)
-                    Button("Back to my case") { app.open(d.caseHref) }.buttonStyle(.textAction)
+                    Button("Find your case") { app.open(d.caseHref) }.buttonStyle(.textAction)
                 } else {
-                    Button("Back to my case") { app.open(d.caseHref) }.buttonStyle(.primary)
+                    Button("Find your case") { app.open(d.caseHref) }.buttonStyle(.primary)
                 }
-                TalkToPerson(code: d.code)
             }
         }
     }
@@ -570,7 +575,7 @@ struct ResolvedView: View {
                 if let m = r.money {
                     Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
                         GridRow {
-                            MoneyBlock(cents: m.estimatedCents, kind: .estimated, label: "Estimated")
+                            MoneyBlock(cents: m.estimatedCents, kind: .estimated, label: "Possible")
                             if let c = m.confirmed {
                                 MoneyBlock(cents: c.cents, kind: .confirmed, label: c.label, badge: c.badge)
                             } else {
@@ -604,12 +609,12 @@ struct ResolvedView: View {
                     }
                 }
                 status(runner.message)
+                TalkToPerson(code: r.code)
             }
             .padding(.horizontal, 24).padding(.bottom, 8)
         } bar: {
             ActionBar {
                 Button("Snap another bill") { app.open("/snap") }.buttonStyle(.primary)
-                TalkToPerson(code: r.code)
             }
         }
     }
@@ -651,7 +656,7 @@ struct AccountView: View {
                         .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
                         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
                     }
-                    Button("Find Your Case") { app.open("/resume") }.buttonStyle(.secondary)
+                    Button("Find your case") { app.open("/resume") }.buttonStyle(.secondary)
                     ProfileSection(profile: page.profile)
                     TalkToPerson(code: a.latest?.code)
                 }
@@ -704,13 +709,13 @@ struct ResumeView: View {
                     FieldView(label: "Case code", text: $code, placeholder: "SNAP-", characters: true)
                     if s.notFound { Text("No case has that code. Check the letters and try again.").snapFont(.body, .sm) }
                     status(runner.message)
+                    TalkToPerson()
                 }
             } bar: {
                 ActionBar {
                     Button("Open my case") { runner.run(app, pending: "open") { try await app.api.resumeByCode(code) } }
                         .buttonStyle(.primary).disabled(runner.pending != nil)
                     Button("Start a new case instead") { app.open("/snap") }.buttonStyle(.textAction)
-                    TalkToPerson()
                 }
             }
         }

@@ -116,6 +116,8 @@ struct ResultScreen: Decodable, Equatable {
     let marks: Marks
     let ready: Bool
     let letters: [Letter]
+    /// Whether one of the letters is the help-program application; nil from a server that does not send it.
+    let helpProgramLetter: Bool?
     let dueShort: String?
 }
 
@@ -154,6 +156,8 @@ struct CaseTileData: Decodable, Equatable, Identifiable {
     let firstName: String?
     let balanceCents: Int?
     let dueShort: String?
+    /// Where the case stands, one line ("Ready for you"); nil from a server that does not send it.
+    let status: String?
     let href: String
     var id: String { code }
 }

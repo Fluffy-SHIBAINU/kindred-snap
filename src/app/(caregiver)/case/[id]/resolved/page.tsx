@@ -40,7 +40,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
         <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>
         {money && (
           <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-            <MoneyBlock amountCents={money.estimatedCents} kind="estimated" label="Estimated" />
+            <MoneyBlock amountCents={money.estimatedCents} kind="estimated" label="Possible" />
             {money.confirmed ? (
               <MoneyBlock amountCents={money.confirmed.cents} kind="confirmed" label={money.confirmed.label} badge={money.confirmed.badge} />
             ) : (
@@ -65,10 +65,10 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
             </form>
           </details>
         )}
+        <TalkToPerson code={r.code} />
       </CaseView>
       <ActionBar>
         <PrimaryAction href="/snap">Snap another bill</PrimaryAction>
-        <TalkToPerson code={r.code} />
       </ActionBar>
     </>
   );

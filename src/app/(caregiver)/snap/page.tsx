@@ -41,13 +41,13 @@ export default async function SnapPage({ searchParams }: Props) {
           <input type="hidden" name="demo" value="main" />
           <TextAction type="submit">Use the practice bill</TextAction>
         </form>
+        <TalkToPerson />
       </div>
       <ActionBar>
         <UploadForm action={createCaseFromUpload} bill capture className={PRIMARY_CLASS} pendingText="Reading the bill…">
           <CameraIcon />
           Take photo
         </UploadForm>
-        <TalkToPerson />
       </ActionBar>
     </>
   );
@@ -67,6 +67,7 @@ function Unreadable({ reason, demoOnly }: { reason: string; demoOnly: boolean })
         <p>Try again with the page flat on a table, in good light. Hold still.</p>
         <p>Nothing you&rsquo;ve done is lost.</p>
         {demoOnly && <DemoNotice>{PREVIEW_SENTENCE}</DemoNotice>}
+        <TalkToPerson />
       </div>
       <ActionBar>
         <UploadForm action={createCaseFromUpload} bill capture className={PRIMARY_CLASS} pendingText="Reading the bill…">
@@ -80,7 +81,6 @@ function Unreadable({ reason, demoOnly }: { reason: string; demoOnly: boolean })
           <input type="hidden" name="demo" value="main" />
           <TextAction type="submit">Use the practice bill</TextAction>
         </form>
-        <TalkToPerson />
       </ActionBar>
     </>
   );
