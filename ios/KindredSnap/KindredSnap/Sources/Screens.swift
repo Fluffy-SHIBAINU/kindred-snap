@@ -146,8 +146,9 @@ struct PhotoFrame: View {
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: Radius.card).fill(LinearGradient(colors: [Palette.accent.opacity(0.08), Palette.accent.opacity(0.02)], startPoint: .top, endPoint: .bottom)))
         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-        .overlay(alignment: .topLeading) { Corner().stroke(Palette.accent, style: StrokeStyle(lineWidth: 3, lineCap: .butt)).frame(width: 26, height: 26).padding(16) }
-        .overlay(alignment: .bottomTrailing) { Corner().stroke(Palette.accent, style: StrokeStyle(lineWidth: 3)).frame(width: 26, height: 26).rotationEffect(.degrees(180)).padding(16) }
+        // small and close to the edge, so the marks stay clear of the caption in the short frame
+        .overlay(alignment: .topLeading) { Corner().stroke(Palette.accent, style: StrokeStyle(lineWidth: 3, lineCap: .butt)).frame(width: 20, height: 20).padding(10) }
+        .overlay(alignment: .bottomTrailing) { Corner().stroke(Palette.accent, style: StrokeStyle(lineWidth: 3)).frame(width: 20, height: 20).rotationEffect(.degrees(180)).padding(10) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Camera view with a page guide")
         .accessibilityAddTraits(.isImage)
@@ -156,8 +157,8 @@ struct PhotoFrame: View {
     struct Corner: Shape {
         func path(in r: CGRect) -> Path {
             Path { p in
-                p.move(to: CGPoint(x: r.minX + 1.5, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX + 1.5, y: r.minY + 10))
-                p.addQuadCurve(to: CGPoint(x: r.minX + 10, y: r.minY + 1.5), control: CGPoint(x: r.minX + 1.5, y: r.minY + 1.5))
+                p.move(to: CGPoint(x: r.minX + 1.5, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX + 1.5, y: r.minY + 8))
+                p.addQuadCurve(to: CGPoint(x: r.minX + 8, y: r.minY + 1.5), control: CGPoint(x: r.minX + 1.5, y: r.minY + 1.5))
                 p.addLine(to: CGPoint(x: r.maxX, y: r.minY + 1.5))
             }
         }
