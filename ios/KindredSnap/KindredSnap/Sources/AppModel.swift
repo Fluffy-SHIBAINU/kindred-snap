@@ -33,9 +33,15 @@ final class AppModel {
 
     func goHome() { path = [] }
 
-    /// Opens a web path the server answered. `replace` swaps the current screen, as a redirect does on the web.
-    func open(_ webPath: String, replace: Bool = false) {
+    /// Opens a web path. `replace` swaps the current screen, as a redirect does on the web. Signed out, every path but
+    /// Home goes through sign-in first and opens after it, as src/proxy.ts does; closing sign-in leaves the reader where
+    /// they were. `gate: false` is for the Debug SNAP_OPEN hook only.
+    func open(_ webPath: String, replace: Bool = false, gate: Bool = true) {
         let route = Route.parse(webPath)
+        if gate, !signedIn, route != .home, route != .signIn {
+            Task { await gated { self.open(webPath, replace: replace, gate: false) } }
+            return
+        }
         switch route {
         case .home: path = []
         case .signIn: signedIn = false; generation += 1
@@ -45,6 +51,12 @@ final class AppModel {
     }
 
     func noteSignedOut() { signedIn = false }
+
+    /// A step the web keeps behind sign-in (See a case, Read the letter): sign in first when signed out, then the step.
+    func gated(_ step: @escaping () async -> Void) async {
+        if !signedIn { await signIn() }
+        if signedIn { await step() }
+    }
 
     func signIn() async {
         authError = nil
@@ -69,7 +81,7 @@ final class AppModel {
     }
 }
 
-/// Words the web does not have, listed in the PR for the owner's approval.
+/// Words the web does not have, approved by the owner on 2026-12-10 (PR #38).
 enum Copy {
     static let offline = "You're offline. Check the connection and try again."
     static let failed = "Something went wrong. Try again."

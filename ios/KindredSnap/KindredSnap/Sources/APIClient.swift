@@ -82,12 +82,12 @@ final class APIClient {
         try await post("/api/v1/sample", fields: [:], upload: nil)
     }
 
-    /// The practice bill PDF (GET /practice-bill), saved to a temporary file to share. Anything but a PDF is a failure.
+    /// The practice bill (GET /practice-bill, public, a PNG), saved to a temporary file to share. Anything but a PNG is a failure.
     func practiceBill() async throws -> URL {
         let (data, status) = try await send(URLRequest(url: url("/practice-bill")))
         try Self.check(status)
-        guard data.starts(with: Data("%PDF".utf8)) else { throw APIError.failed }
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("practice-bill.pdf")
+        guard data.starts(with: Data([0x89, 0x50, 0x4E, 0x47])) else { throw APIError.failed }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("kindred-snap-practice-bill.png")
         try data.write(to: file, options: .atomic)
         return file
     }

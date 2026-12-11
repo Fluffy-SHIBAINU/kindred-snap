@@ -5,6 +5,7 @@ import XCTest
 final class StubProtocol: URLProtocol {
     nonisolated(unsafe) static var reply: (Int, String) = (200, "{}")
     nonisolated(unsafe) static var failure: URLError?
+    nonisolated(unsafe) static var bytes: Data?
     nonisolated(unsafe) static var lastRequest: URLRequest?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -14,7 +15,7 @@ final class StubProtocol: URLProtocol {
         if let failure = Self.failure { client?.urlProtocol(self, didFailWithError: failure); return }
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.reply.0, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.reply.1.utf8))
+        client?.urlProtocol(self, didLoad: Self.bytes ?? Data(Self.reply.1.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
@@ -32,6 +33,7 @@ final class APIClientTests: XCTestCase {
     override func setUp() {
         StubProtocol.reply = (200, "{}")
         StubProtocol.failure = nil
+        StubProtocol.bytes = nil
         StubProtocol.lastRequest = nil
     }
 
@@ -130,6 +132,17 @@ final class APIClientTests: XCTestCase {
         token = nil
         _ = try? await client().home()
         XCTAssertNil(StubProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"))
+    }
+
+    func testPracticeBillIsAPNGSentWithoutASession() async throws {
+        token = nil
+        StubProtocol.bytes = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3])
+        let url = try await client().practiceBill()
+        XCTAssertEqual(url.lastPathComponent, "kindred-snap-practice-bill.png")
+        XCTAssertEqual(try Data(contentsOf: url), StubProtocol.bytes)
+        XCTAssertNil(StubProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"))
+        StubProtocol.bytes = Data("%PDF-1.7".utf8)
+        do { _ = try await client().practiceBill(); XCTFail("a PDF is not the practice bill") } catch { XCTAssertEqual(error as? APIError, .failed) }
     }
 
     func testCaseIdIsOneSegment() {

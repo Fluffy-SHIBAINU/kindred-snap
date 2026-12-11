@@ -69,10 +69,6 @@ struct SnapView: View {
     @State private var pendingText = ""
 
     var body: some View {
-        if !app.signedIn { SignedOutView() } else { content }
-    }
-
-    private var content: some View {
         Shell {
             pad {
                 FlowRow(step: 1)
@@ -608,7 +604,7 @@ struct AccountView: View {
                         CaseTileView(c: latest)
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("No case on this phone yet.").snapFont()
+                            Text("No case yet.").snapFont()
                             Button("Snap a bill") { app.open("/snap") }.buttonStyle(.primary)
                         }
                         .padding(20)

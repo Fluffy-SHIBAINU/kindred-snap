@@ -56,9 +56,7 @@ struct HomeView: View {
                     Text("Every finding shows the bill line it rests on, and the hospital's own assistance policy is quoted, not summarised.").snapFont().foregroundStyle(Palette.ink2)
                     VStack(spacing: 10) {
                         Button { app.open("/snap") } label: { Busy(label: "Snap a bill", icon: AnyView(CameraIcon(size: 22))) }.buttonStyle(.primary)
-                        Button {
-                            runner.run(app, pending: "") { try await app.api.sample() }
-                        } label: { Text("See a case") }
+                        Button { seeACase() } label: { Text("See a case") }
                             .buttonStyle(.secondary)
                             .disabled(runner.pending != nil)
                         Button { Task { await downloadPracticeBill() } } label: {
@@ -98,6 +96,7 @@ struct HomeView: View {
                 .padding(.vertical, 96)
             }
             .padding(.horizontal, 16)
+            GroundSection(r: r) { seeACase() }
             SiteFooter().padding(.horizontal, 16)
         }
         .background(HomeGround().ignoresSafeArea())
@@ -122,10 +121,17 @@ struct HomeView: View {
         s.replacingOccurrences(of: #" \(\d{4}-\d{2}-\d{2}\)$"#, with: "", options: .regularExpression)
     }
 
-    /// GET /practice-bill with the session, saved to a temporary file and offered to the share sheet.
+    /// "See a case" and "Read the letter" both go to /sample on the web, behind sign-in.
+    private func seeACase() {
+        Task { await app.gated { runner.run(app, pending: "") { try await app.api.sample() } } }
+    }
+
+    /// GET /practice-bill, public as on the web (owner, 2026-12-10): saved to a temporary file and offered to the share
+    /// sheet, where the reader saves it, as the web's download link saves the file.
     private func downloadPracticeBill() async {
-        guard app.signedIn else { await app.signIn(); return }
-        if let url = try? await app.api.practiceBill() { share = url }
+        do { share = try await app.api.practiceBill() } catch let e as APIError {
+            runner.message = e == .offline ? Copy.offline : Copy.failed
+        } catch { runner.message = Copy.failed }
     }
 }
 
@@ -231,3 +237,57 @@ struct ShareSheet: UIViewControllerRepresentable {
 }
 
 extension URL: @retroactive Identifiable { public var id: String { absoluteString } }
+
+/// Home's "One System, Three Grounds" (GroundCard.tsx): the same card on white paper, the green ground and night, and
+/// "Read the letter", which goes where "See a case" goes.
+struct GroundSection: View {
+    let r: HomeData.Preview
+    let readTheLetter: () -> Void
+    @State private var i = 0
+
+    private struct Ground { let name: String; let bg: Color; let ink: Color; let btnBg: Color; let btnInk: Color }
+    private static let grounds = [
+        Ground(name: "White paper", bg: .white, ink: Palette.ink, btnBg: Palette.accent, btnInk: Palette.ink),
+        Ground(name: "Green ground", bg: Palette.green, ink: Palette.ink, btnBg: Palette.paper, btnInk: Palette.ink),
+        Ground(name: "Night", bg: Palette.ink, ink: Palette.paper, btnBg: Palette.sun, btnInk: Palette.ink),
+    ]
+
+    var body: some View {
+        let g = Self.grounds[i]
+        let amount = Money.usd(r.billLine.chargeCents)
+        VStack(alignment: .leading, spacing: 64) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("One System, Three Grounds").snapFont(.display, .xxxl, weight: 500, tracking: -0.018).accessibilityAddTraits(.isHeader)
+                Text("The same screen on white paper, the green ground and night. Press to change.").snapFont()
+                Button("Change the ground") { i = (i + 1) % Self.grounds.count }
+                    .buttonStyle(.secondary).fixedSize().frame(minWidth: 208, alignment: .leading)
+                Text("Ground: \(g.name)").snapFont().foregroundStyle(Palette.muted)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+            VStack(alignment: .leading, spacing: 16) {
+                RichText(rich: .text("A \(amount) Line Medicare Says the Patient Does Not Owe"), base: .display, size: .xl, weight: 500, color: g.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Clipping(line: "\(r.billLine.n) \(r.billLine.code) \(r.billLine.description)", amount: amount,
+                         source: .text("Bill, line \(r.billLine.n), statement dated \(r.statementDate)"), tone: .ink, inkColor: g.ink)
+                Button(action: readTheLetter) {
+                    Text("Read the letter").snapFont(.body, .md, weight: 600).foregroundStyle(g.btnInk)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background(Capsule().fill(g.btnBg))
+                }
+                .buttonStyle(GroundButton())
+            }
+            .padding(24)
+            .background(RoundedRectangle(cornerRadius: Radius.card).fill(g.bg).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(g.ink.opacity(0.25)))
+            .animation(.easeInOut(duration: 0.22), value: i)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 96)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.paper2)
+    }
+}
+
+private struct GroundButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.modifier(Press(pressed: configuration.isPressed)) }
+}

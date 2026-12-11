@@ -8,12 +8,16 @@ final class ScreensUITests: XCTestCase {
         app.launchEnvironment["SNAP_OPEN"] = path
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)[text].firstMatch.waitForExistence(timeout: 60), "\(name): \(text)")
+        save(name)
+        app.terminate()
+    }
+
+    private func save(_ name: String) {
         sleep(1)
         let png = XCUIScreen.main.screenshot().pngRepresentation
         if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
             try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
         }
-        app.terminate()
     }
 
     func testScreens() throws {
@@ -30,6 +34,20 @@ final class ScreensUITests: XCTestCase {
         if let match = ProcessInfo.processInfo.environment["NODISC_ID"] {
             open("/case/\(match)/result", until: "This Bill Matches Medicare", name: "05c-result-matches")
         }
+        // Home's ground section, below the fold: change the ground once, as a reader would
+        let home = XCUIApplication()
+        home.launchEnvironment["SNAP_OPEN"] = "/"
+        home.launch()
+        let change = home.buttons["Change the ground"]
+        XCTAssertTrue(home.buttons["Snap a bill"].firstMatch.waitForExistence(timeout: 60))
+        for _ in 0..<12 where !change.isHittable { home.swipeUp() }
+        XCTAssertTrue(change.isHittable, "Change the ground")
+        home.swipeUp(velocity: .slow)
+        XCTAssertTrue(home.buttons["Read the letter"].firstMatch.exists)
+        save("01b-home-ground")
+        change.tap()
+        XCTAssertTrue(home.descendants(matching: .any)["Ground: Green ground"].firstMatch.waitForExistence(timeout: 5))
+        home.terminate()
         open("/snap?unreadable=The%20photo%20is%20too%20dark%20or%20blurred%20to%20read.", until: "The photo stays on this phone.", name: "02b-unreadable")
     }
 }

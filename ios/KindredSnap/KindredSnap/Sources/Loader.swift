@@ -84,23 +84,29 @@ struct ErrorView: View {
     }
 }
 
-/// A case screen when there is no session: the web sends the reader to Google sign-in and back.
+/// A screen with no session: as on the web, straight to Google sign-in and back to this screen. Closing sign-in goes
+/// back to Home; a sign-in that failed says so and offers to try again.
 struct SignedOutView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Shell {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Sign In").h1()
-                Text("Sign in with Google to start a case or open one of yours.").snapFont()
-                if let e = app.authError { Tray(text: e) }
-            }
-            .padding(.horizontal, 24).padding(.bottom, 16)
-        } bar: {
-            ActionBar {
-                Button("Sign in with Google") { Task { await app.signIn() } }.buttonStyle(.primary)
+        Group {
+            if let e = app.authError {
+                Shell {
+                    Tray(text: e).padding(.horizontal, 24).padding(.bottom, 16)
+                } bar: {
+                    ActionBar { Button("Try again") { Task { await signIn() } }.buttonStyle(.primary) }
+                }
+            } else {
+                LoadingView()
             }
         }
+        .task { await signIn() }
+    }
+
+    private func signIn() async {
+        await app.signIn()
+        if !app.signedIn, app.authError == nil { app.goHome() }
     }
 }
 
@@ -120,8 +126,9 @@ final class ActionRunner {
             do {
                 if let next = try await call() { app.open(next, replace: replace) } else { await reload?() }
             } catch APIError.unauthenticated {
+                // as the web's server actions do: to sign-in, then back to this screen
                 app.noteSignedOut()
-                app.generation += 1
+                await app.signIn()
             } catch let e as APIError {
                 message = e == .offline ? Copy.offline : e == .tooLarge ? Copy.tooLarge : Copy.failed
             } catch {

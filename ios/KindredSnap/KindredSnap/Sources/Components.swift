@@ -353,31 +353,35 @@ struct MoneyBlock: View {
 
 /// Clipping: a document line and its figure, with where it came from.
 struct Clipping: View {
-    enum Tone { case plain, flag, clear }
+    /// ink: follows a ground card's own colour (`inkColor`), as the web's "ink" tone does.
+    enum Tone { case plain, flag, clear, ink }
     let line: String
     var amount: String? = nil
     var source: Rich
     var tone: Tone = .plain
+    var inkColor: Color = Palette.ink
     var pulse = false
     var connect = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 14) {
-                Text(line).snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
+                Text(line).snapFont(.body, .sm, weight: 500).foregroundStyle(tone == .ink ? inkColor : Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
                 if let amount {
                     Text(amount).snapFont(.display, .xl, weight: 400).monospacedDigit()
-                        .foregroundStyle(tone == .clear ? Palette.greenInk : Palette.gold).fixedSize()
+                        .foregroundStyle(tone == .ink ? inkColor : tone == .clear ? Palette.greenInk : Palette.gold).fixedSize()
                 }
             }
-            RichText(rich: source, size: .sm, color: Palette.muted)
+            RichText(rich: source, size: .sm, color: tone == .ink ? inkColor : Palette.muted)
         }
         .padding(.vertical, 14)
         .padding(.leading, pulse || connect ? 32 : 16)
         .padding(.trailing, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.card).fill(tone == .flag ? Palette.paper3 : .white).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
-        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(tone == .flag ? Palette.accent.opacity(0.4) : Palette.rule))
+        .background {
+            if tone != .ink { RoundedRectangle(cornerRadius: Radius.card).fill(tone == .flag ? Palette.paper3 : .white).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4) }
+        }
+        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(tone == .ink ? inkColor.opacity(0.25) : tone == .flag ? Palette.accent.opacity(0.4) : Palette.rule))
         .overlay(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 if pulse { PulseDot().offset(x: 5, y: 16) }

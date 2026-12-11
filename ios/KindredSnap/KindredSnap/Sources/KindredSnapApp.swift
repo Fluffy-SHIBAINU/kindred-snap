@@ -15,7 +15,7 @@ struct KindredSnapApp: App {
                 .onOpenURL { url in if url.host == "signed-out" { app.generation += 1 } }
                 #if DEBUG
                 // UI tests only: open a screen by its web path (Debug builds; never in Release)
-                .task { if let path = ProcessInfo.processInfo.environment["SNAP_OPEN"] { app.open(path) } }
+                .task { if let path = ProcessInfo.processInfo.environment["SNAP_OPEN"] { app.open(path, gate: false) } }
                 #endif
         }
     }
