@@ -156,6 +156,8 @@ struct Header: View {
         .padding(.top, 16)
         .padding(.bottom, 8)
         .background(Palette.paper.ignoresSafeArea(edges: .top))
+        // the wordmark and Sign in/out share one line; past this size they broke mid-word ("Kindre / d Snap")
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 

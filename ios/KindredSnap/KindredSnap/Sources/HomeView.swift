@@ -45,6 +45,7 @@ struct HomeView: View {
                     }
                     .accessibilityLabel("Account")
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.top, 20)
 
                 VStack(alignment: .leading, spacing: 20) {
