@@ -112,6 +112,7 @@ struct Shell<Body: View, Bar: View>: View {
     @Environment(\.dynamicTypeSize) private var type
     @ViewBuilder let content: Body
     @ViewBuilder let bar: Bar
+    @State private var keyboard = false
 
     var body: some View {
         // At the accessibility text sizes a pinned bar would cover most of the screen; it scrolls with the page instead
@@ -125,8 +126,12 @@ struct Shell<Body: View, Bar: View>: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { Header() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if !inline { bar } }
+        // while the keyboard is up the bar steps aside, so the field being typed in is not covered (it was, on a small phone)
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !inline && !keyboard { bar } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
         .background(Palette.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }

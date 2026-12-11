@@ -222,6 +222,13 @@ struct IncomeView: View {
                 TalkToPerson(code: d.code)
             }
         }
+        .toolbar {
+            // the number pad has no return key: without this it cannot be closed to reach "Start the case"
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+            }
+        }
         .onAppear {
             guard !loaded else { return }
             loaded = true
