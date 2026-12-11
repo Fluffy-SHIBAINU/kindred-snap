@@ -26,11 +26,11 @@ export default async function IncomePage({ params, searchParams }: Props) {
 
   return (
     <>
-      <div className="flex flex-col px-6 pb-4">
+      <div data-enter className="flex flex-col px-6 pb-4">
         <FreshOnReturn />
         <FlowRow step={flowStep("income")} />
         <h1 className="my-1">Your Income</h1>
-        <p role="status" className={"mt-1 text-sm" + (error ? "" : " hidden")}>
+        <p role="status" className={"status-in mt-1 text-sm" + (error ? "" : " hidden")}>
           {error ?? ""}
         </p>
         <Field

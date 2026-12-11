@@ -46,10 +46,10 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <div className="flex flex-col gap-3 px-6 pb-2">
+      <div data-enter className="flex flex-col gap-3 px-6 pb-2">
         <FreshOnReturn />
         <FlowRow step={flowStep("result")} ready={r.ready} />
-        <div className="rise-once flex flex-col gap-3">
+        <div data-reveal className="flex flex-col gap-3">
         {body}
         {r.estimate && (
           <div className="rounded-card border border-rule bg-glass px-5 py-5">

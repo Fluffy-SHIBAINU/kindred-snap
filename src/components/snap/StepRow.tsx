@@ -28,7 +28,7 @@ export function StepRow({ step, children }: Props) {
   return (
     <li className={"flex items-start gap-3.5 rounded-card px-4 py-2 " + ROW[step.status]} aria-current={step.status === "active" ? "step" : undefined}>
       <span className={"flex size-7 shrink-0 items-center justify-center rounded-pill " + ICON[step.status]}>
-        {step.status === "done" ? <CheckIcon /> : step.status === "active" ? <SpinnerIcon /> : null}
+        {step.status === "done" ? <span className="mark-in inline-flex"><CheckIcon /></span> : step.status === "active" ? <SpinnerIcon /> : null}
       </span>
       <div className="min-w-0 flex-1">
         <div className="font-medium">{step.title}</div>

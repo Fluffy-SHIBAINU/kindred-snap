@@ -89,7 +89,19 @@ Depth: `--shadow-card: 0 40px 80px -48px rgb(0 0 0 / 0.9)`. Cards are glass at a
 
 ## 7. Motion
 
-150–250ms, `transform` and `opacity` only, exponential ease-out, `prefers-reduced-motion` shows the end state. One authored moment in the app: when the simulated hospital response arrives, the "Confirmed" stamp lands (scale 1.06 → 1, 220ms) and the balance figure counts down once. Landing only: the particle field (dust in window light) drifts, pauses off screen, is still under reduced motion; the hero enters once on load. No scroll-jacked reveals, no card fade-ins.
+One set of values, the same on both sides: `--motion-*` in `src/app/tokens.css` on the web, `Motion` in `ios/KindredSnap/KindredSnap/Sources/Motion.swift` in the app. One curve, exponential out (`cubic-bezier(.16,1,.3,1)`), with no overshoot anywhere, and none ever on a bill, an amount or an eligibility result.
+
+| Token | Time | Use |
+| --- | --- | --- |
+| press | 90ms | a press going in (scale .97) |
+| quick | 160ms | a press letting go, hover, colour |
+| base | 240ms | a step finishing, a disclosure opening, a status or error line arriving, a mark landing |
+| enter | 320ms | a screen's content arriving, 60ms between items, the fourth item on arriving together |
+| reveal | 560ms | a result arriving, the one place weight helps |
+
+Rules. Interactive motion is 90–320ms. Nothing makes a person wait: the action bar never animates in, and a press works during any animation. Entrances run once, when a screen's content first appears, never on scroll and never on a refresh in place; on the web they are CSS only, so content shows without JavaScript. On the web, movement and entrances use `transform` and `opacity` only; a hover may also cross-fade colour. Focus rings appear at once, never faded in. The "Confirmed" stamp lands once (scale 1.06 → 1, 240ms). The flagged bill line's dot pulses three times, then stays still. In the app, a slow screen shows a still skeleton in its shape after 150ms. The step the person is on lights up as its screen arrives (scale .85 → 1, 240ms). Loops exist only while the app works (the reading scan line, the step spinner) and behind Home (the sun and clouds, long periods on the slow ambient curve); no other decoration loops. On the landing page the particle field drifts and pauses off screen. The app adds haptics at three moments: a result arriving, letters sent, and an action that failed.
+
+Reduce Motion (`prefers-reduced-motion` on the web, `accessibilityReduceMotion` in the app): every change is instant, or a short plain fade where something appears in the app; loops, drift and the particle field stand still. No scroll-jacked reveals.
 
 ## 8. Copy
 

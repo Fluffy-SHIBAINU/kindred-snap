@@ -4,14 +4,29 @@ import SwiftUI
 
 // MARK: Motion
 
-/// motion.css press: scale .97, 90ms in, 200ms out, cubic-bezier(.16,1,.3,1). Off with Reduce Motion.
+/// motion.css press: scale .97, in fast (Motion.press), out slower (Motion.quick). Off with Reduce Motion.
 struct Press: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduce
     let pressed: Bool
     func body(content: Content) -> some View {
         content
             .scaleEffect(pressed && !reduce ? 0.97 : 1)
-            .animation(reduce ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: pressed ? 0.09 : 0.2), value: pressed)
+            .animation(Motion.animation(pressed ? Motion.press : Motion.quick, reduce: reduce), value: pressed)
+    }
+}
+
+/// The press for a control drawn by hand (a link, a disclosure, the wordmark), which `.plain` leaves without one.
+struct PlainPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.modifier(Press(pressed: configuration.isPressed)) }
+}
+
+/// One haptic when a view first appears: a result arriving, letters sent, something that failed.
+struct HapticOnAppear: ViewModifier {
+    let feedback: SensoryFeedback
+    @State private var fired = false
+    init(_ feedback: SensoryFeedback) { self.feedback = feedback }
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(feedback, trigger: fired).onAppear { fired = true }
     }
 }
 
@@ -121,6 +136,8 @@ struct Shell<Body: View, Bar: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // a screen's content arrives once, as the web's [data-enter]; the bar is outside, so it never waits
+                    .modifier(RiseOnce())
                 if inline { bar }
                 SiteFooter().padding(.horizontal, 24)
             }
@@ -156,7 +173,7 @@ struct Header: View {
                 }
                 .frame(minHeight: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlainPress())
             .accessibilityLabel("Kindred Snap")
             Spacer(minLength: 0)
             AccountLink()
@@ -177,7 +194,7 @@ struct AccountLink: View {
         Button(app.signedIn ? "Sign out" : "Sign in") {
             Task { app.signedIn ? await app.signOut() : await app.signIn() }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlainPress())
         .snapFont(.body, .md, weight: 500)
         .underline()
         .foregroundStyle(Palette.ink)
@@ -245,6 +262,7 @@ struct FlowRow: View {
                         .frame(minWidth: 32, minHeight: 32)
                         .background(Capsule().fill(n == step ? Palette.accent : n < step ? Palette.green : .clear))
                         .overlay(Capsule().strokeBorder(n > step ? Palette.rule : .clear))
+                        .modifier(StepIn(current: n == step))
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -258,6 +276,7 @@ struct FlowRow: View {
 /// One row of the progress feed. The status word is already in the title (progress.ts).
 struct StepRow: View {
     let step: Step
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
         let sub = step.summary.isEmpty && step.status == .waiting ? "Next" : step.summary
@@ -267,6 +286,7 @@ struct StepRow: View {
                 Circle().strokeBorder(iconBorder)
                 switch step.status {
                 case .done: CheckGlyph().stroke(Palette.ink, style: .icon).frame(width: 16, height: 16)
+                        .transition(reduce ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                 case .active: Spinner()
                 default: EmptyView()
                 }
@@ -282,6 +302,8 @@ struct StepRow: View {
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: Radius.card).fill(rowFill).shadow(color: rowShadow, radius: 9, y: 4))
         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(rowBorder))
+        // a step finishing: its tray and mark change over Motion.base, or with a plain fade under Reduce Motion
+        .animation(Motion.animation(Motion.base, reduce: reduce, fade: true), value: step.status)
         .accessibilityElement(children: .combine)
     }
 
@@ -434,10 +456,11 @@ struct DueAlert: View {
 struct TalkToPerson: View {
     var code: String? = nil
     @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
         VStack(spacing: 4) {
-            Button { open.toggle() } label: {
+            Button { withAnimation(Motion.animation(Motion.base, reduce: reduce, fade: true)) { open.toggle() } } label: {
                 HStack {
                     Text("Talk to a person").snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
                     Spacer()
@@ -447,7 +470,7 @@ struct TalkToPerson: View {
                 .frame(minHeight: 56)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlainPress())
             .accessibilityValue(open ? "Expanded" : "Collapsed")
             if open {
                 VStack(alignment: .leading, spacing: 4) {
@@ -458,6 +481,7 @@ struct TalkToPerson: View {
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper2))
+                .transition(Motion.appear(reduce: reduce))
             }
         }
         .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass))
@@ -544,7 +568,7 @@ struct ReadingMarks: View {
             Rectangle().fill(tint).opacity(0.9).frame(height: 2)
                 .padding(.trailing, beside ? 44 : 72)
                 .offset(y: on ? 24 : 0)
-                .animation(reduce ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.9).repeatForever(autoreverses: false), value: on)
+                .animation(reduce ? nil : Motion.ease(0.9).repeatForever(autoreverses: false), value: on)
             HStack(spacing: 4) {
                 Circle().fill(tint).frame(width: 7, height: 7)
                 Rectangle().fill(tint).opacity(0.75).frame(width: 16, height: 2)
@@ -553,7 +577,7 @@ struct ReadingMarks: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .offset(y: 10)
             .opacity(reduce ? 1 : (on ? 1 : 0.45))
-            .animation(reduce ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.6).repeatForever(autoreverses: true), value: on)
+            .animation(reduce ? nil : Motion.ease(0.6).repeatForever(autoreverses: true), value: on)
         }
         .frame(width: beside ? 72 : nil, height: 28)
         .frame(maxWidth: beside ? 72 : .infinity)
@@ -563,18 +587,26 @@ struct ReadingMarks: View {
     }
 }
 
+/// The flagged line's dot: Motion.pulses pulses of 1.6 s, then still.
 struct PulseDot: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var on = false
+    @State private var dim = false
     var body: some View {
         Circle().fill(Palette.accent).frame(width: 7, height: 7)
-            .opacity(reduce ? 1 : (on ? 0.25 : 1))
-            .animation(reduce ? nil : .easeOut(duration: 1.6).repeatForever(autoreverses: false), value: on)
-            .onAppear { on = true }
+            .opacity(dim ? 0.25 : 1)
+            .task {
+                guard !reduce else { return }
+                for _ in 0..<Motion.pulses {
+                    withAnimation(Motion.ease(0.8)) { dim = true }
+                    try? await Task.sleep(for: .milliseconds(800))
+                    withAnimation(Motion.ease(0.8)) { dim = false }
+                    try? await Task.sleep(for: .milliseconds(800))
+                }
+            }
     }
 }
 
-/// A drawn mark when the paperwork is ready: scale .6 to 1 with a fade, 600ms.
+/// A drawn mark when the paperwork is ready: scale .6 to 1 with a fade over Motion.base.
 struct ReadyMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
@@ -583,20 +615,36 @@ struct ReadyMark: View {
             .frame(width: 24, height: 24)
             .scaleEffect(shown || reduce ? 1 : 0.6)
             .opacity(shown || reduce ? 1 : 0)
-            .onAppear { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.6)) { shown = true } }
+            .onAppear { withAnimation(Motion.ease(Motion.base)) { shown = true } }
             .accessibilityHidden(true)
     }
 }
 
-/// rise-once: opacity and an 8pt rise over 600ms, once.
+/// The step the person is on lights up as the screen arrives (.step-in): scale .85 to 1 over Motion.base.
+struct StepIn: ViewModifier {
+    let current: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        let still = !current || reduce || shown
+        content
+            .scaleEffect(still ? 1 : 0.85)
+            .opacity(still ? 1 : 0.4)
+            .onAppear { withAnimation(Motion.ease(Motion.base).delay(Motion.stagger)) { shown = true } }
+    }
+}
+
+/// The web's [data-enter] item: opacity and an 8pt rise, once, after `index` staggers. Already there under Reduce Motion.
 struct RiseOnce: ViewModifier {
+    var index = 0
+    var duration = Motion.enter
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
     func body(content: Content) -> some View {
         content
             .opacity(shown || reduce ? 1 : 0)
             .offset(y: shown || reduce ? 0 : 8)
-            .onAppear { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.6)) { shown = true } }
+            .onAppear { withAnimation(Motion.ease(duration).delay(Motion.delay(index))) { shown = true } }
     }
 }
 

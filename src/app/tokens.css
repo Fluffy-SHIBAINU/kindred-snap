@@ -72,15 +72,16 @@
   --space-2xl: 64px;
   --space-3xl: 96px;
   --space-4xl: 144px;
-  --dur-micro: 120ms;
-  --dur-short: 220ms;
-  --dur-long: 420ms;
-  --spring: cubic-bezier(.34,1.56,.64,1);
-  --out: cubic-bezier(.16,1,.3,1);
-  --dur-press: 200ms;
-  --dur-press-in: 90ms;
-  --dur-state: 600ms;
-  --dur-reveal: 900ms;
+  /* Motion: the one set every animation reads (motion.css). The app's Motion type (ios/.../Motion.swift) holds the same values.
+     Interactive motion is 90 to 320ms; only a result or letter arriving takes longer. No overshoot anywhere. */
+  --motion-press: 90ms;   /* a press going in */
+  --motion-quick: 160ms;  /* a press letting go, hover, colour, focus */
+  --motion-base: 240ms;   /* a step changing, a disclosure opening, a status line arriving */
+  --motion-enter: 320ms;  /* a screen or a list arriving */
+  --motion-reveal: 560ms; /* a result or a letter arriving: the one place weight helps */
+  --motion-stagger: 60ms; /* between the items of a list */
+  --motion-ease: cubic-bezier(.16,1,.3,1);     /* exponential out: fast start, soft landing */
+  --motion-ease-ambient: cubic-bezier(.65,0,.35,1); /* the slow drift behind Home */
   --container: 1440px;
   --gutter: 64px;
   --gap-columns: 32px;

@@ -69,11 +69,18 @@ describe("motion source", () => {
     const logic = readFileSync("src/lib/motion.ts", "utf8");
     expect(logic).not.toMatch(/setTimeout|setInterval|Date|performance/);
     const tokens = readFileSync("src/app/tokens.css", "utf8");
-    expect(tokens).toContain("--spring: cubic-bezier(.34,1.56,.64,1)");
-    expect(tokens).toContain("--out: cubic-bezier(.16,1,.3,1)");
-    expect(tokens).toContain("--dur-press: 200ms");
-    expect(tokens).toContain("--dur-state: 600ms");
-    expect(tokens).toContain("--dur-reveal: 900ms");
+    expect(tokens).toContain("--motion-ease: cubic-bezier(.16,1,.3,1)");
+    // no overshooting curve: nothing bounces, least of all a bill, an amount or an eligibility result
+    expect(tokens).not.toMatch(/cubic-bezier\([^)]*,\s*1\.\d/);
+    const ms = Object.fromEntries([...tokens.matchAll(/--motion-([a-z]+):\s*(\d+)ms/g)].map((m) => [m[1], Number(m[2])]));
+    expect(Object.keys(ms).sort()).toEqual(["base", "enter", "press", "quick", "reveal", "stagger"]);
+    for (const name of ["press", "quick", "base", "enter"]) expect(ms[name]).toBeLessThanOrEqual(400);
+    expect(ms.reveal).toBeLessThanOrEqual(600);
+  });
+
+  it("uses only the shared motion values", () => {
+    const motion = readFileSync("src/app/motion.css", "utf8");
+    expect(motion).not.toMatch(/--dur-|var\(--out\)|var\(--spring\)/);
   });
 
   it("removes animation and transform transitions when motion is reduced", () => {

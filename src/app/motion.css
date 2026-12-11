@@ -126,15 +126,23 @@
     to { opacity: 1; }
   }
   @keyframes pulse-dot {
-    0% { opacity: 1; }
-    100% { opacity: 0.25; }
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
   }
-  @keyframes ready-draw {
+  @keyframes mark-in {
     from { opacity: 0; transform: scale(0.6); }
     to { opacity: 1; transform: none; }
   }
-  @keyframes rise-once {
+  @keyframes enter {
     from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes stamp-land {
+    from { opacity: 0; transform: scale(1.06); }
     to { opacity: 1; transform: none; }
   }
   @keyframes sun-shimmer {
@@ -154,30 +162,69 @@
     to { transform: translateX(34vw); }
   }
 
-  .scan-line { animation: scan-travel var(--dur-reveal) var(--out) infinite; }
-  .pair-chip { animation: pair-pulse var(--dur-state) var(--out) infinite alternate; }
-  .pulse-dot { animation: pulse-dot 1.6s ease-out infinite; }
-  .ready-mark { animation: ready-draw var(--dur-state) var(--out) both; }
-  .rise-once { animation: rise-once var(--dur-state) var(--out) both; }
-  .home-sun { animation: sun-shimmer 7s ease-in-out infinite alternate; }
-  .home-cloud-a { animation: cloud-a 70s linear infinite alternate; }
-  .home-cloud-b { animation: cloud-b 85s linear infinite alternate; }
-  .home-cloud-c { animation: cloud-c 95s linear infinite alternate; }
+  /* Waiting marks: these loop only while the app is working and are gone when it stops. */
+  .scan-line { animation: scan-travel 900ms var(--motion-ease) infinite; }
+  .pair-chip { animation: pair-pulse 600ms var(--motion-ease) infinite alternate; }
+  /* The flagged line pulses three times to draw the eye, then stays still. */
+  .pulse-dot { animation: pulse-dot 1.6s var(--motion-ease) 3; }
+
+  @keyframes step-in {
+    from { opacity: 0.4; transform: scale(0.85); }
+    to { opacity: 1; transform: none; }
+  }
+  /* The step the person is on lights up as the screen arrives. */
+  .step-in { animation: step-in var(--motion-base) var(--motion-ease) var(--motion-stagger) backwards; }
+
+  /* A mark arriving: the drawn "ready" mark, a step's check. */
+  .ready-mark,
+  .mark-in { animation: mark-in var(--motion-base) var(--motion-ease) backwards; }
+
+  /* A screen's content arriving, item by item. CSS only, so it runs without JavaScript and does not replay when the
+     page refreshes in place. The action bar is never inside, so the next action never waits. */
+  .enter-once,
+  [data-enter] > * { animation: enter var(--motion-enter) var(--motion-ease) backwards; }
+  [data-enter] > :nth-child(2) { animation-delay: var(--motion-stagger); }
+  [data-enter] > :nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+  [data-enter] > :nth-child(n + 4) { animation-delay: calc(var(--motion-stagger) * 3); }
+  /* A result arriving: the same, slower. Translation and fade only, no overshoot on money or eligibility. */
+  [data-enter] > [data-reveal] { animation: none; }
+  [data-reveal] > * { animation: enter var(--motion-reveal) var(--motion-ease) backwards; }
+  [data-reveal] > :nth-child(2) { animation-delay: var(--motion-stagger); }
+  [data-reveal] > :nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+  [data-reveal] > :nth-child(n + 4) { animation-delay: calc(var(--motion-stagger) * 3); }
+
+  /* A disclosure opening, a status line or an error arriving. */
+  details[open] > :not(summary) { animation: enter var(--motion-base) var(--motion-ease) backwards; }
+  .disclosure-chevron { transition: transform var(--motion-base) var(--motion-ease); }
+  .status-in { animation: fade-in var(--motion-base) var(--motion-ease) backwards; }
+
+  /* The hospital's confirmation lands once (DESIGN.md §7). */
+  .stamp-land { animation: stamp-land var(--motion-base) var(--motion-ease) backwards; }
+
+  /* A skeleton shows only when a screen is slow to arrive, so a quick one does not flash. */
+  .skeleton-in { animation: fade-in var(--motion-base) var(--motion-ease) 150ms backwards; }
+
+  /* Ambient drift behind Home: long periods, the one slow curve. */
+  .home-sun { animation: sun-shimmer 7s var(--motion-ease-ambient) infinite alternate; }
+  .home-cloud-a { animation: cloud-a 70s var(--motion-ease-ambient) infinite alternate; }
+  .home-cloud-b { animation: cloud-b 85s var(--motion-ease-ambient) infinite alternate; }
+  .home-cloud-c { animation: cloud-c 95s var(--motion-ease-ambient) infinite alternate; }
 }
 
+/* Press and release: down fast, back slower. Hover lifts on pointers that hover. */
 @media (prefers-reduced-motion: no-preference) {
   :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)) {
     transition-property: transform;
-    transition-duration: var(--dur-press);
-    transition-timing-function: var(--out);
+    transition-duration: var(--motion-quick);
+    transition-timing-function: var(--motion-ease);
   }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :is(button, a[href], label.motion-lift):not(:disabled):not(:has(:disabled)) {
     transition-property: transform, color, background-color, border-color, box-shadow;
-    transition-duration: var(--dur-press);
-    transition-timing-function: var(--out);
+    transition-duration: var(--motion-quick);
+    transition-timing-function: var(--motion-ease);
   }
   :is(button, a[href], label.motion-lift):not(:disabled):not(:has(:disabled)):hover {
     transform: translateY(-2px);
@@ -187,7 +234,7 @@
 @media (prefers-reduced-motion: no-preference) {
   :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)):active {
     transform: scale(.97);
-    transition-duration: var(--dur-press-in);
+    transition-duration: var(--motion-press);
   }
 }
 

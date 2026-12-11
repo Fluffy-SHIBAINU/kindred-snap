@@ -15,7 +15,7 @@ export function FlowSteps({ step }: { step: 1 | 2 | 3 }) {
         // The outlined step's 1px border is inside the border box and adds 2px to the shrink-to-fit width.
         // Finished steps have no border, so they take that 2px as padding and keep the same outer box.
         const look = current
-          ? `${box} bg-accent px-2 text-accent-ink`
+          ? `${box} step-in bg-accent px-2 text-accent-ink`
           : n < step
             ? `${box} bg-green px-[calc(0.5rem+1px)] text-ink`
             : `${box} border border-line px-2 text-ink`;

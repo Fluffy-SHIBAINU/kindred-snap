@@ -56,8 +56,16 @@ private func pad(@ViewBuilder _ content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 16) { content() }.padding(.horizontal, 24).padding(.bottom, 16)
 }
 
+/// A failed action's line: it fades in with an error haptic.
 private func status(_ message: String?) -> some View {
-    Group { if let message { Text(message).snapFont(.body, .sm).foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading) } }
+    Group {
+        if let message {
+            Text(message).snapFont(.body, .sm).foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
+                .transition(.opacity)
+                .modifier(HapticOnAppear(.error))
+        }
+    }
+    .animation(Motion.ease(Motion.base), value: message)
 }
 
 // MARK: M01 Snap and E01 Unreadable
@@ -182,7 +190,7 @@ struct IncomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 FlowRow(step: 2)
                 Text("Your Income").h1().padding(.vertical, 4)
-                if let e = d.error { Text(e).snapFont(.body, .sm).padding(.top, 4) }
+                if let e = d.error { Text(e).snapFont(.body, .sm).padding(.top, 4).modifier(HapticOnAppear(.error)) }
                 FieldView(label: "\(d.firstName)\u{2019}s yearly household income, about", text: $income, help: "Social Security plus pension. A close guess is fine.", numeric: true)
                     .padding(.top, 4)
                 Menu {
@@ -266,7 +274,7 @@ struct WorkingView: View {
     }
 
     private var feed: some View {
-        VStack(spacing: 8) { ForEach(w.steps) { StepRow(step: $0) } }
+        VStack(spacing: 8) { ForEach(Array(w.steps.enumerated()), id: \.element.id) { i, s in StepRow(step: s).modifier(RiseOnce(index: i)) } }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Five steps")
     }
@@ -386,6 +394,7 @@ struct ResultView: View {
     let query: String
     @State private var runner = ActionRunner()
     @State private var lettersOpen = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
         Shell {
@@ -401,10 +410,10 @@ struct ResultView: View {
                     }
                     if !r.letters.isEmpty {
                         Text("One tap sends \(r.letters.count == 1 ? "the letter" : "both letters") to \(r.hospitalName).").small()
-                        Button { lettersOpen.toggle() } label: {
+                        Button { withAnimation(Motion.animation(Motion.base, reduce: reduce, fade: true)) { lettersOpen.toggle() } } label: {
                             Text("Show the letters first").snapFont(.body, .md, weight: 500).underline().foregroundStyle(Palette.gold).frame(maxWidth: .infinity, minHeight: 48)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PlainPress())
                         .accessibilityValue(lettersOpen ? "Expanded" : "Collapsed")
                         if lettersOpen {
                             ForEach(r.letters) { a in
@@ -415,6 +424,7 @@ struct ResultView: View {
                                 .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                                 .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
                                 .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+                                .transition(Motion.appear(reduce: reduce))
                             }
                         }
                     } else {
@@ -425,7 +435,8 @@ struct ResultView: View {
                     }
                     status(runner.message)
                 }
-                .modifier(RiseOnce())
+                .modifier(RiseOnce(duration: Motion.reveal))
+                .modifier(HapticOnAppear(.success))
             }
             .padding(.horizontal, 24).padding(.bottom, 8)
         } bar: {
@@ -503,10 +514,11 @@ struct DoneView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(d.answered ? "\(d.hospitalName) Answered" : "Done! You Will Hear Back in 2 to 4 Weeks").h1()
                 VStack(spacing: 8) {
-                    ForEach(d.sent) { a in StepRow(step: Step(key: a.id, title: a.title, status: .done, summary: a.summary)) }
+                    ForEach(Array(d.sent.enumerated()), id: \.element.id) { i, a in StepRow(step: Step(key: a.id, title: a.title, status: .done, summary: a.summary)).modifier(RiseOnce(index: i)) }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Sent: \(d.sent.count), with your OK")
+                .modifier(HapticOnAppear(.success))
                 DemoNotice()
                 if d.answered {
                     RichText(rich: .text("Their letter arrived \(d.letterReceived ?? ""). Your case code: ") + .mono(d.code) + .text("."))
@@ -541,6 +553,7 @@ struct ResolvedView: View {
     let query: String
     let reload: () async -> Void
     @State private var deleteOpen = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var runner = ActionRunner()
 
     var body: some View {
@@ -567,7 +580,7 @@ struct ResolvedView: View {
                     }
                 }
                 if r.canDelete {
-                    Button { deleteOpen.toggle() } label: { Text("Delete documents, findings and responses") }
+                    Button { withAnimation(Motion.animation(Motion.base, reduce: reduce, fade: true)) { deleteOpen.toggle() } } label: { Text("Delete documents, findings and responses") }
                         .buttonStyle(.textAction)
                         .accessibilityValue(deleteOpen ? "Expanded" : "Collapsed")
                     if deleteOpen {
@@ -581,10 +594,11 @@ struct ResolvedView: View {
                                     .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(Palette.ink))
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).modifier(Press(pressed: false)).disabled(runner.pending != nil)
+                            .buttonStyle(PlainPress()).disabled(runner.pending != nil)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper2))
+                        .transition(Motion.appear(reduce: reduce))
                     }
                 }
                 status(runner.message)
