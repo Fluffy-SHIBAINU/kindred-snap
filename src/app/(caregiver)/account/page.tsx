@@ -3,6 +3,7 @@ import { CaseTile } from "@/components/snap/CaseTile";
 import { Field } from "@/components/snap/Field";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
+import { SubmitButton } from "@/components/snap/SubmitButton";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
 import { accountScreen, profileScreen } from "@/lib/server/screens";
 import { saveProfile } from "./actions";
@@ -37,9 +38,7 @@ export default async function AccountPage({ searchParams }: Props = {}) {
           <p className="break-all">{profile.email}</p>
         </div>
         <Field id="name" name="name" label="Your name" defaultValue={profile.name ?? ""} autoComplete="name" />
-        <button type="submit" className={SECONDARY_CLASS}>
-          Save
-        </button>
+        <SubmitButton className={SECONDARY_CLASS}>Save</SubmitButton>
         <p role="status" className="text-sm">
           {profile.message ?? ""}
         </p>

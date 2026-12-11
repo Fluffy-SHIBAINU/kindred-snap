@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { SubmitButton } from "./SubmitButton";
 
 /** Exported so a file-upload label (UploadForm) can be the screen's primary control. */
 export const PRIMARY_CLASS =
@@ -11,5 +12,5 @@ type Props = { href?: string; children: ReactNode } & Omit<ButtonHTMLAttributes<
 /** The one primary action of a caregiver screen (DESIGN.md §6): an <a> when `href` is given, else a submit button. */
 export function PrimaryAction({ href, children, ...rest }: Props) {
   if (href) return <Link href={href} className={PRIMARY_CLASS}>{children}</Link>;
-  return <button type="submit" className={PRIMARY_CLASS} {...rest}>{children}</button>;
+  return <SubmitButton className={PRIMARY_CLASS} {...rest}>{children}</SubmitButton>;
 }

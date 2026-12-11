@@ -3,6 +3,7 @@ import { Field } from "@/components/snap/Field";
 import { FlowRow } from "@/components/snap/FlowSteps";
 import { DocumentIcon } from "@/components/snap/icons";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
+import { FormPending } from "@/components/snap/SubmitButton";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TILE_CLASS } from "@/components/snap/classes";
 import { UploadForm } from "@/components/snap/UploadForm";
@@ -57,6 +58,7 @@ export default async function IncomePage({ params, searchParams }: Props) {
         </p>
         <form id="income-form" className="mt-1" action={setIncomeAndStart}>
           <input type="hidden" name="caseId" value={id} />
+          <FormPending />
         </form>
       </div>
       <ActionBar>

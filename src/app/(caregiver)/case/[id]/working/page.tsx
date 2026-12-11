@@ -9,7 +9,7 @@ import { ReadingMarks } from "@/components/snap/ReadingMarks";
 import { PRIMARY_CLASS, PrimaryAction } from "@/components/snap/PrimaryAction";
 import { StepRow } from "@/components/snap/StepRow";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
-import { TextAction, TEXT_CLASS } from "@/components/snap/TextAction";
+import { TextAction } from "@/components/snap/TextAction";
 import { UploadForm } from "@/components/snap/UploadForm";
 import { formatUsd } from "@/lib/money";
 import { workingScreen } from "@/lib/server/screens";
@@ -145,7 +145,7 @@ function ConnectorUnavailable({ w, feed, notice }: VariantProps) {
         </UploadForm>
         <form action={retryMedicare}>
           <input type="hidden" name="caseId" value={w.id} />
-          <button type="submit" className={TEXT_CLASS}>Wait and try later</button>
+          <TextAction type="submit">Wait and try later</TextAction>
         </form>
         <TalkToPerson code={w.code} />
       </ActionBar>

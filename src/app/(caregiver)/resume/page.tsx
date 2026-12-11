@@ -2,6 +2,7 @@ import { ActionBar } from "@/components/snap/ActionBar";
 import { CaseTile } from "@/components/snap/CaseTile";
 import { Field } from "@/components/snap/Field";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
+import { FormPending } from "@/components/snap/SubmitButton";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TextAction } from "@/components/snap/TextAction";
 import { resumeScreen } from "@/lib/server/screens";
@@ -33,6 +34,7 @@ export default async function ResumePage({ searchParams }: Props) {
         <p role="status" className="text-sm">
           {notFound ? "No case has that code. Check the letters and try again." : ""}
         </p>
+        <FormPending />
       </form>
       <ActionBar>
         <PrimaryAction form="resume-form">Open my case</PrimaryAction>

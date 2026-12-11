@@ -3,6 +3,7 @@ import { Clipping } from "@/components/snap/Clipping";
 import { DemoNotice, PREVIEW_SENTENCE } from "@/components/snap/DemoNotice";
 import { MoneyBlock } from "@/components/snap/MoneyBlock";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
+import { SubmitButton } from "@/components/snap/SubmitButton";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TEXT_CLASS } from "@/components/snap/TextAction";
 import { formatUsd } from "@/lib/money";
@@ -59,9 +60,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
             <form action={remove} className="mt-1 flex flex-col gap-3 rounded-card bg-paper-2 px-4 py-3">
               <p className="text-sm">{r.deleteText}</p>
               <p className="text-sm">It cannot be undone.</p>
-              <button type="submit" className="flex min-h-14 w-full items-center justify-center rounded-input border border-ink bg-transparent px-5 font-medium text-ink">
-                Delete them
-              </button>
+              <SubmitButton className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-input border border-ink bg-transparent px-5 font-medium text-ink">Delete them</SubmitButton>
             </form>
           </details>
         )}
