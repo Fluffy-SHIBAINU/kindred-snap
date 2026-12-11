@@ -84,12 +84,12 @@ describe("switches (criteria 11 and 13)", () => {
 
   it("criterion 13: live is refused without Supabase, without live keys and while the cleared list is empty", () => {
     const live = { ...ENV, PAYMENTS_SCAN: "live", PAYMENTS_CASE: "live", STRIPE_SECRET_KEY: "sk_live_x", STORE: "supabase" };
-    // the cleared hospital list does not exist yet: live is always refused in this step
+    // the cleared list (src/lib/cleared.ts) ships empty: live is always refused until the owner clears a sheet
     expect(paymentMode("fast_scan", live)).toMatchObject({ on: false, reason: "live mode needs a cleared hospital" });
     expect(paymentMode("case_review", live)).toMatchObject({ on: false, reason: "live mode needs a cleared hospital" });
-    expect(paymentMode("fast_scan", { ...live, STORE: "memory" }, ["000000"])).toMatchObject({ on: false, reason: "live mode needs STORE=supabase" });
-    expect(paymentMode("fast_scan", { ...live, STRIPE_SECRET_KEY: "sk_test_x" }, ["000000"])).toMatchObject({ on: false, reason: "live mode needs a Stripe live key" });
-    expect(paymentMode("fast_scan", live, ["000000"])).toMatchObject({ on: true, mode: "live" });
+    expect(paymentMode("fast_scan", { ...live, STORE: "memory" }, [{ ccn: "000000", version: 1 }])).toMatchObject({ on: false, reason: "live mode needs STORE=supabase" });
+    expect(paymentMode("fast_scan", { ...live, STRIPE_SECRET_KEY: "sk_test_x" }, [{ ccn: "000000", version: 1 }])).toMatchObject({ on: false, reason: "live mode needs a Stripe live key" });
+    expect(paymentMode("fast_scan", live, [{ ccn: "000000", version: 1 }])).toMatchObject({ on: true, mode: "live" });
   });
 
   it("criterion 11: with both switches off (or unset), no checkout is created and nothing is charged", async () => {
