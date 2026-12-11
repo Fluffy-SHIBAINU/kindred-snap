@@ -18,7 +18,7 @@ export default async function ResumePage({ searchParams }: Props) {
   const { notFound, cases } = await resumeScreen(await searchParams);
   return (
     <>
-      <form id="resume-form" action={resumeByCode} className="flex flex-col gap-4 px-6 pb-4">
+      <form id="resume-form" action={resumeByCode} data-enter className="flex flex-col gap-4 px-6 pb-4">
         <h1>Find Your Case</h1>
         {cases.length > 0 && (
           <ul className="flex flex-col gap-3">

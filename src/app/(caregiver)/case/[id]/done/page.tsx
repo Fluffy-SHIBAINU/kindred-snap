@@ -20,7 +20,7 @@ export default async function DonePage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <div className="flex flex-col gap-3 px-6 pb-2">
+      <div data-enter className="flex flex-col gap-3 px-6 pb-2">
         <h1>{answered ? `${d.hospitalName} Answered` : "Done! You Will Hear Back in 2 to 4 Weeks"}</h1>
         <ol aria-label={`Sent: ${d.sent.length}, with your OK`} className="m-0 flex list-none flex-col gap-2 p-0">
           {d.sent.map((a) => (

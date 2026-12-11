@@ -46,7 +46,7 @@ export default async function WorkingPage({ params, searchParams }: Props) {
   else {
     body = (
       <>
-        <div className="flex flex-col gap-4 px-6 pb-4">
+        <div data-enter className="flex flex-col gap-4 px-6 pb-4">
           <h1>We&rsquo;re On It</h1>
           <p>Nothing for you to do yet. This page updates on its own.</p>
           {w.readingBill ? <ReadingMarks /> : null}
@@ -94,7 +94,7 @@ type VariantProps = { w: Working; feed: ReactNode; notice: ReactNode };
 function NeedsNotice({ w, feed, notice }: VariantProps) {
   return (
     <>
-      <div className="flex flex-col gap-4 px-6 pb-4">
+      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
         <BillLine w={w} />
         <h1>To Check It, We Need Medicare&rsquo;s Notice.</h1>
         {notice}
@@ -123,7 +123,7 @@ function NeedsNotice({ w, feed, notice }: VariantProps) {
 function ConnectorUnavailable({ w, feed, notice }: VariantProps) {
   return (
     <>
-      <div className="flex flex-col gap-4 px-6 pb-4">
+      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
         <BillLine w={w} />
         <h1>Medicare Isn&rsquo;t Responding Right Now.</h1>
         {notice}
@@ -157,7 +157,7 @@ function ConnectorUnavailable({ w, feed, notice }: VariantProps) {
 function NeedsReview({ w }: { w: Working }) {
   return (
     <>
-      <div className="flex flex-col gap-4 px-6 pb-4">
+      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
         <h1>A Billing Specialist Is Checking This Bill.</h1>
         <p role="status">Waiting for a billing specialist</p>
         {w.review.map((f) => (

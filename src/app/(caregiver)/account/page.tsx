@@ -18,7 +18,7 @@ export default async function AccountPage({ searchParams }: Props = {}) {
   const [{ latest }, profile] = await Promise.all([accountScreen(), profileScreen((await searchParams) ?? {})]);
 
   return (
-    <div className="flex flex-col gap-4 px-6 pb-4">
+    <div data-enter className="flex flex-col gap-4 px-6 pb-4">
       <h1>Account</h1>
       {latest ? (
         <CaseTile c={latest} />

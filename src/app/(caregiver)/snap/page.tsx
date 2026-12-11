@@ -23,7 +23,7 @@ export default async function SnapPage({ searchParams }: Props) {
 
   return (
     <>
-      <div className="flex flex-col gap-4 px-6 pb-4">
+      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
         <FlowRow step={flowStep("upload")} />
         <h1>Take a Photo <em>of the Bill</em></h1>
         <p>Lay it flat, whole page in the box, good light.</p>
@@ -57,7 +57,7 @@ export default async function SnapPage({ searchParams }: Props) {
 function Unreadable({ reason, demoOnly }: { reason: string; demoOnly: boolean }) {
   return (
     <>
-      <div className="flex flex-col gap-4 px-6 pb-4">
+      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
         <FlowRow step={flowStep("upload")} />
         <h1>We Couldn&rsquo;t Read That Photo.</h1>
         <p>The numbers are too blurry to trust, so we won&rsquo;t use them.</p>

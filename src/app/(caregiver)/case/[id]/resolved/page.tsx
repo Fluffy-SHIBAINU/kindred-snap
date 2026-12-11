@@ -23,7 +23,7 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <div className="flex flex-col gap-3 px-6 pb-2">
+      <div data-enter className="flex flex-col gap-3 px-6 pb-2">
         <h1>{r.title}</h1>
         {deleted && (
           <p>{r.deletedText}</p>
