@@ -33,7 +33,16 @@ final class AppModel {
 
     func goHome() { path = [] }
 
-    /// Opens a web path. `replace` swaps the current screen, as a redirect does on the web. Signed out, every path but
+    /// One screen back, as the web's Back button goes, without the slide (the swipe back under Reduce Motion).
+    func back() {
+        guard !path.isEmpty else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { _ = path.removeLast() }
+    }
+
+    /// Opens a web path as a new screen, as a link or an action's answer adds one to the web's history, so a swipe back
+    /// lands where the browser's Back does. `replace` swaps the current screen, as a redirect does on the web. Signed out, every path but
     /// Home goes through sign-in first and opens after it, as src/proxy.ts does; closing sign-in leaves the reader where
     /// they were. `gate: false` is for the Debug SNAP_OPEN hook only.
     func open(_ webPath: String, replace: Bool = false, gate: Bool = true) {

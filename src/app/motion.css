@@ -79,6 +79,10 @@
   opacity: 0.7;
 }
 
+/* A disclosure's chevron points down when open. --turn is 0 (closed) to 1 (open); Springs.tsx moves it between. */
+.disclosure-chevron { rotate: calc(var(--turn, 0) * 180deg); }
+details[open] > summary .disclosure-chevron { --turn: 1; }
+
 .ready-mark {
   width: 24px;
   height: 24px;
@@ -173,33 +177,42 @@
     to { opacity: 1; transform: none; }
   }
   /* The step the person is on lights up as the screen arrives. */
-  .step-in { animation: step-in var(--motion-base) var(--motion-ease) var(--motion-stagger) backwards; }
+  .step-in { animation: step-in var(--spring-settle-time) var(--spring-settle-curve) var(--motion-stagger) backwards; }
 
   /* A mark arriving: the drawn "ready" mark, a step's check. */
   .ready-mark,
-  .mark-in { animation: mark-in var(--motion-base) var(--motion-ease) backwards; }
+  .mark-in { animation: mark-in var(--spring-settle-time) var(--spring-settle-curve) backwards; }
 
-  /* A screen's content arriving, item by item. CSS only, so it runs without JavaScript and does not replay when the
-     page refreshes in place. The action bar is never inside, so the next action never waits. */
+  /* A screen's content arriving, item by item, on a spring. CSS only, so it runs without JavaScript and does not replay
+     when the page refreshes in place. The action bar is never inside, so the next action never waits. */
   .enter-once,
-  [data-enter] > * { animation: enter var(--motion-enter) var(--motion-ease) backwards; }
+  [data-enter] > * { animation: enter var(--spring-settle-time) var(--spring-settle-curve) backwards; }
   [data-enter] > :nth-child(2) { animation-delay: var(--motion-stagger); }
   [data-enter] > :nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
   [data-enter] > :nth-child(n + 4) { animation-delay: calc(var(--motion-stagger) * 3); }
-  /* A result arriving: the same, slower. Translation and fade only, no overshoot on money or eligibility. */
+  /* A result arriving: the same, slower. Translation and fade only: the spring's settle is a fraction of a pixel of the
+     rise, never the money or the eligibility itself. */
   [data-enter] > [data-reveal] { animation: none; }
-  [data-reveal] > * { animation: enter var(--motion-reveal) var(--motion-ease) backwards; }
+  [data-reveal] > * { animation: enter var(--spring-reveal-time) var(--spring-reveal-curve) backwards; }
   [data-reveal] > :nth-child(2) { animation-delay: var(--motion-stagger); }
   [data-reveal] > :nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
   [data-reveal] > :nth-child(n + 4) { animation-delay: calc(var(--motion-stagger) * 3); }
 
   /* A disclosure opening, a status line or an error arriving. */
-  details[open] > :not(summary) { animation: enter var(--motion-base) var(--motion-ease) backwards; }
-  .disclosure-chevron { transition: transform var(--motion-base) var(--motion-ease); }
+  details[open] > :not(summary) { animation: enter var(--spring-settle-time) var(--spring-settle-curve) backwards; }
+  /* Without JavaScript the chevron turns on the CSS spring; with it (data-springs), Springs.tsx turns it so a second tap
+     carries on from where the first one is. */
+  :root:not([data-springs]) .disclosure-chevron { transition: rotate var(--spring-settle-time) var(--spring-settle-curve); }
   .status-in { animation: fade-in var(--motion-base) var(--motion-ease) backwards; }
 
+  /* A case tile growing into the case it opens (CaseTile.tsx), on the settle spring. */
+  ::view-transition-group(.case-open) {
+    animation-duration: var(--spring-settle-time);
+    animation-timing-function: var(--spring-settle-curve);
+  }
+
   /* The hospital's confirmation lands once (DESIGN.md §7). */
-  .stamp-land { animation: stamp-land var(--motion-base) var(--motion-ease) backwards; }
+  .stamp-land { animation: stamp-land var(--spring-settle-time) var(--spring-settle-curve) backwards; }
 
   /* A skeleton shows only when a screen is slow to arrive, so a quick one does not flash. */
   .skeleton-in { animation: fade-in var(--motion-base) var(--motion-ease) 150ms backwards; }
@@ -211,12 +224,14 @@
   .home-cloud-c { animation: cloud-c 95s var(--motion-ease-ambient) infinite alternate; }
 }
 
-/* Press and release: down fast, back slower. Hover lifts on pointers that hover. */
+/* Press and release: down on the press spring, back on the release spring. With JavaScript (data-springs, set by Springs.tsx once Motion has loaded)
+   both move on springs that a new press picks up mid-way; without it, the CSS :active press below. Hover lifts on
+   pointers that hover. */
 @media (prefers-reduced-motion: no-preference) {
   :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)) {
     transition-property: transform;
-    transition-duration: var(--motion-quick);
-    transition-timing-function: var(--motion-ease);
+    transition-duration: var(--spring-release-time);
+    transition-timing-function: var(--spring-release-curve);
   }
 }
 
@@ -232,13 +247,20 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)):active {
+  :root:not([data-springs]) :is(button, a[href], label.motion-lift, summary):not(:disabled):not(:has(:disabled)):active {
     transform: scale(.97);
-    transition-duration: var(--motion-press);
+    transition-duration: var(--spring-press-time);
+    transition-timing-function: var(--spring-press-curve);
   }
+  :root[data-springs] :is(button, a[href], label.motion-lift, summary) { scale: var(--press, 1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   *:not(.keep-motion),
   *:not(.keep-motion)::before,
   *:not(.keep-motion)::after {

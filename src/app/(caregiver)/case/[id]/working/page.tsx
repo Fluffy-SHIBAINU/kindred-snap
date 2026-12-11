@@ -14,6 +14,7 @@ import { UploadForm } from "@/components/snap/UploadForm";
 import { formatUsd } from "@/lib/money";
 import { workingScreen } from "@/lib/server/screens";
 import { addNoticeAndResume, retryMedicare } from "./actions";
+import { CaseView } from "@/components/snap/CaseTile";
 
 /** A notice photo resumes the investigation inside the request. */
 export const maxDuration = 60;
@@ -46,7 +47,7 @@ export default async function WorkingPage({ params, searchParams }: Props) {
   else {
     body = (
       <>
-        <div data-enter className="flex flex-col gap-4 px-6 pb-4">
+        <CaseView id={id} className="flex flex-col gap-4 px-6 pb-4">
           <h1>We&rsquo;re On It</h1>
           <p>Nothing for you to do yet. This page updates on its own.</p>
           {w.readingBill ? <ReadingMarks /> : null}
@@ -57,7 +58,7 @@ export default async function WorkingPage({ params, searchParams }: Props) {
             </DueAlert>
           )}
           {feed}
-        </div>
+        </CaseView>
         <ActionBar>
           <TalkToPerson code={w.code} />
           {w.resultHref && <TextAction href={w.resultHref}>Preview the result</TextAction>}
@@ -94,7 +95,7 @@ type VariantProps = { w: Working; feed: ReactNode; notice: ReactNode };
 function NeedsNotice({ w, feed, notice }: VariantProps) {
   return (
     <>
-      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
+      <CaseView id={w.id} className="flex flex-col gap-4 px-6 pb-4">
         <BillLine w={w} />
         <h1>To Check It, We Need Medicare&rsquo;s Notice.</h1>
         {notice}
@@ -103,7 +104,7 @@ function NeedsNotice({ w, feed, notice }: VariantProps) {
           Until we have it, we won&rsquo;t say whether {w.balanceCents != null && <span className="font-mono">{formatUsd(w.balanceCents)}</span>} is right. The notice comes
           by mail or from Medicare.gov.
         </p>
-      </div>
+      </CaseView>
       <ActionBar>
         <UploadForm action={addNoticeAndResume} capture hidden={{ caseId: w.id }} className={PRIMARY_CLASS} pendingText="Reading the notice and continuing…">
           <CameraIcon />
@@ -123,7 +124,7 @@ function NeedsNotice({ w, feed, notice }: VariantProps) {
 function ConnectorUnavailable({ w, feed, notice }: VariantProps) {
   return (
     <>
-      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
+      <CaseView id={w.id} className="flex flex-col gap-4 px-6 pb-4">
         <BillLine w={w} />
         <h1>Medicare Isn&rsquo;t Responding Right Now.</h1>
         {notice}
@@ -137,7 +138,7 @@ function ConnectorUnavailable({ w, feed, notice }: VariantProps) {
           and we continue now.
         </p>
         <p className="text-sm text-muted">Nothing has been sent. Nothing leaves without your OK.</p>
-      </div>
+      </CaseView>
       <ActionBar>
         <UploadForm action={addNoticeAndResume} capture hidden={{ caseId: w.id }} className={PRIMARY_CLASS} pendingText="Reading the notice and continuing…">
           <CameraIcon />
@@ -157,7 +158,7 @@ function ConnectorUnavailable({ w, feed, notice }: VariantProps) {
 function NeedsReview({ w }: { w: Working }) {
   return (
     <>
-      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
+      <CaseView id={w.id} className="flex flex-col gap-4 px-6 pb-4">
         <h1>A Billing Specialist Is Checking This Bill.</h1>
         <p role="status">Waiting for a billing specialist</p>
         {w.review.map((f) => (
@@ -170,7 +171,7 @@ function NeedsReview({ w }: { w: Working }) {
         ))}
         <p>This can be correct. A billing specialist will look before we ask {w.hospitalName} anything.</p>
         <p className="text-sm text-muted">Nothing has been sent. We&rsquo;ll tell you what they find, usually within 2 business days.</p>
-      </div>
+      </CaseView>
       <ActionBar>
         <PrimaryAction href={w.caseHref}>Back to my case</PrimaryAction>
         <TalkToPerson code={w.code} />

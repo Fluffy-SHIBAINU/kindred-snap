@@ -10,8 +10,9 @@ struct RootView: View {
         @Bindable var app = app
         NavigationStack(path: $app.path) {
             HomeView()
+                .background(SwipeBack { app.back() })
                 .navigationDestination(for: Route.self) { route in
-                    screen(route).toolbar(.hidden, for: .navigationBar)
+                    screen(route).toolbar(.hidden, for: .navigationBar).environment(\.screenRoute, route)
                 }
         }
         .tint(Palette.gold)
@@ -125,7 +126,7 @@ struct SnapView: View {
         }
         .uploadSheets($source) { upload in
             guard let upload else { runner.message = Copy.failed; return }
-            runner.run(app, pending: pendingText, replace: unreadable != nil) { try await app.api.createCase(upload) }
+            runner.run(app, pending: pendingText) { try await app.api.createCase(upload) }
         }
         .onChange(of: source) { _, s in if s == .photos || s == .files, pendingText.isEmpty { pendingText = "Reading the document…" } }
     }
@@ -137,7 +138,7 @@ struct SnapView: View {
 
     private func practice() {
         pendingText = ""
-        runner.run(app, pending: "", replace: unreadable != nil) { try await app.api.createCase(nil) }
+        runner.run(app, pending: "") { try await app.api.createCase(nil) }
     }
 }
 
@@ -218,7 +219,7 @@ struct IncomeView: View {
         } bar: {
             ActionBar {
                 Button {
-                    runner.run(app, pending: "start", replace: true) { try await app.api.act(d.id, "income", fields: ["income": income, "household": household], query: query) }
+                    runner.run(app, pending: "start") { try await app.api.act(d.id, "income", fields: ["income": income, "household": household], query: query) }
                 } label: {
                     HStack(spacing: 10) {
                         Text("Start the case")
@@ -244,7 +245,7 @@ struct IncomeView: View {
         }
         .uploadSheets($source) { upload in
             guard let upload else { runner.message = Copy.failed; return }
-            runner.run(app, pending: "Reading the document…", replace: true) { try await app.api.act(d.id, "income-document", upload: upload, query: query) }
+            runner.run(app, pending: "Reading the document…") { try await app.api.act(d.id, "income-document", upload: upload, query: query) }
         }
     }
 }
@@ -268,7 +269,7 @@ struct WorkingView: View {
             }
             .uploadSheets($source) { upload in
                 guard let upload else { runner.message = Copy.failed; return }
-                runner.run(app, pending: "Reading the notice and continuing…", replace: true, reload: reload) { try await app.api.act(w.id, "notice", upload: upload) }
+                runner.run(app, pending: "Reading the notice and continuing…", reload: reload) { try await app.api.act(w.id, "notice", upload: upload) }
             }
     }
 
@@ -300,7 +301,7 @@ struct WorkingView: View {
     }
 
     private func retryButton(_ label: String) -> some View {
-        Button(label) { runner.run(app, pending: "retry", replace: true, reload: reload) { try await app.api.act(w.id, "retry") } }
+        Button(label) { runner.run(app, pending: "retry", reload: reload) { try await app.api.act(w.id, "retry") } }
             .buttonStyle(.textAction).disabled(runner.pending != nil)
     }
 
@@ -356,7 +357,7 @@ struct WorkingView: View {
                 }
             } bar: {
                 ActionBar {
-                    Button("Back to my case") { app.open(w.caseHref, replace: true) }.buttonStyle(.primary)
+                    Button("Back to my case") { app.open(w.caseHref) }.buttonStyle(.primary)
                     TalkToPerson(code: w.code)
                 }
             }
@@ -409,11 +410,12 @@ struct ResultView: View {
                     }
                     if !r.letters.isEmpty {
                         Text("One tap sends \(r.letters.count == 1 ? "the letter" : "both letters") to \(r.hospitalName).").small()
-                        Button { withAnimation(Motion.animation(Motion.base, reduce: reduce, fade: true)) { lettersOpen.toggle() } } label: {
+                        Button { withAnimation(Motion.animation(Motion.settle, reduce: reduce, fade: true)) { lettersOpen.toggle() } } label: {
                             Text("Show the letters first").snapFont(.body, .md, weight: 500).underline().foregroundStyle(Palette.gold).frame(maxWidth: .infinity, minHeight: 48)
                         }
                         .buttonStyle(PlainPress())
                         .accessibilityValue(lettersOpen ? "Expanded" : "Collapsed")
+                        .sensoryFeedback(.selection, trigger: lettersOpen)
                         if lettersOpen {
                             ForEach(r.letters) { a in
                                 VStack(alignment: .leading, spacing: 8) {
@@ -434,7 +436,7 @@ struct ResultView: View {
                     }
                     status(runner.message)
                 }
-                .modifier(RiseOnce(duration: Motion.reveal))
+                .modifier(RiseOnce(spring: Motion.reveal))
                 .modifier(HapticOnAppear(.success))
             }
             .padding(.horizontal, 24).padding(.bottom, 8)
@@ -442,7 +444,7 @@ struct ResultView: View {
             ActionBar {
                 if !r.letters.isEmpty {
                     Button {
-                        runner.run(app, pending: "send", replace: true) { try await app.api.act(r.id, "send", query: query) }
+                        runner.run(app, pending: "send") { try await app.api.act(r.id, "send", query: query) }
                     } label: {
                         HStack(spacing: 10) {
                             Text(r.gapCents > 0 ? "Draft the letters and send" : "Check the help program")
@@ -462,7 +464,7 @@ struct ResultView: View {
     }
 
     private var closeButton: some View {
-        Button("Done for now") { runner.run(app, pending: "close", replace: true) { try await app.api.act(r.id, "close") } }.disabled(runner.pending != nil)
+        Button("Done for now") { runner.run(app, pending: "close") { try await app.api.act(r.id, "close") } }.disabled(runner.pending != nil)
     }
 
     @ViewBuilder private func discrepancy(_ d: ResultScreen.Discrepancy) -> some View {
@@ -579,9 +581,10 @@ struct ResolvedView: View {
                     }
                 }
                 if r.canDelete {
-                    Button { withAnimation(Motion.animation(Motion.base, reduce: reduce, fade: true)) { deleteOpen.toggle() } } label: { Text("Delete documents, findings and responses") }
+                    Button { withAnimation(Motion.animation(Motion.settle, reduce: reduce, fade: true)) { deleteOpen.toggle() } } label: { Text("Delete documents, findings and responses") }
                         .buttonStyle(.textAction)
                         .accessibilityValue(deleteOpen ? "Expanded" : "Collapsed")
+                        .sensoryFeedback(.selection, trigger: deleteOpen)
                     if deleteOpen {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(r.deleteText).snapFont(.body, .sm)
@@ -678,7 +681,7 @@ struct ProfileSection: View {
                 Text(verbatim: profile.email).snapFont().foregroundStyle(Palette.ink).accessibilityIdentifier("profile-email")
             }
             FieldView(label: "Your name", text: $name, words: true)
-            Button("Save") { runner.run(app, pending: "save", replace: true) { try await app.api.saveProfile(name: name) } }
+            Button("Save") { runner.run(app, pending: "save") { try await app.api.saveProfile(name: name) } }
                 .buttonStyle(.secondary).disabled(runner.pending != nil)
             status(runner.message ?? profile.message)
         }
@@ -704,7 +707,7 @@ struct ResumeView: View {
                 }
             } bar: {
                 ActionBar {
-                    Button("Open my case") { runner.run(app, pending: "open", replace: true) { try await app.api.resumeByCode(code) } }
+                    Button("Open my case") { runner.run(app, pending: "open") { try await app.api.resumeByCode(code) } }
                         .buttonStyle(.primary).disabled(runner.pending != nil)
                     Button("Start a new case instead") { app.open("/snap") }.buttonStyle(.textAction)
                     TalkToPerson()
