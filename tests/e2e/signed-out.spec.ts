@@ -10,6 +10,13 @@ test("Home shows, with Sign in", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2F");
 });
 
+test("Home shows its money as an estimate: no Confirmed label and no letter date (rule 4)", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Estimated", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Confirmed/)).toHaveCount(0);
+  await expect(page.getByText(/letter dated/)).toHaveCount(0);
+});
+
 test("the practice bill downloads without sign-in", async ({ request }) => {
   const res = await request.get("/practice-bill", { maxRedirects: 0 });
   expect(res.status()).toBe(200);

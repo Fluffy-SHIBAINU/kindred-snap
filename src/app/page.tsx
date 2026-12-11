@@ -110,7 +110,7 @@ export default function Landing() {
               <div className="flex min-w-0 flex-col gap-4 rounded-card border border-rule bg-glass p-6 shadow-card-lg backdrop-blur-[10px]">
                 <h3>Resolve It</h3>
                 <p className="max-w-[40ch]">You approve the letter before anything is sent, and the hospital&apos;s answer updates the case.</p>
-                <MoneyBlock amountCents={r.estimate.cents} kind="confirmed" note="Confirmed adjustment, letter dated 2026-11-21" />
+                <MoneyBlock amountCents={r.estimate.cents} kind="estimated" />
               </div>
             </div>
           </div>

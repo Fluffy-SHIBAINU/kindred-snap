@@ -89,7 +89,7 @@ struct HomeView: View {
                                 + .text(", a gap of ") + .figure(Money.usd(r.billLine.chargeCents)) + .text(": this one line."), size: .sm, color: Palette.ink2)
                         }
                         card(title: "Resolve It", text: "You approve the letter before anything is sent, and the hospital's answer updates the case.") {
-                            MoneyBlock(cents: r.estimate.cents, kind: .confirmed, note: "Confirmed adjustment, letter dated 2026-11-21")
+                            MoneyBlock(cents: r.estimate.cents, kind: .estimated)
                         }
                     }
                     .padding(.top, 32)
