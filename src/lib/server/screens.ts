@@ -31,6 +31,18 @@ export const INCOME_ERRORS: Record<string, string> = {
   household: "Enter how many people live in the home, from 1 to 20.",
   document: "We couldn't read an income figure from that document. Type the amount instead.",
 };
+/**
+ * The questions screen's error lines, one per question (approved wording W30 to W35). The key also says which field the
+ * line belongs to; "answers" (W35) has no field of its own, and any unknown key reads as it.
+ */
+export const QUESTION_ERRORS: Record<string, string> = {
+  income: INCOME_ERRORS.income, // W30
+  household: INCOME_ERRORS.household, // W31
+  state: "Choose the patient’s home state.", // W32
+  insurance: "Choose one answer.", // W33
+  balance: "Enter the balance as a number, like 1,250, or leave it empty.", // W34
+  answers: "Check your answers and try again.", // W35
+};
 const INCOME_ERROR_FALLBACK = "Something was missing. Check the fields and try again.";
 
 /** /case/[id]: the one screen the case's state calls for. Always redirects. */
@@ -277,9 +289,9 @@ export async function questionsScreen(id: string, sp: SearchParams) {
     insurance: i?.insurance ?? null,
     programs: i?.programs ?? [],
     balance: c.balanceCents != null ? (c.balanceCents / 100).toLocaleString("en-US") : "",
-    // only income and household size have approved lines (W30, W31); any other error travels as its key alone
-    errorKey: error,
-    error: error === "income" || error === "household" ? INCOME_ERRORS[error] : null,
+    // the key names the field the line belongs to; an unknown key is "answers" (W35)
+    errorKey: error ? (error in QUESTION_ERRORS ? error : "answers") : null,
+    error: error ? (QUESTION_ERRORS[error] ?? QUESTION_ERRORS.answers) : null,
   };
 }
 

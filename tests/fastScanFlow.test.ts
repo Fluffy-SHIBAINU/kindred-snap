@@ -296,10 +296,12 @@ describe("the questions form", () => {
     [{ income: "" }, "income"],
     [{ household: "0" }, "household"],
     [{ household: "21" }, "household"],
-    [{ state: "PR" }, "answers"],
-    [{ insurance: "maybe" }, "answers"],
+    [{ state: "PR" }, "state"],
+    [{ state: "" }, "state"],
+    [{ insurance: "maybe" }, "insurance"],
+    [{ insurance: "" }, "insurance"],
     [{ program: "wic" }, "answers"],
-    [{ balance: "lots" }, "answers"],
+    [{ balance: "lots" }, "balance"],
   ])("refuses %j", (over, error) => {
     expect(readAnswers(form({ ...QUESTIONS, ...over }))).toEqual({ ok: false, error });
   });
@@ -318,9 +320,22 @@ describe("the API, switch on", () => {
     expect(await bodyOf(await caseGet(get(`/api/v1/cases/${id}/case`), ctx(id, "case")))).toEqual({ status: 200, body: { next: `/case/${id}/questions` } });
     const q = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=income`), ctx(id, "questions")));
     expect(q.body).toMatchObject({ screen: "questions", hospitalName: "Synthetic Test Hospital", error: "Enter the yearly income as a number, like 37,560." });
-    // no approved line for other mistakes: only the key travels
-    const other = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=answers`), ctx(id, "questions")));
-    expect(other.body).toMatchObject({ errorKey: "answers", error: null });
+    // one key and one approved line per question (W32 to W35); an unknown key reads as W35
+    for (const [key, line] of [
+      ["state", "Choose the patient’s home state."],
+      ["insurance", "Choose one answer."],
+      ["balance", "Enter the balance as a number, like 1,250, or leave it empty."],
+      ["answers", "Check your answers and try again."],
+    ]) {
+      const got = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=${key}`), ctx(id, "questions")));
+      expect(got.body).toMatchObject({ errorKey: key, error: line });
+    }
+    const unknown = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=zzz`), ctx(id, "questions")));
+    expect(unknown.body).toMatchObject({ errorKey: "answers", error: "Check your answers and try again." });
+    // a bad answer sends the API to the questions with that question's key
+    for (const [over, key] of [[{ state: "ZZ" }, "state"], [{ insurance: "maybe" }, "insurance"], [{ balance: "lots" }, "balance"], [{ program: "wic" }, "answers"]] as const) {
+      expect(await bodyOf(await casePost(post(`/api/v1/cases/${id}/scan`, form({ ...QUESTIONS, ...over })), ctx(id, "scan")))).toEqual({ status: 200, body: { next: `/case/${id}/questions?error=${key}` } });
+    }
     // the bill flow's income screen and income steps never take a Fast Scan case
     expect((await bodyOf(await caseGet(get(`/api/v1/cases/${id}/income`), ctx(id, "income")))).body).toEqual({ next: `/case/${id}/questions` });
     expect((await bodyOf(await casePost(post(`/api/v1/cases/${id}/income`, form({ income: "37,560", household: "1" })), ctx(id, "income")))).body).toEqual({ next: `/case/${id}/questions` });

@@ -26,8 +26,11 @@ const nowIso = () => new Date().toISOString();
 /** The answers on the questions screen (3 Questions), checked. The balance is optional. */
 export type ScanAnswers = { householdSize: number; annualCents: number; homeState: string; insurance: InsuranceAnswer; programs: Program[]; balanceCents: number | null };
 
-/** Which answer was wrong: "income" and "household" have approved lines (INCOME_ERRORS); "answers" is anything else. */
-export type AnswersError = "income" | "household" | "answers";
+/**
+ * Which answer was wrong, one key per question: income and household (W30, W31), state (W32), insurance (W33), balance
+ * (W34), and "answers" for anything else, such as an unknown program, which only a changed request can send (W35).
+ */
+export type AnswersError = "income" | "household" | "state" | "insurance" | "balance" | "answers";
 
 const INSURANCE: readonly InsuranceAnswer[] = ["yes", "no", "not_sure"];
 const PROGRAMS: readonly Program[] = ["medicaid", "qmb", "snap"];
@@ -41,10 +44,12 @@ export function readAnswers(form: FormData): { ok: true; answers: ScanAnswers } 
   const homeState = String(form.get("state") ?? "").toUpperCase();
   const insurance = String(form.get("insurance") ?? "") as InsuranceAnswer;
   const picked = form.getAll("program").map(String).filter((p) => p !== "none");
-  if (!stateName(homeState) || !INSURANCE.includes(insurance) || !picked.every((p) => PROGRAMS.includes(p as Program))) return { ok: false, error: "answers" };
+  if (!stateName(homeState)) return { ok: false, error: "state" };
+  if (!INSURANCE.includes(insurance)) return { ok: false, error: "insurance" };
+  if (!picked.every((p) => PROGRAMS.includes(p as Program))) return { ok: false, error: "answers" };
   const rawBalance = String(form.get("balance") ?? "").trim();
   const balanceCents = rawBalance ? parseIncome(rawBalance) : null;
-  if (rawBalance && balanceCents == null) return { ok: false, error: "answers" };
+  if (rawBalance && balanceCents == null) return { ok: false, error: "balance" };
   return { ok: true, answers: { householdSize, annualCents, homeState, insurance, programs: [...new Set(picked)] as Program[], balanceCents } };
 }
 
