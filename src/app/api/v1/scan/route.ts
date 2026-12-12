@@ -1,4 +1,5 @@
 import { startScanAction } from "@/app/(caregiver)/scan/actions";
+import { connection } from "next/server";
 import { formOf, json, refuseWrite, respond, signedOut } from "@/lib/server/api";
 import { fastScanOn } from "@/lib/server/flags";
 
@@ -7,6 +8,7 @@ import { fastScanOn } from "@/lib/server/flags";
  * answer when Snap may not answer from that hospital (no case is made). 404 while FAST_SCAN is off, signed in or not.
  */
 export async function POST(request: Request) {
+  await connection();
   if (!fastScanOn()) return json({ error: "not_found" }, 404);
   const refused = refuseWrite(request) ?? (await signedOut());
   if (refused) return refused;

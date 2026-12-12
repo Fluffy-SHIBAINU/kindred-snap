@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as caseGet, POST as casePost } from "@/app/api/v1/cases/[id]/[name]/route";
 import { GET as hospitalsGet } from "@/app/api/v1/hospitals/route";
+import { POST as resumePost } from "@/app/api/v1/resume/route";
 import { POST as scanPost } from "@/app/api/v1/scan/route";
 import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
 import { FakeWaive, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
@@ -39,10 +40,21 @@ vi.mock("@/lib/cleared", async (original) => {
   return { ...real, get CLEARED() { return cleared.list; } };
 });
 
+// Fictional hospitals for the synthetic sheets, so no invented policy sits beside a real hospital's name or number. The
+// picker's search still reads the real file.
+const FICTIONAL = vi.hoisted(() => ({
+  "990001": { ccn: "990001", name: "Synthetic Test Hospital", city: "Testville", state: "WA" },
+  "990002": { ccn: "990002", name: "Second Synthetic Hospital", city: "Testville", state: "WA" },
+}) as Record<string, { ccn: string; name: string; city: string; state: string }>);
+vi.mock("@/lib/hospitals", async (original) => {
+  const real = await original<typeof import("@/lib/hospitals")>();
+  return { ...real, hospitalByCcn: (ccn: string) => FICTIONAL[ccn] ?? real.hospitalByCcn(ccn) };
+});
+
 const OWNER = "kindred:user-a";
 const OTHER = "kindred:user-b";
-const WA = "501319"; // a Washington hospital in the public CMS list; its sheet here is synthetic
-const WA2 = "501330";
+const WA = "990001";
+const WA2 = "990002";
 const BASE = "http://localhost:3000";
 const T0 = "2026-12-12T00:00:00.000Z";
 
@@ -108,7 +120,7 @@ afterEach(() => {
 describe("starting a case from the picker", () => {
   it("a cleared hospital Waive serves at the cleared version: a new case in created, owned, with no name", async () => {
     const c = await newScanCase();
-    expect(c).toMatchObject({ state: "created", ownerId: OWNER, patientName: "", hospitalName: "ARBOR HEALTH MORTON HOSPITAL", hospitalCcn: WA, income: null });
+    expect(c).toMatchObject({ state: "created", ownerId: OWNER, patientName: "", hospitalName: "Synthetic Test Hospital", hospitalCcn: WA, income: null });
     expect(c.eligibility).toMatchObject({ basis: "waive", hospitalCcn: WA, status: "unknown" });
     expect(c.eligibility?.scan).toBeUndefined();
   });
@@ -123,6 +135,8 @@ describe("starting a case from the picker", () => {
     useWaive({ [WA]: sheet(4) });
     expect(await startScan(store, OWNER, WA, { waive, cleared: cleared.list })).toMatchObject({ ok: false, reason: "version_mismatch", answer: { key: "cant" } });
     expect(await startScan(store, OWNER, "ZZZZZZ", { waive, cleared: cleared.list })).toMatchObject({ ok: false, hospital: null, reason: "unknown_hospital" });
+    useWaive({ [WA]: sheet(3, { discount_tiers: { value: "not a list" } }) });
+    expect(await startScan(store, OWNER, WA, { waive, cleared: cleared.list })).toMatchObject({ ok: false, reason: "sheet_unreadable", answer: { key: "unreachable" } });
     expect((await store.cases.list()).length).toBe(before);
     expect(await store.purchases.forAccount(OWNER)).toEqual([]);
   });
@@ -239,13 +253,29 @@ describe("the scan", () => {
     expect(await store.purchases.forAccount(OWNER)).toEqual([]);
   });
 
-  it("a cleared sheet with no income rules: W18, not the not-one-yet line", async () => {
+  it("a cleared sheet with no income rules: W18 at the picker, with no case; after the questions if it changed since", async () => {
     const body = syntheticSheet(WA, 3, "WA") as Record<string, unknown>;
     body.eligibility = { asset_test: { value: true } };
+    const before = (await store.cases.list()).length;
     useWaive({ [WA]: { body } });
+    expect(await startScan(store, OWNER, WA, { waive, cleared: cleared.list })).toMatchObject({ ok: false, reason: "no_income_rules", answer: { key: "cant", bodyKey: "cant.body.noIncomeRules" } });
+    expect((await store.cases.list()).length).toBe(before);
+    useWaive({ [WA]: sheet(3) });
     const c = await newScanCase();
+    useWaive({ [WA]: { body } });
     const r = await runScan(store, c, answers(), { waive, cleared: cleared.list });
     expect(r.ok && r.stored.answer).toMatchObject({ key: "cant", bodyKey: "cant.body.noIncomeRules", usesScan: false });
+  });
+
+  it("a sheet with programs only still asks the questions: a SNAP answer decides it", async () => {
+    const body = syntheticSheet(WA, 3, "WA") as Record<string, unknown>;
+    body.eligibility = {};
+    body.programs = { presumptive: { value: ["SNAP"] } };
+    useWaive({ [WA]: { body } });
+    const c = await newScanCase();
+    expect((await runScan(store, c, answers({ programs: ["snap"] }), { waive, cleared: cleared.list })).ok && (await store.cases.get(c.id))!.eligibility?.scan?.answer.key).toBe("likely");
+    const none = await runScan(store, c, answers(), { waive, cleared: cleared.list });
+    expect(none.ok && none.stored.answer.bodyKey).toBe("cant.body.noIncomeRules");
   });
 
   it("refuses a case that did not start from the picker", async () => {
@@ -277,8 +307,9 @@ describe("the questions form", () => {
 
 describe("the API, switch on", () => {
   it("picks, asks, scans and shows the answer, by key, for the owner", async () => {
+    // the picker searches the real hospital file
     const hospitals = await bodyOf(await hospitalsGet(get("/api/v1/hospitals?q=arbor%20morton")));
-    expect(hospitals).toMatchObject({ status: 200, body: { screen: "picker", hospitals: [{ ccn: WA }] } });
+    expect(hospitals).toMatchObject({ status: 200, body: { screen: "picker", hospitals: [{ ccn: "501319", city: "MORTON", state: "WA" }] } });
 
     const started = await bodyOf(await scanPost(post("/api/v1/scan", form({ ccn: WA }))));
     expect(started.status).toBe(200);
@@ -286,7 +317,14 @@ describe("the API, switch on", () => {
 
     expect(await bodyOf(await caseGet(get(`/api/v1/cases/${id}/case`), ctx(id, "case")))).toEqual({ status: 200, body: { next: `/case/${id}/questions` } });
     const q = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=income`), ctx(id, "questions")));
-    expect(q.body).toMatchObject({ screen: "questions", hospitalName: "ARBOR HEALTH MORTON HOSPITAL", error: "Enter the yearly income as a number, like 37,560." });
+    expect(q.body).toMatchObject({ screen: "questions", hospitalName: "Synthetic Test Hospital", error: "Enter the yearly income as a number, like 37,560." });
+    // no approved line for other mistakes: only the key travels
+    const other = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=answers`), ctx(id, "questions")));
+    expect(other.body).toMatchObject({ errorKey: "answers", error: null });
+    // the bill flow's income screen and income steps never take a Fast Scan case
+    expect((await bodyOf(await caseGet(get(`/api/v1/cases/${id}/income`), ctx(id, "income")))).body).toEqual({ next: `/case/${id}/questions` });
+    expect((await bodyOf(await casePost(post(`/api/v1/cases/${id}/income`, form({ income: "37,560", household: "1" })), ctx(id, "income")))).body).toEqual({ next: `/case/${id}/questions` });
+    expect((await store.cases.get(id))!.consent).toBeNull();
 
     expect(await bodyOf(await casePost(post(`/api/v1/cases/${id}/scan`, form({ ...QUESTIONS, income: "x" })), ctx(id, "scan")))).toEqual({ status: 200, body: { next: `/case/${id}/questions?error=income` } });
     expect(await bodyOf(await casePost(post(`/api/v1/cases/${id}/scan`, form(QUESTIONS)), ctx(id, "scan")))).toEqual({ status: 200, body: { next: `/case/${id}/scan` } });
@@ -348,9 +386,10 @@ describe("the switch off: Fast Scan answers as if it did not exist", () => {
     for (const name of ["case", "questions", "scan"]) expect((await caseGet(get(`/api/v1/cases/${c.id}/${name}`), ctx(c.id, name))).status).toBe(404);
     expect((await casePost(post(`/api/v1/cases/${c.id}/scan`, form(QUESTIONS)), ctx(c.id, "scan"))).status).toBe(404);
     expect((await store.cases.get(c.id))!.state).toBe("created");
-    // its tile is not listed either; the owner's other cases are
+    // its tile is not listed either, and its code finds nothing
     const own = await ownCases(store, { id: OWNER, role: "helper" });
     expect(own.map((x) => x.id)).not.toContain(c.id);
+    expect((await bodyOf(await resumePost(post("/api/v1/resume", form({ code: c.code })))))).toEqual({ status: 200, body: { next: "/resume?notfound=1" } });
   });
 
   it("existing cases keep today's screens", async () => {

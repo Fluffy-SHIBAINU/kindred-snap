@@ -45,7 +45,7 @@ export async function incomeScreen(id: string, sp: SearchParams) {
   const error = typeof sp.error === "string" ? sp.error : undefined;
   const hints = parseWalkHints(sp);
   const { c } = await caseAccess(id, hints);
-  if (c.state !== "created") redirect(hrefFor(c, hints));
+  if (c.state !== "created" || isScanCase(c)) redirect(hrefFor(c, hints));
   return {
     screen: "income" as const,
     id,
@@ -264,7 +264,7 @@ export async function questionsScreen(id: string, sp: SearchParams) {
   const { c } = await caseAccess(id);
   if (!isScanCase(c)) notFound();
   if (c.state !== "created" && c.state !== "scanned") redirect(hrefFor(c));
-  const error = typeof sp.error === "string" ? sp.error : undefined;
+  const error = typeof sp.error === "string" ? sp.error : null;
   const i = c.income;
   return {
     screen: "questions" as const,
@@ -277,7 +277,9 @@ export async function questionsScreen(id: string, sp: SearchParams) {
     insurance: i?.insurance ?? null,
     programs: i?.programs ?? [],
     balance: c.balanceCents != null ? (c.balanceCents / 100).toLocaleString("en-US") : "",
-    error: error ? (INCOME_ERRORS[error] ?? INCOME_ERROR_FALLBACK) : null,
+    // only income and household size have approved lines (W30, W31); any other error travels as its key alone
+    errorKey: error,
+    error: error === "income" || error === "household" ? INCOME_ERRORS[error] : null,
   };
 }
 

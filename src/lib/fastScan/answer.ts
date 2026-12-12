@@ -86,8 +86,7 @@ export function answerFor(f: Finding, opts: AnswerOpts = {}): Answer {
     case "policy_silent":
       return answer("silent", f.gapBelow == null ? "silent.body.gap.below" /* W17 */ : "silent.body.gap.between" /* W16 */);
     case "no_income_rules":
-      // a cleared sheet that sets no income levels; never the "not one yet" line
-      return answer("cant", "cant.body.noIncomeRules" /* W18 */, [], opts);
+      return noIncomeRules(opts);
     case "not_resident":
       return answer("none", "none.body.residency" /* W15 */);
     case "above_levels": {
@@ -126,6 +125,9 @@ export function answerFor(f: Finding, opts: AnswerOpts = {}): Answer {
 
 /** A hospital Fast Scan may not answer from: not cleared, held, missing, at another version or without its person check (plan 1.3). */
 export const cantCheck = (opts: AnswerOpts = {}): Answer => answer("cant", "cant.body", [], opts);
+
+/** A cleared sheet that sets no income levels (W18); never the "not one yet" line. */
+export const noIncomeRules = (opts: AnswerOpts = {}): Answer => answer("cant", "cant.body.noIncomeRules" /* W18 */, [], opts);
 
 /** Waive did not answer, or answered with something Snap cannot use (W19, W20). */
 export const cantReach = (opts: AnswerOpts = {}): Answer => answer("unreachable", "unreachable.body" /* W20 */, [], opts, "unreachable.title" /* W19 */);

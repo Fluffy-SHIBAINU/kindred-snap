@@ -157,7 +157,11 @@ describe("a Fast Scan case (no bill, no letters)", () => {
 
   it("deletes like any case: a tombstone and a case.deleted event", async () => {
     const store = await scannedStore();
-    expect((await deleteCase(store, "scan-1", helper, T0))?.state).toBe("closed");
+    const t = await deleteCase(store, "scan-1", helper, T0);
+    expect(t?.state).toBe("closed");
+    // the stored answer and its income percent go with the income
+    expect(t?.eligibility).toBeUndefined();
+    expect(t?.income).toBeNull();
     expect((await store.audit("scan-1")).at(-1)?.action).toBe("case.deleted");
   });
 });

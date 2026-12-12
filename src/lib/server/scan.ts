@@ -3,7 +3,7 @@ import { getWaive, type WaiveSource } from "@/lib/adapters/waive";
 import type { Store } from "@/lib/adapters/store/types";
 import { transition } from "@/lib/case/state";
 import { CLEARED, sheetGate, type ClearedEntry } from "@/lib/cleared";
-import { answerFor, refusalAnswer, type Answer } from "@/lib/fastScan/answer";
+import { answerFor, noIncomeRules, refusalAnswer, type Answer } from "@/lib/fastScan/answer";
 import { scan, type Finding, type Household, type Program } from "@/lib/fastScan/rules";
 import { hundredths, readSheet, type Sheet } from "@/lib/fastScan/sheet";
 import { hospitalByCcn, type Hospital } from "@/lib/hospitals";
@@ -53,9 +53,23 @@ export const scansAreFree = (env: Env = process.env) => (env.PAYMENTS_SCAN ?? "o
 
 export type StartResult = { ok: true; caseId: string; hospital: Hospital } | { ok: false; hospital: Hospital | null; answer: Answer | null; reason: string };
 
+/** The sheet through the rules' own reader (not the adapter's), which checks every field the rules read; null when it cannot be read. */
+function sheetOf(s: { eligibility: unknown; programs?: unknown }): Sheet | null {
+  try {
+    return readSheet({ eligibility: s.eligibility, programs: s.programs });
+  } catch {
+    return null;
+  }
+}
+
+/** The sheet sets income levels the rules can answer from. A sheet with only programs still needs the questions (a SNAP answer decides it). */
+const answersAtPicker = (s: Sheet) =>
+  !s.eligibility.free_care_max_fpl && !s.eligibility.discount_tiers?.value.length && !s.eligibility.assistance_ceiling_fpl && !s.programs?.presumptive?.value.length;
+
 /**
  * The picker's choice. A hospital not in the file is refused with no answer. One Snap may not answer from (not cleared,
- * held, another version, Waive unreachable) gets 6f straight away: no questions, no case, no row (plan §1.3). Otherwise a
+ * held, another version, Waive unreachable, a sheet the rules cannot read) gets 6f straight away, and so does a cleared
+ * sheet with no income levels and no programs (W18): no questions, no case, no row (plan §1.3, wording §6). Otherwise a
  * new case in `created`, owned by the account, with no patient name ("the patient", decided 2026-12-12).
  */
 export async function startScan(store: Store, ownerId: string, ccn: string, deps: ScanDeps = {}): Promise<StartResult> {
@@ -63,6 +77,9 @@ export async function startScan(store: Store, ownerId: string, ccn: string, deps
   if (!hospital) return { ok: false, hospital: null, answer: null, reason: "unknown_hospital" };
   const gate = await sheetGate(ccn, deps.waive ?? getWaive(deps.env), deps.cleared ?? CLEARED);
   if (!gate.ok) return { ok: false, hospital, answer: refusalAnswer(gate.reason), reason: gate.reason };
+  const sheet = sheetOf(gate.sheet);
+  if (!sheet) return { ok: false, hospital, answer: refusalAnswer("waive_error"), reason: "sheet_unreadable" };
+  if (answersAtPicker(sheet)) return { ok: false, hospital, answer: noIncomeRules(), reason: "no_income_rules" };
   const at = (deps.now ?? nowIso)();
   const eligibility: Eligibility = { fplPercent: null, status: "unknown", discountPercent: null, quote: null, sourceUrl: null, hospitalCcn: ccn, basis: "waive" };
   const c: Case = {
@@ -143,19 +160,16 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
       answer = refusalAnswer(gate.reason);
       reason = gate.reason;
     } else {
-      version = gate.sheet.version;
-      try {
-        // the fastScan reader, not the adapter's: it checks every field the rules read
-        sheet = readSheet({ eligibility: gate.sheet.eligibility, programs: gate.sheet.programs });
+      sheet = sheetOf(gate.sheet);
+      if (!sheet) {
+        // a sheet the rules cannot read is something Snap cannot use from Waive
+        answer = refusalAnswer("waive_error");
+        reason = "sheet_unreadable";
+      } else {
+        version = gate.sheet.version;
         finding = scan(sheet, household);
         answer = answerFor(finding, { insuredQuoteChecked: gate.insuredQuoteChecked });
         reason = finding.outcome;
-      } catch {
-        // a sheet the rules cannot read is something Snap cannot use from Waive
-        sheet = null;
-        finding = null;
-        answer = refusalAnswer("waive_error");
-        reason = "sheet_unreadable";
       }
     }
   }
@@ -172,6 +186,9 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
     scan: stored,
   };
 
+  // the answer is stored first, so a used row never exists without its answer
+  const next: Case = { ...transition(base, "scanned", at), eligibility };
+  await store.cases.put(next);
   if (answer.usesScan) {
     // A14: free while charging is off. Written used and tied to this case, so no later claim can take it; a re-run on the
     // same case meets the one-scan-per-case rule and writes nothing more.
@@ -181,8 +198,6 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
     });
   }
 
-  const next: Case = { ...transition(base, "scanned", at), eligibility };
-  await store.cases.put(next);
   if (c.state !== "scanned") await store.appendAudit(c.id, { at, actor: "system", role: "system", action: "state.changed", details: { from: c.state, to: "scanned" } });
   await store.appendAudit(c.id, { at, actor: "system", role: "system", action: "scan.answered", details: { answer: answer.key, reason, ccn, sheetVersion: version } });
   return { ok: true, c: next, stored };
