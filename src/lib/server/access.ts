@@ -1,10 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import type { Store } from "@/lib/adapters/store/types";
+import { isScanCase } from "@/lib/case/route";
 import { DEMO_CASE_ID } from "@/lib/caseFlow";
 import type { Actor, Case } from "@/lib/types";
 import { currentRole } from "./auth";
 import { canReadCase, canStaff, type Viewer } from "./authz";
-import { demoControlsEnabled } from "./flags";
+import { demoControlsEnabled, fastScanOn } from "./flags";
 import { getServerStore } from "./store";
 import { getViewer } from "./supabaseAuth";
 import { ensureWalkCase, isWalkId, type WalkHints } from "./walk";
@@ -52,7 +53,8 @@ export async function caseAccess(id: string, hints: WalkHints = {}, opts: { writ
     await ensureWalkCase(store, id, hints, viewer);
     c = await store.cases.get(id);
   }
-  if (!c || !canOpenCase(viewer, c)) notFound();
+  // with Fast Scan off, its cases answer as if they did not exist
+  if (!c || !canOpenCase(viewer, c) || (isScanCase(c) && !fastScanOn())) notFound();
   const owner = viewer.id === c.ownerId;
   const canWrite = isShowcase(c) ? demoControlsEnabled() : owner;
   if (opts.write && !canWrite) notFound();
@@ -63,6 +65,6 @@ export async function caseAccess(id: string, hints: WalkHints = {}, opts: { writ
 
 /** The viewer's own cases, newest first; deleted ones left out. One query by owner, so no other account's case is read. */
 export async function ownCases(store: Store, viewer: Viewer): Promise<Case[]> {
-  const owned = (await store.cases.list({ ownerId: viewer.id })).filter((c) => !c.deletedAt);
+  const owned = (await store.cases.list({ ownerId: viewer.id })).filter((c) => !c.deletedAt && (fastScanOn() || !isScanCase(c)));
   return owned.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
 }

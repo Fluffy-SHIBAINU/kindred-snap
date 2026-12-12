@@ -3,11 +3,13 @@ import type { Action, Actor, Case } from "@/lib/types";
 
 export type CaseState =
   | "created" | "reading" | "unreadable" | "needs_notice" | "connector_unavailable" | "comparing" | "needs_review"
-  | "checking_assistance" | "drafting" | "ready_to_send" | "sent" | "responded" | "resolved" | "closed";
+  | "checking_assistance" | "drafting" | "ready_to_send" | "sent" | "responded" | "resolved" | "closed"
+  // Fast Scan (supabase/migrations/0005_scan_state.sql): a stored scan answer; review_ready gets its edges with Case review.
+  | "scanned" | "review_ready";
 
 /** Every legal edge. `closed` is reachable from anywhere (delete, abandon). */
 export const TRANSITIONS: Record<CaseState, CaseState[]> = {
-  created: ["reading"],
+  created: ["reading", "scanned"],
   reading: ["unreadable", "needs_notice", "connector_unavailable", "comparing"],
   unreadable: ["reading"],
   needs_notice: ["comparing", "reading"],
@@ -21,6 +23,9 @@ export const TRANSITIONS: Record<CaseState, CaseState[]> = {
   responded: ["resolved"],
   resolved: ["closed"],
   closed: [],
+  // a re-run of the scan stores a new answer
+  scanned: ["scanned"],
+  review_ready: [],
 };
 
 /** States while the app is working on its own; the caregiver sees the progress feed. */

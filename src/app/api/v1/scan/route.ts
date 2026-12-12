@@ -1,0 +1,16 @@
+import { startScanAction } from "@/app/(caregiver)/scan/actions";
+import { formOf, json, refuseWrite, respond, signedOut } from "@/lib/server/api";
+import { fastScanOn } from "@/lib/server/flags";
+
+/**
+ * The app's hospital pick (form: ccn): the web's own startScanAction. Answers { next: "/case/<id>/questions" }, or 6f's
+ * answer when Snap may not answer from that hospital (no case is made). 404 while FAST_SCAN is off, signed in or not.
+ */
+export async function POST(request: Request) {
+  if (!fastScanOn()) return json({ error: "not_found" }, 404);
+  const refused = refuseWrite(request) ?? (await signedOut());
+  if (refused) return refused;
+  const form = await formOf(request);
+  if (!form) return json({ error: "bad_request" }, 400);
+  return respond(() => startScanAction(form));
+}

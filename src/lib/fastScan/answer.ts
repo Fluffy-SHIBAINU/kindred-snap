@@ -4,16 +4,16 @@
  *
  * Shawn's decisions of 2026-12-11 (item 201): "likely", "possible" and "no reduction found" each
  * use a scan (Q5); "we need one more answer", "the policy doesn't say" and "we can't check this
- * hospital yet" use nothing. Medicaid or QMB ("you may not owe this at all") uses nothing and
- * offers neither a checkout nor Case review. It needs only the programs answer, so the scan
- * flow (PR 3) must check it before the pay step (4a/4b): 6g never reaches checkout.
+ * hospital" use nothing. Medicaid or QMB ("you may not owe this at all") uses nothing and offers
+ * neither a checkout nor Case review. It needs only the programs answer, so the scan flow
+ * (src/lib/server/scan.ts) checks it before the pay step: 6g never reaches checkout.
  *
- * Words come by key. `titleKey` is the mock's key for the approved title in STRINGS.md. `bodyKey`
- * names the line that says why; the keys marked NEW below have no approved wording yet.
+ * Words come by key, never as text. Each key names one approved line: STRINGS.md for the titles,
+ * or the W number in the approved PR 3 wording list (2026-12-12) noted beside it. The screens fill the blanks.
  */
 import type { Finding } from "./rules";
 
-export type AnswerKey = "likely" | "possible" | "none" | "more" | "silent" | "cant" | "qmb";
+export type AnswerKey = "likely" | "possible" | "none" | "more" | "silent" | "cant" | "unreachable" | "qmb";
 
 export const SCREEN: Record<AnswerKey, string> = {
   likely: "6a",
@@ -22,6 +22,7 @@ export const SCREEN: Record<AnswerKey, string> = {
   more: "6d",
   silent: "6e",
   cant: "6f",
+  unreachable: "6f",
   qmb: "6g",
 };
 
@@ -33,57 +34,102 @@ export const USES_SCAN: Record<AnswerKey, boolean> = {
   more: false,
   silent: false,
   cant: false,
+  unreachable: false,
   qmb: false,
 };
 
 export interface Answer {
   key: AnswerKey;
   screen: string;
-  titleKey: `${AnswerKey}.title`;
+  /** "<key>.title"; Medicaid's 6g has its own (W22), and so does Waive unreachable (W19). */
+  titleKey: string;
+  /** The first body line. On 6b it is the 6a line that would have shown, or the opener of W10 to W13. */
   bodyKey: string;
+  /** 6b's reason lines, every one that applies, in the approved order (W5, W6/W7, W8, W9; above every level W10 to W13). */
+  reasons: string[];
+  /** 6f's closing line: "Nothing was charged." before any payment, W21 after one. Null on other screens. */
+  footKey: string | null;
   usesScan: boolean;
   /** Only "likely" and "possible" may lead to Case review (decision 9: never after "none"). */
   caseReview: boolean;
 }
 
-function answer(key: AnswerKey, bodyKey: string): Answer {
-  return { key, screen: SCREEN[key], titleKey: `${key}.title`, bodyKey, usesScan: USES_SCAN[key], caseReview: key === "likely" || key === "possible" };
+export type AnswerOpts = {
+  /** The cleared-list entry says the owner checked the sheet's quote on insured patients (src/lib/cleared.ts). */
+  insuredQuoteChecked?: boolean;
+  /** A 6f shown after a payment says W21 instead of "Nothing was charged." */
+  afterPayment?: boolean;
+};
+
+function answer(key: AnswerKey, bodyKey: string, reasons: string[] = [], opts: AnswerOpts = {}, titleKey = `${key}.title`): Answer {
+  const sixF = key === "cant" || key === "unreachable";
+  return {
+    key,
+    screen: SCREEN[key],
+    titleKey,
+    bodyKey,
+    reasons,
+    footKey: sixF ? (opts.afterPayment ? "cant.afterPayment" /* W21 */ : "cant.nothingCharged") : null,
+    usesScan: USES_SCAN[key],
+    caseReview: key === "likely" || key === "possible",
+  };
 }
 
-export function answerFor(f: Finding): Answer {
+export function answerFor(f: Finding, opts: AnswerOpts = {}): Answer {
   switch (f.outcome) {
     case "not_owed":
-      // qmb.body is approved; NEW: qmb.body.medicaid.
-      return answer("qmb", f.protectedBy === "medicaid" ? "qmb.body.medicaid" : "qmb.body");
+      return f.protectedBy === "medicaid"
+        ? answer("qmb", "qmb.body.medicaid" /* W24 */, [], opts, "qmb.title.medicaid" /* W22 */)
+        : answer("qmb", "qmb.body");
     case "needs_income":
-      return answer("more", "more.body.income"); // NEW
+      return answer("more", "more.body.income");
     case "policy_silent":
-      return answer("silent", "silent.body.gap"); // NEW
+      return answer("silent", f.gapBelow == null ? "silent.body.gap.below" /* W17 */ : "silent.body.gap.between" /* W16 */);
     case "no_income_rules":
-      return answer("cant", "cant.body");
+      // a cleared sheet that sets no income levels; never the "not one yet" line
+      return answer("cant", "cant.body.noIncomeRules" /* W18 */, [], opts);
     case "not_resident":
-      return answer("none", "none.body.residency"); // NEW
-    case "above_levels":
-      // Other help the sheet prints for this income keeps the door open; so does an uninsured discount.
-      if (f.upperLimit != null || f.termsBand || f.hardship) return answer("possible", "possible.body.otherHelp"); // NEW
-      if (f.uninsuredDiscount) return answer("possible", "possible.body.uninsured"); // NEW
-      return answer("none", "none.body.aboveLevels"); // NEW
+      return answer("none", "none.body.residency" /* W15 */);
+    case "above_levels": {
+      // Other help the sheet prints for this income keeps the door open; each that applies gets its line.
+      const reasons = [
+        ...(f.upperLimit != null ? ["possible.body.otherHelp.upperLimit" /* W10 */] : []),
+        ...(f.termsBand ? ["possible.body.otherHelp.namedBand" /* W11 */] : []),
+        ...(f.hardship ? ["possible.body.otherHelp.hardship" /* W12 */] : []),
+        ...(f.uninsuredDiscount ? ["possible.body.uninsured" /* W13 */] : []),
+      ];
+      if (reasons.length) return answer("possible", "possible.body.otherHelp" /* the W10-W13 opener */, reasons);
+      return answer("none", "none.body.aboveLevels" /* W14 */);
+    }
     case "free_care":
     case "discount":
     case "assistance": {
-      // A band with limits, or the insured share it does not reduce, makes it "possible".
-      if (f.warnings.includes("insured_share_not_reduced")) return answer("possible", "possible.body.insuredShare"); // NEW
-      if (f.limitedBand) return answer("possible", "possible.body.bandLimit"); // NEW
-      // The only two things that lower "likely" (proposal, section 4).
-      if (f.insuredExcluded) return answer("possible", "possible.body.insuredExcluded"); // NEW
-      if (f.warnings.includes("assets_counted")) return answer("possible", "possible.body.assets"); // NEW
       const program = f.evidence[0]?.path === "programs.presumptive";
-      if (f.outcome === "discount") return answer("likely", "likely.body");
-      if (f.outcome === "assistance") return answer("likely", program ? "likely.body.programAssistance" : "likely.body.assistance"); // NEW
-      return answer("likely", program ? "likely.body.program" : "likely.body.freeCare"); // NEW
+      const body =
+        f.outcome === "discount" ? "likely.body"
+        : f.outcome === "assistance" ? (program ? "likely.body.programAssistance" /* W4 */ : "likely.body.assistance" /* W2 */)
+        : program ? "likely.body.program" /* W3 */ : "likely.body.freeCare"; /* W1 */
+      // What lowers "likely" to "possible", every one that applies, in the approved order.
+      const reasons = [
+        ...(f.warnings.includes("insured_share_not_reduced") ? ["possible.body.insuredShare" /* W5 */] : []),
+        // full charges only matters for "Not sure"; after "No" the bill is the full charges (decided 2026-12-12)
+        ...(f.bandGrossOnly && f.insured === null ? ["possible.body.bandLimit.fullCharges" /* W6 */] : []),
+        ...(f.bandCondition ? ["possible.body.bandLimit.condition" /* W7 */] : []),
+        // only on sheets whose quote the owner checked
+        ...(f.insuredExcluded && opts.insuredQuoteChecked ? ["possible.body.insuredExcluded" /* W8 */] : []),
+        ...(f.warnings.includes("assets_counted") ? ["possible.body.assets" /* W9 */] : []),
+      ];
+      return answer(reasons.length ? "possible" : "likely", body, reasons);
     }
   }
 }
 
-/** The answer for a hospital Fast Scan cannot read: not cleared, held, or at another version (plan 1.3). Waive unreachable needs its own words. */
-export const CANT_CHECK: Answer = answer("cant", "cant.body");
+/** A hospital Fast Scan may not answer from: not cleared, held, missing, at another version or without its person check (plan 1.3). */
+export const cantCheck = (opts: AnswerOpts = {}): Answer => answer("cant", "cant.body", [], opts);
+
+/** Waive did not answer, or answered with something Snap cannot use (W19, W20). */
+export const cantReach = (opts: AnswerOpts = {}): Answer => answer("unreachable", "unreachable.body" /* W20 */, [], opts, "unreachable.title" /* W19 */);
+
+/** The answer for a cleared-sheet refusal (SheetRefusal in src/lib/cleared.ts). */
+export const refusalAnswer = (reason: string, opts: AnswerOpts = {}): Answer =>
+  reason === "waive_unreachable" || reason === "waive_error" ? cantReach(opts) : cantCheck(opts);

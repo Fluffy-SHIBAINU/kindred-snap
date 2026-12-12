@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { resumeInvestigation, runInvestigation } from "@/lib/pipeline";
+import { investigationAllowed, resumeInvestigation, runInvestigation } from "@/lib/pipeline";
 import { caseAccess } from "@/lib/server/access";
 import { extractDocument, hrefFor, pipelineDeps, refreshBack, storeDocument, uploadFrom } from "@/lib/server/cases";
 
@@ -15,6 +15,8 @@ export async function addNoticeAndResume(formData: FormData): Promise<void> {
     refreshBack();
     redirect(hrefFor(c));
   }
+  // the investigation lock: a real case goes Home, where Fast Scan starts
+  if (!investigationAllowed(c)) redirect("/");
   const up = await uploadFrom(formData);
   const r = up && (await extractDocument(id, "msn", up));
   if (!r || !r.ok) redirect(`/case/${id}/working?error=${encodeURIComponent(r ? r.reason : "No photo or file was chosen.")}`);
@@ -33,6 +35,8 @@ export async function retryMedicare(formData: FormData): Promise<void> {
     refreshBack();
     redirect(hrefFor(c));
   }
+  // the investigation lock: a real case goes Home, where Fast Scan starts
+  if (!investigationAllowed(c)) redirect("/");
   // resumeInvestigation only re-asks the connector from connector_unavailable; needs_notice → reading is legal, so the run starts over from the bill on file
   if (c.state === "needs_notice") await runInvestigation(store, id, pipelineDeps(), { delayMs: 400 });
   else await resumeInvestigation(store, id, pipelineDeps(), { delayMs: 400 });

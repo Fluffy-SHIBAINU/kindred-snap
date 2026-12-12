@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { runInvestigation } from "@/lib/pipeline";
+import { investigationAllowed, runInvestigation } from "@/lib/pipeline";
 import { caseAccess } from "@/lib/server/access";
 import { extractDocument, hrefFor, incomeCentsFrom, now, parseIncome, pipelineDeps, refreshBack, storeDocument, uploadFrom } from "@/lib/server/cases";
 import { isWalkId, walkQuery } from "@/lib/server/walk";
@@ -24,6 +24,8 @@ export async function setIncomeAndStart(formData: FormData): Promise<void> {
     refreshBack();
     redirect(hrefFor(c));
   }
+  // the investigation lock: a real case goes Home, where Fast Scan starts; nothing is written
+  if (!investigationAllowed(c)) redirect("/");
 
   const annualCents = parseIncome(String(formData.get("income") ?? ""));
   if (annualCents == null) redirect(`/case/${id}/income?error=income`);

@@ -130,3 +130,34 @@ describe("delete and the demo clock", () => {
     expect(Date.parse(later.now()) - Date.now()).toBeGreaterThan(11.9 * 86_400_000);
   });
 });
+
+describe("a Fast Scan case (no bill, no letters)", () => {
+  async function scannedStore() {
+    const store = new MemoryStore();
+    const at = T0;
+    await store.cases.put({
+      id: "scan-1", code: "SNAP-SCAN11", state: "scanned", patientName: "", hospitalName: "Synthetic Test Hospital", hospitalCcn: "501319",
+      ownerId: helper.id, consent: null, income: { annualCents: 4_800_000, householdSize: 1, source: "typed", homeState: "WA", insurance: "yes", programs: [] },
+      eligibility: { fplPercent: 300.75, status: "discount", discountPercent: 50, quote: null, sourceUrl: null, hospitalCcn: "501319", basis: "waive" },
+      steps: [], createdAt: at, updatedAt: at,
+    });
+    return store;
+  }
+
+  it("closes with \"Done for now\" from its answer", async () => {
+    const store = await scannedStore();
+    expect((await closeCase(store, "scan-1", T0)).state).toBe("closed");
+  });
+
+  it("has nothing to approve or send", async () => {
+    const store = await scannedStore();
+    await expect(approveAndSend(store, "scan-1", helper, T0)).rejects.toBeInstanceOf(ApprovalRefused);
+    expect((await store.cases.get("scan-1"))!.state).toBe("scanned");
+  });
+
+  it("deletes like any case: a tombstone and a case.deleted event", async () => {
+    const store = await scannedStore();
+    expect((await deleteCase(store, "scan-1", helper, T0))?.state).toBe("closed");
+    expect((await store.audit("scan-1")).at(-1)?.action).toBe("case.deleted");
+  });
+});

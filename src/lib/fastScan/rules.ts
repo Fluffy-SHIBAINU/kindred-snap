@@ -71,6 +71,19 @@ export interface Finding {
   uninsuredDiscount: boolean;
   /** Insurance paid part and the sheet says the policy does not cover insured patients. */
   insuredExcluded: boolean;
+  // What the answer screens name (WORDING-PR3); Waive's engine does not return these.
+  /** The household's insurance answer, as given: true, false, or null for "Not sure". */
+  insured: boolean | null;
+  /** The matched band comes off full charges only. */
+  bandGrossOnly: boolean;
+  /** The matched band's added condition, in the policy's words. */
+  bandCondition: string | null;
+  /** above_levels only: the highest level under this income (hundredths), the one the income passed. */
+  levelPassed: number | null;
+  /** policy_silent only: the highest level the policy prints under this income (null: the income is under all of them)... */
+  gapBelow: number | null;
+  /** ...and the lowest band start above it (hundredths). */
+  gapAbove: number | null;
 }
 
 const evidence = (path: string, field: Cited<unknown>, quote = field.quote ?? null): Evidence => ({ path, quote, sourceId: field.source_id ?? null });
@@ -97,6 +110,12 @@ export function scan(sheet: Sheet, household: Household): Finding {
     protectedBy: null,
     uninsuredDiscount: household.insured === false && (e.uninsured_discount?.value.length ?? 0) > 0,
     insuredExcluded: household.insured === true && e.insured_patients_covered?.value === false,
+    insured: household.insured,
+    bandGrossOnly: false,
+    bandCondition: null,
+    levelPassed: null,
+    gapBelow: null,
+    gapAbove: null,
   };
 
   // Federal law first: no sheet rule, residency or income matters.
@@ -148,6 +167,8 @@ export function scan(sheet: Sheet, household: Household): Finding {
         discountPercent: Number(band.discount_percent),
         warnings: gross && household.insured === true ? [...at.warnings, "insured_share_not_reduced"] : at.warnings,
         limitedBand: gross || !!band.condition,
+        bandGrossOnly: gross,
+        bandCondition: band.condition || null,
         evidence: [evidence("eligibility.discount_tiers", e.discount_tiers!)],
       };
     }
@@ -161,7 +182,18 @@ export function scan(sheet: Sheet, household: Household): Finding {
     ? [Math.max(...bands.map((b) => hundredths(b.max_fpl_inclusive))), "eligibility.discount_tiers", e.discount_tiers!]
     : [hundredths(free!.value), "eligibility.free_care_max_fpl", free!];
   // Under the lowest band or between bands: the sheet does not say, so it is never a denial.
-  if (pct <= top) return { ...at, outcome: "policy_silent", evidence: [evidence(topPath, topField)] };
+  if (pct <= top) {
+    // the levels around the income: help printed up to (free care, a band's end) and band starts above it
+    const ups = [...(free ? [hundredths(free.value)] : []), ...bands.map((b) => hundredths(b.max_fpl_inclusive))].filter((l) => l < pct);
+    const starts = bands.map((b) => hundredths(b.min_fpl_exclusive)).filter((l) => l >= pct);
+    return {
+      ...at,
+      outcome: "policy_silent",
+      evidence: [evidence(topPath, topField)],
+      gapBelow: ups.length ? Math.max(...ups) : null,
+      gapAbove: starts.length ? Math.min(...starts) : null,
+    };
+  }
   return aboveLevels(sheet, at);
 }
 
@@ -196,5 +228,5 @@ function aboveLevels(sheet: Sheet, at: Finding): Finding {
   // Cited without its quote: the quote names a discount and not its other conditions.
   if (hardship) proof.push(evidence("eligibility.medical_hardship", hardship, null));
 
-  return { ...at, outcome: "above_levels", evidence: proof, upperLimit: limit?.at ?? null, termsBand, hardship: hardship != null };
+  return { ...at, outcome: "above_levels", evidence: proof, upperLimit: limit?.at ?? null, termsBand, hardship: hardship != null, levelPassed: passed.at };
 }

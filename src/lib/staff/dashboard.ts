@@ -19,6 +19,8 @@ export const STATE_LABELS: Record<CaseState, string> = {
   responded: "Responded",
   resolved: "Resolved",
   closed: "Closed",
+  scanned: "Fast Scan",
+  review_ready: "Case review",
 };
 
 /** What a staff member does (or waits for) next, by state. Nothing here promises an outcome. */
@@ -37,6 +39,8 @@ export const NEXT_ACTION: Record<CaseState, string> = {
   responded: "Record the hospital's letter as the basis for a confirmed adjustment.",
   resolved: "Close the case.",
   closed: "Nothing to do.",
+  scanned: "Nothing to do.",
+  review_ready: "Nothing to do.",
 };
 
 export type QueueRow = { id: string; code: string; patientName: string; hospitalName: string; stateLabel: string; dueDate?: string; nextAction: string };

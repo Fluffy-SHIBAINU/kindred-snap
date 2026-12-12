@@ -1,0 +1,44 @@
+"use server";
+
+import { notFound, redirect } from "next/navigation";
+import { isScanCase } from "@/lib/case/route";
+import { caseAccess, requireViewer } from "@/lib/server/access";
+import { refreshBack } from "@/lib/server/cases";
+import { fastScanOn } from "@/lib/server/flags";
+import { readAnswers, runScan, startScan } from "@/lib/server/scan";
+import { getServerStore } from "@/lib/server/store";
+
+/**
+ * Fast Scan's two writes, for the web and the iPhone app (/api/v1/scan and /api/v1/cases/<id>/scan). With FAST_SCAN off
+ * both answer as if they did not exist. Sign-in first; a case is its owner's alone (caseAccess with write), and a case
+ * code alone opens nothing.
+ */
+
+/** The picker's choice (form: ccn). A usable hospital: a new case, then its questions. Otherwise 6f's answer, and no case. */
+export async function startScanAction(formData: FormData) {
+  if (!fastScanOn()) notFound();
+  const viewer = await requireViewer("/");
+  const r = await startScan(await getServerStore(), viewer.id, String(formData.get("ccn") ?? ""));
+  if (r.ok) redirect(`/case/${r.caseId}/questions`);
+  if (!r.hospital) notFound();
+  return { screen: "scan" as const, hospitalName: r.hospital.name, answer: r.answer };
+}
+
+/** The questions (3 Questions), then the scan, then the answer screen. Bad income or household size re-shows the questions with the approved line. */
+export async function answerQuestions(formData: FormData): Promise<{ error: "payment_needed" } | void> {
+  if (!fastScanOn()) notFound();
+  const id = String(formData.get("caseId") ?? "");
+  const { store, c } = await caseAccess(id, {}, { write: true });
+  if (!isScanCase(c)) notFound();
+  if (c.state !== "created" && c.state !== "scanned") redirect(`/case/${id}`);
+  const read = readAnswers(formData);
+  if (!read.ok) redirect(`/case/${id}/questions?error=${read.error}`);
+  const r = await runScan(store, c, read.answers);
+  // the pay step is not built yet (PR 5 and 6): with PAYMENTS_SCAN on, nothing runs
+  if (!r.ok) {
+    if (r.error === "not_a_scan_case") notFound();
+    return { error: r.error };
+  }
+  refreshBack();
+  redirect(`/case/${id}/scan`);
+}

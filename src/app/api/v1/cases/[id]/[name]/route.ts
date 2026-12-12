@@ -3,8 +3,10 @@ import { addIncomeDocument, setIncomeAndStart } from "@/app/(caregiver)/case/[id
 import { deleteCaseAction } from "@/app/(caregiver)/case/[id]/resolved/actions";
 import { approveAndSendAction, closeCaseAction } from "@/app/(caregiver)/case/[id]/result/actions";
 import { addNoticeAndResume, retryMedicare } from "@/app/(caregiver)/case/[id]/working/actions";
+import { answerQuestions } from "@/app/(caregiver)/scan/actions";
 import { formOf, json, MAX_BODY_BYTES, refuseWrite, respond, signedOut } from "@/lib/server/api";
-import { caseScreen, doneScreen, incomeScreen, resolvedScreen, resultScreen, workingScreen, type SearchParams } from "@/lib/server/screens";
+import { fastScanOn } from "@/lib/server/flags";
+import { caseScreen, doneScreen, incomeScreen, questionsScreen, resolvedScreen, resultScreen, scanScreen, workingScreen, type SearchParams } from "@/lib/server/screens";
 import { parseWalkHints } from "@/lib/server/walk";
 
 /** income and notice run the whole investigation inside the request, as their pages do. */
@@ -22,10 +24,12 @@ const SCREENS: Record<string, (id: string, sp: SearchParams) => Promise<unknown>
   result: resultScreen,
   done: doneScreen,
   resolved: resolvedScreen,
+  questions: questionsScreen,
+  scan: scanScreen,
 };
 
 /** POST /api/v1/cases/<id>/<action>: the web's own server action. Each starts with caseAccess(…, { write: true }). */
-const ACTIONS: Record<string, (id: string, form: FormData, sp: SearchParams) => Promise<void>> = {
+const ACTIONS: Record<string, (id: string, form: FormData, sp: SearchParams) => Promise<unknown>> = {
   income: (id, form) => setIncomeAndStart(withCase(form, id)),
   "income-document": (id, form) => addIncomeDocument(withCase(form, id)),
   notice: (id, form) => addNoticeAndResume(withCase(form, id)),
@@ -33,7 +37,16 @@ const ACTIONS: Record<string, (id: string, form: FormData, sp: SearchParams) => 
   send: (id, _form, sp) => approveAndSendAction(id, parseWalkHints(sp)),
   close: (id) => closeCaseAction(id),
   delete: (id) => deleteCaseAction(id),
+  // Fast Scan: the questions, then the scan. Answers 409 while the pay step it would need is not built.
+  scan: async (id, form) => {
+    const r = await answerQuestions(withCase(form, id));
+    return r ? json(r, 409) : undefined;
+  },
 };
+
+/** Fast Scan's names: with FAST_SCAN off they answer 404, as an unknown name does. */
+const FAST_SCAN_NAMES = new Set(["questions", "scan"]);
+const offered = (name: string) => !FAST_SCAN_NAMES.has(name) || fastScanOn();
 
 /** The case named in the path, never one a form field names. */
 function withCase(form: FormData, id: string): FormData {
@@ -45,7 +58,7 @@ export async function GET(request: NextRequest, { params }: Ctx) {
   const unauthenticated = await signedOut();
   if (unauthenticated) return unauthenticated;
   const { id, name } = await params;
-  const screen = Object.hasOwn(SCREENS, name) ? SCREENS[name] : undefined;
+  const screen = Object.hasOwn(SCREENS, name) && offered(name) ? SCREENS[name] : undefined;
   if (!screen) return json({ error: "not_found" }, 404);
   return respond(() => screen(id, searchOf(request)));
 }
@@ -54,7 +67,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const refused = refuseWrite(request) ?? (await signedOut());
   if (refused) return refused;
   const { id, name } = await params;
-  const action = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
+  const action = Object.hasOwn(ACTIONS, name) && offered(name) ? ACTIONS[name] : undefined;
   if (!action) return json({ error: "not_found" }, 404);
   const form = (await formOf(request)) ?? new FormData();
   const doc = form.get("document");

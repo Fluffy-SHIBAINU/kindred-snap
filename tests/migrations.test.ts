@@ -111,3 +111,27 @@ describe("0004_purchases.sql", () => {
     expect(fn).toMatch(/errcode = 'P0002'/);
   });
 });
+
+describe("0005_scan_state.sql", () => {
+  const sql = read("0005_scan_state.sql");
+  const body = statements(sql);
+  const states = (s: string) => [...(s.match(/check \(state in \(([^)]*)\)\)/)?.[1] ?? "").matchAll(/'([^']*)'/g)].map((m) => m[1]);
+
+  it("is one statement that replaces the check on cases.state, by the name Postgres gave 0001's check", () => {
+    expect(body).toHaveLength(1);
+    expect(body[0]).toMatch(/^alter table cases drop constraint cases_state_check, add constraint cases_state_check check \(state in \(/);
+  });
+
+  it("widens by scanned and review_ready and removes nothing", () => {
+    const before = states(read("0001_init.sql"));
+    expect(before.length).toBeGreaterThan(10);
+    expect(states(body[0])).toEqual([...before, "scanned", "review_ready"]);
+  });
+
+  it("is otherwise additive: no table, column, row or other constraint is dropped or changed", () => {
+    const code = body.join(";\n");
+    expect(code.match(/\bdrop\b\s+\w+(\s+\w+)?/gi)).toEqual(["drop constraint cases_state_check"]);
+    expect(code).not.toMatch(/\bdelete\b|\bupdate\b|\btruncate\b|\breferences\b|\bgrant\b|create policy/i);
+    expect(code.match(/alter table (\w+)/gi)).toEqual(["alter table cases"]);
+  });
+});

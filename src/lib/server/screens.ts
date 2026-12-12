@@ -1,8 +1,9 @@
-import { redirect } from "next/navigation";
-import { screenFor } from "@/lib/case/route";
+import { notFound, redirect } from "next/navigation";
+import { isScanCase, screenFor } from "@/lib/case/route";
 import { WORKING_STATES, type CaseState } from "@/lib/case/state";
 import { DELETE_TEXT, DELETED_TEXT, deliverResponse, demoClockFor } from "@/lib/caseFlow";
 import { matchLines } from "@/lib/compare";
+import { searchHospitals } from "@/lib/hospitals";
 import { formatUsd } from "@/lib/money";
 import { billIsBeingRead, lineMarks, paperworkReady, policyMatches } from "@/lib/motion";
 import { buildSteps } from "@/lib/progress";
@@ -10,8 +11,10 @@ import { estimateOpportunity } from "@/lib/savings";
 import { caseAccess, ownCases, requireViewer } from "@/lib/server/access";
 import { NAME_MAX } from "@/lib/server/accounts";
 import { daysLeft, daysLeftText, firstName, hrefFor, shortDate } from "@/lib/server/cases";
+import { fastScanOn } from "@/lib/server/flags";
 import { getServerStore } from "@/lib/server/store";
 import { parseWalkHints, walkSuffix } from "@/lib/server/walk";
+import { stateName } from "@/lib/states";
 import { formatDate } from "@/lib/templates/facts";
 import type { Case } from "@/lib/types";
 
@@ -242,9 +245,81 @@ export async function resolvedScreen(id: string, sp: SearchParams) {
   };
 }
 
+/** Fast Scan's loaders answer as if they did not exist while FAST_SCAN is off. */
+function fastScanOrNotFound(): void {
+  if (!fastScanOn()) notFound();
+}
+
+/** Mock 2, the hospital picker: the hospital file searched by name or city (`q`). Signed out: sign-in. */
+export async function pickerScreen(sp: SearchParams = {}) {
+  fastScanOrNotFound();
+  await requireViewer("/");
+  const query = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
+  return { screen: "picker" as const, query, hospitals: searchHospitals(query) };
+}
+
+/** Mock 3, the questions. Open while the case has no answer, and again from an answer ("Change my answers"). */
+export async function questionsScreen(id: string, sp: SearchParams) {
+  fastScanOrNotFound();
+  const { c } = await caseAccess(id);
+  if (!isScanCase(c)) notFound();
+  if (c.state !== "created" && c.state !== "scanned") redirect(hrefFor(c));
+  const error = typeof sp.error === "string" ? sp.error : undefined;
+  const i = c.income;
+  return {
+    screen: "questions" as const,
+    id,
+    code: c.code,
+    hospitalName: c.hospitalName,
+    household: String(i?.householdSize ?? 1),
+    income: i ? (i.annualCents / 100).toLocaleString("en-US") : "",
+    homeState: i?.homeState ?? null,
+    insurance: i?.insurance ?? null,
+    programs: i?.programs ?? [],
+    balance: c.balanceCents != null ? (c.balanceCents / 100).toLocaleString("en-US") : "",
+    error: error ? (INCOME_ERRORS[error] ?? INCOME_ERROR_FALLBACK) : null,
+  };
+}
+
+/**
+ * Mocks 6a to 6g: the stored answer by key (src/lib/fastScan/answer.ts), with the blanks its lines name. No text: the
+ * screen holds the approved lines. Percents are in hundredths (23534 is 235.34%).
+ */
+export async function scanScreen(id: string) {
+  fastScanOrNotFound();
+  const { c } = await caseAccess(id);
+  if (!isScanCase(c)) notFound();
+  const stored = c.eligibility?.scan;
+  if (c.state !== "scanned" || !stored) redirect(hrefFor(c));
+  const f = stored.finding;
+  return {
+    screen: "scan" as const,
+    id,
+    code: c.code,
+    hospitalName: c.hospitalName,
+    answer: stored.answer,
+    blanks: {
+      incomeCents: c.income?.annualCents ?? null,
+      people: c.income?.householdSize ?? null,
+      homeState: c.income?.homeState ? stateName(c.income.homeState) : null,
+      pct: f?.fplHundredths ?? null,
+      discountPercent: f?.discountPercent ?? null,
+      condition: f?.bandCondition ?? null,
+      levelPassed: f?.levelPassed ?? null,
+      upperLimit: f?.upperLimit ?? null,
+      namedBand: f?.termsBand ? { min: f.termsBand.min_fpl_exclusive, max: f.termsBand.max_fpl_inclusive, terms: f.termsBand.terms } : null,
+      gapBelow: f?.gapBelow ?? null,
+      gapAbove: f?.gapAbove ?? null,
+      ...stored.facts,
+    },
+    evidence: stored.evidence,
+    sheetVersion: stored.sheetVersion,
+  };
+}
+
 /**
  * The one line a case tile says about where the case stands, by state (approved 2026-12-11, spot 6). A case still on
- * the income step (`created`) has no approved line, so it shows none.
+ * the income step (`created`) has no approved line, so it shows none; nor does a Fast Scan case.
  */
 export function tileStatus(c: Pick<Case, "state" | "hospitalName">): string | null {
   const lines: Record<CaseState, string | null> = {
@@ -262,6 +337,9 @@ export function tileStatus(c: Pick<Case, "state" | "hospitalName">): string | nu
     responded: `${c.hospitalName} answered`,
     resolved: "Case closed",
     closed: "Case closed",
+    // Fast Scan: no approved tile line yet
+    scanned: null,
+    review_ready: null,
   };
   return lines[c.state];
 }
