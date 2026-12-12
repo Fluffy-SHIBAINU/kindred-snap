@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { runInvestigation } from "@/lib/pipeline";
+import { isScanCase } from "@/lib/case/route";
+import { investigationAllowed, runInvestigation } from "@/lib/pipeline";
 import { caseAccess } from "@/lib/server/access";
 import { extractDocument, hrefFor, incomeCentsFrom, now, parseIncome, pipelineDeps, refreshBack, storeDocument, uploadFrom } from "@/lib/server/cases";
 import { isWalkId, walkQuery } from "@/lib/server/walk";
@@ -20,9 +21,15 @@ export async function setIncomeAndStart(formData: FormData): Promise<void> {
     redirect(`/case/${id}/working${walkQuery(hints)}`);
   }
   const { store, c, actor } = await caseAccess(id, {}, { write: true });
-  if (c.state !== "created") {
+  // a Fast Scan case answers its own questions (src/app/(caregiver)/scan/actions.ts)
+  if (c.state !== "created" || isScanCase(c)) {
     refreshBack();
     redirect(hrefFor(c));
+  }
+  // the investigation lock: a real case goes Home, where Fast Scan starts; nothing is written
+  if (!investigationAllowed(c)) {
+    refreshBack();
+    redirect("/");
   }
 
   const annualCents = parseIncome(String(formData.get("income") ?? ""));
@@ -47,6 +54,10 @@ export async function setIncomeAndStart(formData: FormData): Promise<void> {
 export async function addIncomeDocument(formData: FormData): Promise<void> {
   const id = String(formData.get("caseId") ?? "");
   const { store, c, actor } = await caseAccess(id, {}, { write: true });
+  if (isScanCase(c)) {
+    refreshBack();
+    redirect(hrefFor(c));
+  }
   const up = await uploadFrom(formData);
   const r = up && (await extractDocument(id, "income", up));
   const annualCents = r && r.ok ? incomeCentsFrom(r.doc.fields) : null;

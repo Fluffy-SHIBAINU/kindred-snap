@@ -1,4 +1,6 @@
 import type { CaseState } from "@/lib/case/state";
+import type { Answer } from "@/lib/fastScan/answer";
+import type { Evidence, Finding as ScanFinding, Program } from "@/lib/fastScan/rules";
 
 export type Role = "patient" | "helper" | "staff" | "admin" | "system";
 export type Actor = { id: string; role: Role; name?: string };
@@ -78,7 +80,42 @@ export type Eligibility = {
   quote: string | null;
   sourceUrl: string | null;
   hospitalCcn: string | null;
-  basis: "atlas" | "synthetic_policy" | "none";
+  /** "waive": a Fast Scan case (src/lib/server/scan.ts), set when the case starts from the hospital picker. */
+  basis: "atlas" | "synthetic_policy" | "none" | "waive";
+  /** Fast Scan only: the stored answer; absent until a scan has run. */
+  scan?: StoredScan;
+};
+
+/** Fast Scan's insurance question: did insurance or Medicare pay part of this bill? */
+export type InsuranceAnswer = "yes" | "no" | "not_sure";
+
+/**
+ * One stored Fast Scan answer (in `cases.eligibility`, jsonb). `reason` is the rules' outcome or the cleared-list refusal;
+ * `facts` are the blanks the answer's lines name, read from the sheet at the moment of the scan. No copy of the sheet.
+ */
+export type StoredScan = {
+  answer: Answer;
+  reason: string;
+  ccn: string;
+  /** The sheet version the answer rests on; null when no sheet was read (Medicaid or QMB, or a refusal). */
+  sheetVersion: number | null;
+  at: string;
+  finding: ScanFinding | null;
+  evidence: Evidence[];
+  facts: ScanFacts;
+};
+
+/** The sheet's own figures and words an answer line names (the approved PR 3 wording, section 0). Percents in hundredths. */
+export type ScanFacts = {
+  /** W13: each discount the sheet gives patients without insurance. */
+  uninsured: Array<{ discountPercent: number; care: "all" | "inpatient" | "outpatient" }>;
+  /** W12: medical bills above this share of yearly income. */
+  hardshipBillsPercent: number | null;
+  /** W1: the free-care level; W2: the policy's upper income limit. */
+  freeCareLevel: number | null;
+  ceilingLevel: number | null;
+  /** W15: the states the policy covers, as full names. */
+  residencyStates: string[];
 };
 
 export type ActionKind = "correction_request" | "information_request" | "assistance_application";
@@ -108,7 +145,9 @@ export type Resolution = {
 
 export type AuditAction =
   | "case.created" | "case.viewed" | "case.deleted" | "document.uploaded" | "field.edited" | "finding.confirmed" | "finding.dismissed"
-  | "consent.granted" | "action.drafted" | "action.approved" | "action.sent_simulated" | "response.received_simulated" | "resolution.recorded" | "state.changed";
+  | "consent.granted" | "action.drafted" | "action.approved" | "action.sent_simulated" | "response.received_simulated" | "resolution.recorded" | "state.changed"
+  // Fast Scan's outcome record: the answer key, its reason, the hospital number and the sheet version; no income, no names
+  | "scan.answered";
 export type AuditEvent = { id: number; caseId: string; at: string; actor: string; role: Role; action: AuditAction; details?: Record<string, unknown> };
 
 export type Consent = { caseId: string; grantedAt: string; grantedBy: string; role: "patient" | "helper"; scope: string };
@@ -145,7 +184,15 @@ export type Case = {
   /** which fixture produced this case's documents (fixture extractor); absent for live extraction */
   fixtureKey?: string;
   consent: Consent | null;
-  income: { annualCents: number; householdSize: number; source: "typed" | "document" } | null;
+  income: {
+    annualCents: number;
+    householdSize: number;
+    source: "typed" | "document";
+    // Fast Scan's questions (3 Questions); absent on bill cases. The optional balance is `balanceCents`.
+    homeState?: string;
+    insurance?: InsuranceAnswer;
+    programs?: Program[];
+  } | null;
   dueDate?: string;
   balanceCents?: number;
   /** the hospital's tier for this household as the pipeline computed it (an estimate); absent until the help-program step runs */

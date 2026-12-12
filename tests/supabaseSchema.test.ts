@@ -34,7 +34,12 @@ const NOT_A_COLUMN = new Set(["constraint", "primary", "unique", "foreign", "che
 const columns: Record<string, Set<string>> = {};
 const checks: Record<string, string[]> = {};
 const unparsed: string[] = [];
+// A later migration that replaces a check (0005: `alter table t drop constraint c, add constraint c check (col in (...))`)
+// replaces that column's list; migrations are read in file order.
+const REPLACED_CHECK = /^alter table (\w+) .*\badd constraint \w+ check \((\w+) in \(([^)]*)\)\);$/;
 for (const line of sql.split("\n").map((l) => l.trim())) {
+  const replaced = REPLACED_CHECK.exec(line);
+  if (replaced) checks[`${replaced[1]}.${replaced[2]}`] = [...replaced[3].matchAll(/'([^']*)'/g)].map((v) => v[1]);
   if (!/^create table\b/i.test(line)) continue;
   const m = CREATE.exec(line);
   if (!m) { unparsed.push(line); continue; }

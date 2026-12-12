@@ -4,12 +4,14 @@ import { ConnectorUnavailable, type ClaimsConnector } from "@/lib/adapters/claim
 import type { Store } from "@/lib/adapters/store/types";
 import { findHospital, policyOf } from "@/lib/atlas";
 import { transition, type CaseState } from "@/lib/case/state";
+import { DEMO_CASE_ID } from "@/lib/caseFlow";
 import { findDiscrepancies } from "@/lib/compare";
 import { tierFor } from "@/lib/eligibility";
 import { fplPercent } from "@/lib/fpl";
 import { formatUsd } from "@/lib/money";
 import { buildSteps, type StepKey, type StepSummaries } from "@/lib/progress";
 import { estimateOpportunity } from "@/lib/savings";
+import { fastScanOn } from "@/lib/server/flags";
 import { assistanceDraft, correctionDraft, validateDraft, type CaseFacts } from "@/lib/templates";
 import { formatDate, numberTokens } from "@/lib/templates/facts";
 import type { Action, ActionKind, BillLine, BillTotals, Case, Document, Eligibility, Finding, MsnLine, MsnTotals, Policy } from "@/lib/types";
@@ -40,6 +42,23 @@ export async function defaultPolicyFor(c: Case): Promise<Policy | null> {
   return c.hospitalCcn ? null : riverbendPolicy();
 }
 
+/** A real case's investigation was refused (the investigation lock); nothing was read or written. */
+export class InvestigationLocked extends Error {}
+
+/**
+ * The investigation lock (payments proposal, section 6.3): while Fast Scan is on, the investigation runs only for
+ * practice cases. Its Medicare half is synthetic, so no real case runs it, paid or not. Practice means the demo case
+ * or a case built from a fixture bill: the practice bill, its walk-throughs (walk.ts sets fixtureKey "main") and any
+ * fixture upload. With FAST_SCAN off nothing changes.
+ */
+export function investigationAllowed(c: Pick<Case, "id" | "fixtureKey">, env: Record<string, string | undefined> = process.env): boolean {
+  return !fastScanOn(env) || c.id === DEMO_CASE_ID || Boolean(c.fixtureKey);
+}
+
+function assertAllowed(c: Case): void {
+  if (!investigationAllowed(c)) throw new InvestigationLocked(`The investigation does not run for case ${c.id}`);
+}
+
 /**
  * Runs the whole investigation inside the caller and persists the case (state and steps) after every step:
  * read bill → Medicare notice → compare → help program → letters → `ready_to_send`.
@@ -48,6 +67,7 @@ export async function defaultPolicyFor(c: Case): Promise<Policy | null> {
  */
 export async function runInvestigation(store: Store, caseId: string, deps: PipelineDeps, opts: PipelineOpts = {}): Promise<Case> {
   const run = await load(store, caseId, deps, opts);
+  assertAllowed(run.c);
   run.summaries = {};
   if (run.c.state !== "reading") await save(run, "reading"); // from created, or unreadable after a new photo; anything else is illegal
 
@@ -75,6 +95,7 @@ export async function runInvestigation(store: Store, caseId: string, deps: Pipel
  */
 export async function resumeInvestigation(store: Store, caseId: string, deps: PipelineDeps, opts: PipelineOpts = {}): Promise<Case> {
   const run = await load(store, caseId, deps, opts);
+  assertAllowed(run.c);
   if (run.c.state !== "needs_notice" && run.c.state !== "connector_unavailable") throw new Error(`Nothing to resume: case ${caseId} is ${run.c.state}`);
   const bill = await billOf(run);
   if (!bill) return runInvestigation(store, caseId, deps, opts);

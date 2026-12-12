@@ -1,0 +1,204 @@
+import { randomUUID } from "node:crypto";
+import { getWaive, type WaiveSource } from "@/lib/adapters/waive";
+import type { Store } from "@/lib/adapters/store/types";
+import { transition } from "@/lib/case/state";
+import { CLEARED, sheetGate, type ClearedEntry } from "@/lib/cleared";
+import { answerFor, noIncomeRules, refusalAnswer, type Answer } from "@/lib/fastScan/answer";
+import { scan, type Finding, type Household, type Program } from "@/lib/fastScan/rules";
+import { hundredths, readSheet, type Sheet } from "@/lib/fastScan/sheet";
+import { hospitalByCcn, type Hospital } from "@/lib/hospitals";
+import { stateName } from "@/lib/states";
+import type { Case, Eligibility, InsuranceAnswer, ScanFacts, StoredScan } from "@/lib/types";
+import { newCaseCode, parseIncome } from "./cases";
+
+/**
+ * Fast Scan on the server (plan §1.1, §1.3, §1.4): a case started from a hospital in the hospital file, the questions,
+ * the sheet read from Waive through the cleared list, the rules, and the stored answer with its outcome record. It reads
+ * no bill, calls no claims adapter and never runs the investigation. Callers check the FAST_SCAN switch, sign-in and
+ * ownership first (src/app/(caregiver)/scan/actions.ts, src/lib/server/screens.ts).
+ */
+
+type Env = Record<string, string | undefined>;
+export type ScanDeps = { waive?: WaiveSource; cleared?: readonly ClearedEntry[]; env?: Env; now?: () => string };
+
+const nowIso = () => new Date().toISOString();
+
+/** The answers on the questions screen (3 Questions), checked. The balance is optional. */
+export type ScanAnswers = { householdSize: number; annualCents: number; homeState: string; insurance: InsuranceAnswer; programs: Program[]; balanceCents: number | null };
+
+/** Which answer was wrong: "income" and "household" have approved lines (INCOME_ERRORS); "answers" is anything else. */
+export type AnswersError = "income" | "household" | "answers";
+
+const INSURANCE: readonly InsuranceAnswer[] = ["yes", "no", "not_sure"];
+const PROGRAMS: readonly Program[] = ["medicaid", "qmb", "snap"];
+
+/** Reads the questions form. Data from a person: every field is checked, nothing unknown passes. "none" in programs is the "None of these" box. */
+export function readAnswers(form: FormData): { ok: true; answers: ScanAnswers } | { ok: false; error: AnswersError } {
+  const annualCents = parseIncome(String(form.get("income") ?? ""));
+  if (annualCents == null) return { ok: false, error: "income" };
+  const householdSize = Number(form.get("household"));
+  if (!Number.isInteger(householdSize) || householdSize < 1 || householdSize > 20) return { ok: false, error: "household" };
+  const homeState = String(form.get("state") ?? "").toUpperCase();
+  const insurance = String(form.get("insurance") ?? "") as InsuranceAnswer;
+  const picked = form.getAll("program").map(String).filter((p) => p !== "none");
+  if (!stateName(homeState) || !INSURANCE.includes(insurance) || !picked.every((p) => PROGRAMS.includes(p as Program))) return { ok: false, error: "answers" };
+  const rawBalance = String(form.get("balance") ?? "").trim();
+  const balanceCents = rawBalance ? parseIncome(rawBalance) : null;
+  if (rawBalance && balanceCents == null) return { ok: false, error: "answers" };
+  return { ok: true, answers: { householdSize, annualCents, homeState, insurance, programs: [...new Set(picked)] as Program[], balanceCents } };
+}
+
+/** While PAYMENTS_SCAN is unset or off, every scan is free and recorded as an `open` row (A14). Any other value: the pay step, not built yet. */
+export const scansAreFree = (env: Env = process.env) => (env.PAYMENTS_SCAN ?? "off") === "off";
+
+export type StartResult = { ok: true; caseId: string; hospital: Hospital } | { ok: false; hospital: Hospital | null; answer: Answer | null; reason: string };
+
+/** The sheet through the rules' own reader (not the adapter's), which checks every field the rules read; null when it cannot be read. */
+function sheetOf(s: { eligibility: unknown; programs?: unknown }): Sheet | null {
+  try {
+    return readSheet({ eligibility: s.eligibility, programs: s.programs });
+  } catch {
+    return null;
+  }
+}
+
+/** The sheet sets income levels the rules can answer from. A sheet with only programs still needs the questions (a SNAP answer decides it). */
+const answersAtPicker = (s: Sheet) =>
+  !s.eligibility.free_care_max_fpl && !s.eligibility.discount_tiers?.value.length && !s.eligibility.assistance_ceiling_fpl && !s.programs?.presumptive?.value.length;
+
+/**
+ * The picker's choice. A hospital not in the file is refused with no answer. One Snap may not answer from (not cleared,
+ * held, another version, Waive unreachable, a sheet the rules cannot read) gets 6f straight away, and so does a cleared
+ * sheet with no income levels and no programs (W18): no questions, no case, no row (plan §1.3, wording §6). Otherwise a
+ * new case in `created`, owned by the account, with no patient name ("the patient", decided 2026-12-12).
+ */
+export async function startScan(store: Store, ownerId: string, ccn: string, deps: ScanDeps = {}): Promise<StartResult> {
+  const hospital = hospitalByCcn(ccn);
+  if (!hospital) return { ok: false, hospital: null, answer: null, reason: "unknown_hospital" };
+  const gate = await sheetGate(ccn, deps.waive ?? getWaive(deps.env), deps.cleared ?? CLEARED);
+  if (!gate.ok) return { ok: false, hospital, answer: refusalAnswer(gate.reason), reason: gate.reason };
+  const sheet = sheetOf(gate.sheet);
+  if (!sheet) return { ok: false, hospital, answer: refusalAnswer("waive_error"), reason: "sheet_unreadable" };
+  if (answersAtPicker(sheet)) return { ok: false, hospital, answer: noIncomeRules(), reason: "no_income_rules" };
+  const at = (deps.now ?? nowIso)();
+  const eligibility: Eligibility = { fplPercent: null, status: "unknown", discountPercent: null, quote: null, sourceUrl: null, hospitalCcn: ccn, basis: "waive" };
+  const c: Case = {
+    id: randomUUID(),
+    code: newCaseCode(),
+    state: "created",
+    patientName: "",
+    hospitalName: hospital.name,
+    hospitalCcn: ccn,
+    ownerId,
+    consent: null,
+    income: null,
+    eligibility,
+    steps: [],
+    createdAt: at,
+    updatedAt: at,
+  };
+  await store.cases.put(c);
+  await store.appendAudit(c.id, { at, actor: ownerId, role: "helper", action: "case.created", details: { code: c.code, ccn } });
+  return { ok: true, caseId: c.id, hospital };
+}
+
+export type ScanResult = { ok: true; c: Case; stored: StoredScan } | { ok: false; error: "payment_needed" | "not_a_scan_case" };
+
+const insuredOf = (a: InsuranceAnswer): boolean | null => (a === "yes" ? true : a === "no" ? false : null);
+
+/** The sheet's own figures the answer lines name. Read once, here; the sheet itself is not kept. */
+function factsOf(sheet: Sheet | null): ScanFacts {
+  const e = sheet?.eligibility;
+  return {
+    uninsured: (e?.uninsured_discount?.value ?? []).map((u) => ({ discountPercent: Number(u.discount_percent), care: u.care ?? "all" })),
+    hardshipBillsPercent: e?.medical_hardship ? Number(e.medical_hardship.value.bills_percent_of_income) : null,
+    freeCareLevel: e?.free_care_max_fpl ? hundredths(e.free_care_max_fpl.value) : null,
+    ceilingLevel: e?.assistance_ceiling_fpl ? hundredths(e.assistance_ceiling_fpl.value) : null,
+    residencyStates: (e?.residency?.value ?? []).map((s) => stateName(s) ?? s.toUpperCase()),
+  };
+}
+
+function statusOf(f: Finding | null, a: Answer): Eligibility["status"] {
+  if (a.key === "none") return "none";
+  if (a.key !== "likely" && a.key !== "possible") return "unknown";
+  return f?.outcome === "free_care" ? "free" : f?.outcome === "discount" ? "discount" : "unknown";
+}
+
+/**
+ * Runs the scan for a Fast Scan case and stores its answer (created or scanned → scanned; a re-run replaces the answer).
+ * Order: the answers are saved; Medicaid or QMB answers 6g before any sheet is read, any row is written or any pay step
+ * (plan §1.4); then the pay step's switch; then the cleared list and Waive at this moment; then the rules. A 6a, 6b or
+ * 6c answer writes the case's `open` row, already used (A14). Every end, non-answers included, is recorded in the audit
+ * log with its reason, the hospital number and the sheet version, and nothing else (A15).
+ */
+export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps: ScanDeps = {}): Promise<ScanResult> {
+  if (c.eligibility?.basis !== "waive" || !c.hospitalCcn) return { ok: false, error: "not_a_scan_case" };
+  const at = (deps.now ?? nowIso)();
+  const ccn = c.hospitalCcn;
+  const household: Household = { size: answers.householdSize, annualCents: answers.annualCents, state: answers.homeState, programs: answers.programs, insured: insuredOf(answers.insurance) };
+  const base: Case = {
+    ...c,
+    income: { annualCents: answers.annualCents, householdSize: answers.householdSize, source: "typed", homeState: answers.homeState, insurance: answers.insurance, programs: answers.programs },
+    balanceCents: answers.balanceCents ?? undefined,
+  };
+
+  let finding: Finding | null = null;
+  let answer: Answer;
+  let reason: string;
+  let sheet: Sheet | null = null;
+  let version: number | null = null;
+
+  if (answers.programs.includes("qmb") || answers.programs.includes("medicaid")) {
+    // federal law answers first: no sheet, so the rules get an empty one and read only the programs
+    finding = scan({ eligibility: {} }, household);
+    answer = answerFor(finding);
+    reason = finding.outcome;
+  } else {
+    if (!scansAreFree(deps.env)) return { ok: false, error: "payment_needed" };
+    const gate = await sheetGate(ccn, deps.waive ?? getWaive(deps.env), deps.cleared ?? CLEARED);
+    if (!gate.ok) {
+      answer = refusalAnswer(gate.reason);
+      reason = gate.reason;
+    } else {
+      sheet = sheetOf(gate.sheet);
+      if (!sheet) {
+        // a sheet the rules cannot read is something Snap cannot use from Waive
+        answer = refusalAnswer("waive_error");
+        reason = "sheet_unreadable";
+      } else {
+        version = gate.sheet.version;
+        finding = scan(sheet, household);
+        answer = answerFor(finding, { insuredQuoteChecked: gate.insuredQuoteChecked });
+        reason = finding.outcome;
+      }
+    }
+  }
+
+  const stored: StoredScan = { answer, reason, ccn, sheetVersion: version, at, finding, evidence: finding?.evidence ?? [], facts: factsOf(sheet) };
+  const eligibility: Eligibility = {
+    fplPercent: finding?.fplHundredths != null ? finding.fplHundredths / 100 : null,
+    status: statusOf(finding, answer),
+    discountPercent: answer.usesScan ? (finding?.discountPercent ?? null) : null,
+    quote: finding?.evidence[0]?.quote ?? null,
+    sourceUrl: null,
+    hospitalCcn: ccn,
+    basis: "waive",
+    scan: stored,
+  };
+
+  // the answer is stored first, so a used row never exists without its answer
+  const next: Case = { ...transition(base, "scanned", at), eligibility };
+  await store.cases.put(next);
+  if (answer.usesScan) {
+    // A14: free while charging is off. Written used and tied to this case, so no later claim can take it; a re-run on the
+    // same case meets the one-scan-per-case rule and writes nothing more.
+    await store.purchases.insertOnce({
+      id: randomUUID(), accountId: c.ownerId, kind: "fast_scan", source: "open", livemode: false, status: "paid",
+      intendedCaseId: c.id, caseId: c.id, amountCents: 0, hospitalCcn: ccn, sheetVersion: String(version), createdAt: at, paidAt: at, usedAt: at,
+    });
+  }
+
+  if (c.state !== "scanned") await store.appendAudit(c.id, { at, actor: "system", role: "system", action: "state.changed", details: { from: c.state, to: "scanned" } });
+  await store.appendAudit(c.id, { at, actor: "system", role: "system", action: "scan.answered", details: { answer: answer.key, reason, ccn, sheetVersion: version } });
+  return { ok: true, c: next, stored };
+}

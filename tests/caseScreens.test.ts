@@ -105,6 +105,8 @@ describe("the status line on a case tile (spot 6)", () => {
     responded: "Riverbend Community Hospital answered",
     resolved: "Case closed",
     closed: "Case closed",
+    scanned: null,
+    review_ready: null,
   };
 
   it("maps every case state to its approved line", () => {

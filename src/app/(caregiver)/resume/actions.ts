@@ -1,8 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { isScanCase } from "@/lib/case/route";
 import { requireViewer } from "@/lib/server/access";
 import { hrefFor, normalizeCode } from "@/lib/server/cases";
+import { fastScanOn } from "@/lib/server/flags";
 import { getServerStore } from "@/lib/server/store";
 
 /**
@@ -13,7 +15,8 @@ export async function resumeByCode(formData: FormData): Promise<void> {
   const viewer = await requireViewer("/resume");
   const code = normalizeCode(String(formData.get("code") ?? ""));
   const store = await getServerStore();
-  const c = code ? (await store.cases.list({ code, ownerId: viewer.id })).find((x) => !x.deletedAt) : undefined;
+  // with Fast Scan off its cases are not found, as an unknown code
+  const c = code ? (await store.cases.list({ code, ownerId: viewer.id })).find((x) => !x.deletedAt && (fastScanOn() || !isScanCase(x))) : undefined;
   if (!c) redirect("/resume?notfound=1");
   redirect(hrefFor(c));
 }

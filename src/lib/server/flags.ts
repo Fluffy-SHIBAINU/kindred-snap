@@ -15,6 +15,11 @@ export function staffBypassEnabled(env: Env = process.env): boolean {
   return on(env.STAFF_BYPASS) && !prodWithoutAllow(env);
 }
 
+/** Fast Scan (the hospital picker, its questions and answers): on only when FAST_SCAN is exactly "on". */
+export function fastScanOn(env: Env = process.env): boolean {
+  return env.FAST_SCAN === "on";
+}
+
 /** Throws in production when DEMO_CONTROLS or STAFF_BYPASS is on and ALLOW_DEMO is not 1. */
 export function assertFlagsSafe(env: Env = process.env): void {
   if (!prodWithoutAllow(env)) return;

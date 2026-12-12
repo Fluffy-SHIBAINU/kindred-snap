@@ -45,7 +45,7 @@ jobs:
         run: npm run lint:server
 
   # The purchases ledger contract (tests/purchases.contract.test.ts) against a real Postgres: `supabase start` runs a
-  # throwaway local stack on the runner's Docker and applies supabase/migrations/0001-0004 to it. No hosted project,
+  # throwaway local stack on the runner's Docker and applies supabase/migrations/0001-0005 to it. No hosted project,
   # no `supabase link`, no project ref, no secrets: the URL and key are the local stack's own, printed by `supabase status`.
   store-contract-supabase:
     runs-on: ubuntu-latest

@@ -1,7 +1,11 @@
 import type { CaseState } from "@/lib/case/state";
+import type { Eligibility } from "@/lib/types";
+
+/** A Fast Scan case: started from the hospital picker, with no bill (src/lib/server/scan.ts). */
+export const isScanCase = (c: { eligibility?: Eligibility }) => c.eligibility?.basis === "waive";
 
 /** Resume-by-state: every case state has exactly one caregiver screen. */
-export function screenFor(state: CaseState): "/snap" | "/working" | "/result" | "/done" | "/resolved" {
+export function screenFor(state: CaseState): "/snap" | "/working" | "/result" | "/done" | "/resolved" | "/scan" {
   switch (state) {
     case "created":
     case "reading":
@@ -22,5 +26,9 @@ export function screenFor(state: CaseState): "/snap" | "/working" | "/result" | 
     case "resolved":
     case "closed":
       return "/resolved";
+    // Fast Scan: the stored answer (Case review's screen comes with review_ready's edges)
+    case "scanned":
+    case "review_ready":
+      return "/scan";
   }
 }

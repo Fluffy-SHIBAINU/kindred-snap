@@ -5,13 +5,13 @@ import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
 import { selectExtractor, validateExtraction, type ExtractKind } from "@/lib/adapters/extract";
 import { sha256, type IndexEntry } from "@/lib/adapters/extract/fixture";
 import type { Store } from "@/lib/adapters/store/types";
-import { screenFor } from "@/lib/case/route";
+import { isScanCase, screenFor } from "@/lib/case/route";
 import type { CaseState } from "@/lib/case/state";
 import { toCents } from "@/lib/money";
 import { defaultPolicyFor, type PipelineDeps } from "@/lib/pipeline";
 import { walkSuffix, type WalkHints } from "@/lib/server/walk";
 import { formatDate } from "@/lib/templates/facts";
-import type { Actor, Document, ExtractedField } from "@/lib/types";
+import type { Actor, Document, Eligibility, ExtractedField } from "@/lib/types";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 unambiguous characters, so a byte mod 32 is unbiased
 export const CODE_PATTERN = /^SNAP-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
@@ -49,9 +49,11 @@ export function refreshBack(): void {
   }
 }
 
-export function hrefFor(c: { id: string; state: CaseState }, hints: WalkHints = {}): string {
+export function hrefFor(c: { id: string; state: CaseState; eligibility?: Eligibility }, hints: WalkHints = {}): string {
   const screen = screenFor(c.state);
   const q = walkSuffix(c.id, hints);
+  // a Fast Scan case starts at its questions, never the bill's income screen
+  if (isScanCase(c) && c.state === "created") return `/case/${c.id}/questions`;
   if (screen !== "/snap") return `/case/${c.id}${screen}${q}`;
   return c.state === "created" ? `/case/${c.id}/income${q}` : "/snap";
 }

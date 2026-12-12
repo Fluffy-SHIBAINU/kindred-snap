@@ -1,7 +1,11 @@
 import { getWaive, type WaiveSheet, type WaiveSource } from "@/lib/adapters/waive";
 
-/** A hospital sheet the owner has cleared: the hospital's CMS number and the one sheet version that was read and checked. */
-export type ClearedEntry = { ccn: string; version: number };
+/**
+ * A hospital sheet the owner has cleared: the hospital's CMS number and the one sheet version that was read and checked.
+ * `insuredQuoteChecked`: the owner also checked the sheet's quote that insured patients are not covered; only then does
+ * that rule lower "likely" to "possible" (src/lib/fastScan/answer.ts). Absent means not checked.
+ */
+export type ClearedEntry = { ccn: string; version: number; insuredQuoteChecked?: true };
 
 /**
  * Snap's cleared list: the record of which hospital sheets Snap may answer from (owner's decision Q3, 2026-12-11).
@@ -23,7 +27,7 @@ export const CLEARED: readonly ClearedEntry[] = [];
  */
 export type SheetRefusal = "not_cleared" | "sheet_missing" | "sheet_held" | "version_mismatch" | "no_person_check" | "waive_unreachable" | "waive_error";
 
-export type SheetGate = { ok: true; sheet: WaiveSheet } | { ok: false; reason: SheetRefusal };
+export type SheetGate = { ok: true; sheet: WaiveSheet; insuredQuoteChecked: boolean } | { ok: false; reason: SheetRefusal };
 
 const FETCH_REFUSAL = { missing: "sheet_missing", unreachable: "waive_unreachable", error: "waive_error" } as const;
 
@@ -46,5 +50,5 @@ export async function sheetGate(ccn: string, waive: WaiveSource = getWaive(), cl
     const check = sheet.secondCheck;
     if (check?.kind !== "person" || check.publishedVersion !== entry.version) return { ok: false, reason: "no_person_check" };
   }
-  return { ok: true, sheet };
+  return { ok: true, sheet, insuredQuoteChecked: entry.insuredQuoteChecked === true };
 }

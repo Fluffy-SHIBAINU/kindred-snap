@@ -41,6 +41,35 @@ const PUBLIC: Record<string, string> = {
   "src/app/app/signed-in/route.ts#GET": "issues a one-time sign-in code for the request's own verified session; no case is read",
 };
 
+/**
+ * Fast Scan's entries (PR 3a): each must check the FAST_SCAN switch, so with it off they answer as if they did not exist,
+ * and a sign-in guard. Keyed path#NAME, as above.
+ */
+const FAST_SCAN_ENTRIES = [
+  "src/app/api/v1/scan/route.ts#POST",
+  "src/app/api/v1/hospitals/route.ts#GET",
+  "src/app/(caregiver)/scan/actions.ts#startScanAction",
+  "src/app/(caregiver)/scan/actions.ts#answerQuestions",
+  "src/lib/server/screens.ts#pickerScreen",
+  "src/lib/server/screens.ts#questionsScreen",
+  "src/lib/server/screens.ts#scanScreen",
+];
+const SWITCH_CALL = /\b(fastScanOn|fastScanOrNotFound)\s*\(/;
+
+/** The page loaders the web pages and the app's GET routes both run (src/lib/server/screens.ts). */
+const LOADER_FILE = "src/lib/server/screens.ts";
+
+/**
+ * Every place that runs the investigation (A10). The lock sits inside runInvestigation and resumeInvestigation
+ * (src/lib/pipeline.ts), so a new caller is covered too; this list makes adding one a visible change.
+ */
+const INVESTIGATION_CALLERS = [
+  "src/app/(caregiver)/case/[id]/income/actions.ts",
+  "src/app/(caregiver)/case/[id]/working/actions.ts",
+  "src/lib/server/store.ts", // the demo case's seed: exempt
+  "src/lib/server/walk.ts", // practice walk-throughs: exempt (fixtureKey "main")
+];
+
 // Floors: today's counts on main. Whoever moves, merges or deletes one of these files updates the floor in the same PR.
 const MIN_USE_SERVER_FILES = 9;
 const MIN_ROUTE_FILES = 5;
@@ -86,6 +115,9 @@ function entries(file: string, onlyHttp: boolean): { found: Entry[]; problems: s
 
 const scanned = [...useServerFiles.map((f) => entries(f, false)), ...routeFiles.map((f) => entries(f, true))];
 const all = scanned.flatMap((s) => s.found);
+// the loaders: every exported async function of the loader file (its constants and plain helpers are not entries)
+const loaderNames = [...read(LOADER_FILE).matchAll(/^export async function (\w+)/gm)].map((m) => `${LOADER_FILE}#${m[1]}`);
+const loaders = entries(LOADER_FILE, false).found.filter((e) => loaderNames.includes(e.key));
 
 describe("server entry guards", () => {
   it("scans at least today's files", () => {
@@ -100,6 +132,32 @@ describe("server entry guards", () => {
   it("every PUBLIC key names a real export", () => {
     const keys = new Set(all.map((e) => e.key));
     expect(Object.keys(PUBLIC).filter((k) => !keys.has(k))).toEqual([]);
+  });
+
+  it("every page loader calls a guard (A10)", () => {
+    expect(loaders.length).toBeGreaterThanOrEqual(10);
+    expect(loaders.length).toBe(loaderNames.length);
+    expect(loaders.filter((e) => !GUARD_CALL.test(e.body)).map((e) => e.key)).toEqual([]);
+  });
+
+  it("every Fast Scan entry checks the switch and a sign-in guard", () => {
+    const byKey = new Map([...all, ...loaders].map((e) => [e.key, e.body]));
+    for (const key of FAST_SCAN_ENTRIES) {
+      const body = byKey.get(key);
+      expect(body, `${key} not found`).toBeDefined();
+      expect(SWITCH_CALL.test(body!), `${key} does not check FAST_SCAN`).toBe(true);
+      expect(GUARD_CALL.test(body!), `${key} has no sign-in guard`).toBe(true);
+    }
+  });
+
+  it("only the known places run the investigation, and the lock is inside it (A10)", () => {
+    const callers = files.filter((f) => f !== "src/lib/pipeline.ts" && /\b(runInvestigation|resumeInvestigation)\s*\(/.test(stripComments(read(f))));
+    expect(callers.sort()).toEqual([...INVESTIGATION_CALLERS].sort());
+    const pipeline = read("src/lib/pipeline.ts");
+    for (const fn of ["runInvestigation", "resumeInvestigation"]) {
+      const body = pipeline.slice(pipeline.indexOf(`export async function ${fn}(`)).split("\n}\n")[0];
+      expect(body, `${fn} checks the lock first`).toMatch(/load\([^)]*\);\s*assertAllowed\(run\.c\);/);
+    }
   });
 
   it("every action and handler calls a guard or is PUBLIC", () => {
