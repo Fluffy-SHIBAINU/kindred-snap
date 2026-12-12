@@ -19,7 +19,10 @@ export async function startScanAction(formData: FormData) {
   if (!fastScanOn()) notFound();
   const viewer = await requireViewer("/");
   const r = await startScan(await getServerStore(), viewer.id, String(formData.get("ccn") ?? ""));
-  if (r.ok) redirect(`/case/${r.caseId}/questions`);
+  if (r.ok) {
+    refreshBack();
+    redirect(`/case/${r.caseId}/questions`);
+  }
   if (!r.hospital) notFound();
   return { screen: "scan" as const, hospitalName: r.hospital.name, answer: r.answer };
 }
@@ -30,7 +33,10 @@ export async function answerQuestions(formData: FormData): Promise<{ error: "pay
   const id = String(formData.get("caseId") ?? "");
   const { store, c } = await caseAccess(id, {}, { write: true });
   if (!isScanCase(c)) notFound();
-  if (c.state !== "created" && c.state !== "scanned") redirect(`/case/${id}`);
+  if (c.state !== "created" && c.state !== "scanned") {
+    refreshBack();
+    redirect(`/case/${id}`);
+  }
   const read = readAnswers(formData);
   if (!read.ok) redirect(`/case/${id}/questions?error=${read.error}`);
   const r = await runScan(store, c, read.answers);

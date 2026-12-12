@@ -4,7 +4,7 @@ import { TRANSITIONS, type CaseState } from "@/lib/case/state";
 
 describe("screenFor", () => {
   it("maps every state to one screen", () => {
-    for (const s of Object.keys(TRANSITIONS) as CaseState[]) expect(screenFor(s)).toMatch(/^\/(snap|working|result|done|resolved)$/);
+    for (const s of Object.keys(TRANSITIONS) as CaseState[]) expect(screenFor(s)).toMatch(/^\/(snap|working|result|done|resolved|scan)$/);
   });
   it("sends the six-screen flow to the right places", () => {
     expect(screenFor("created")).toBe("/snap");

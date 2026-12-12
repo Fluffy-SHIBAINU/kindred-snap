@@ -27,7 +27,10 @@ export async function setIncomeAndStart(formData: FormData): Promise<void> {
     redirect(hrefFor(c));
   }
   // the investigation lock: a real case goes Home, where Fast Scan starts; nothing is written
-  if (!investigationAllowed(c)) redirect("/");
+  if (!investigationAllowed(c)) {
+    refreshBack();
+    redirect("/");
+  }
 
   const annualCents = parseIncome(String(formData.get("income") ?? ""));
   if (annualCents == null) redirect(`/case/${id}/income?error=income`);
@@ -51,7 +54,10 @@ export async function setIncomeAndStart(formData: FormData): Promise<void> {
 export async function addIncomeDocument(formData: FormData): Promise<void> {
   const id = String(formData.get("caseId") ?? "");
   const { store, c, actor } = await caseAccess(id, {}, { write: true });
-  if (isScanCase(c)) redirect(hrefFor(c));
+  if (isScanCase(c)) {
+    refreshBack();
+    redirect(hrefFor(c));
+  }
   const up = await uploadFrom(formData);
   const r = up && (await extractDocument(id, "income", up));
   const annualCents = r && r.ok ? incomeCentsFrom(r.doc.fields) : null;
