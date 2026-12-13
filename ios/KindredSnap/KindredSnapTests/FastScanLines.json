@@ -1,0 +1,1096 @@
+{
+  "about": "Fast Scan's words, shared by the web and the iPhone app (A16). tests/fastScanAppLines.test.ts checks the web against this file (lines.ts, QUESTION_ERRORS, STATE_NAMES, and each screen string in its web file); FastScanLinesTests.swift checks the app against it. Synthetic: fictional hospitals and households only.",
+  "answers": [
+    {
+      "name": "6a tier",
+      "answer": {
+        "key": "likely",
+        "titleKey": "likely.title",
+        "bodyKey": "likely.body",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": 23534,
+        "discountPercent": 75,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Looks Likely",
+        "body": [
+          "The patient’s household income, about 235% of the federal poverty guideline, falls in Larkfield Memorial Hospital’s 75% tier."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6a free care (W1)",
+      "answer": {
+        "key": "likely",
+        "titleKey": "likely.title",
+        "bodyKey": "likely.body.freeCare",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": 17500,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": 20000,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Looks Likely",
+        "body": [
+          "The patient’s household income, about 175% of the federal poverty guideline, is within Larkfield Memorial Hospital’s free-care level, which goes up to 200%."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6a free care, rounding meets the level",
+      "answer": {
+        "key": "likely",
+        "titleKey": "likely.title",
+        "bodyKey": "likely.body.freeCare",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": 19960,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": 20000,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Looks Likely",
+        "body": [
+          "The patient’s household income, about 199.6% of the federal poverty guideline, is within Larkfield Memorial Hospital’s free-care level, which goes up to 200%."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6a upper limit only (W2)",
+      "answer": {
+        "key": "likely",
+        "titleKey": "likely.title",
+        "bodyKey": "likely.body.assistance",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": 20800,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": 30000,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Looks Likely",
+        "body": [
+          "The patient’s household income, about 208% of the federal poverty guideline, is within the 300% limit in Larkfield Memorial Hospital’s policy.",
+          "The policy does not say how much help; the hospital decides."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6a SNAP (W3)",
+      "answer": {
+        "key": "likely",
+        "titleKey": "likely.title",
+        "bodyKey": "likely.body.program",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Looks Likely",
+        "body": [
+          "You said the patient gets SNAP.",
+          "Larkfield Memorial Hospital’s policy says people on SNAP qualify for its help without an income check."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6a SNAP, upper limit only (W4)",
+      "answer": {
+        "key": "likely",
+        "titleKey": "likely.title",
+        "bodyKey": "likely.body.programAssistance",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Looks Likely",
+        "body": [
+          "You said the patient gets SNAP.",
+          "Larkfield Memorial Hospital’s policy says people on SNAP qualify for its help without an income check.",
+          "The policy does not say how much help; the hospital decides."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6b every reason (W5 to W9)",
+      "answer": {
+        "key": "possible",
+        "titleKey": "possible.title",
+        "bodyKey": "likely.body",
+        "reasons": [
+          "possible.body.insuredShare",
+          "possible.body.bandLimit.fullCharges",
+          "possible.body.bandLimit.condition",
+          "possible.body.insuredExcluded",
+          "possible.body.assets"
+        ],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": 23534,
+        "discountPercent": 60,
+        "condition": "Applies to medically necessary care.",
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Is Possible",
+        "body": [
+          "The patient’s household income, about 235% of the federal poverty guideline, falls in Larkfield Memorial Hospital’s 60% tier.",
+          "You said insurance paid part of this bill.",
+          "The policy takes this discount off full charges, so it may not lower the part left to the patient.",
+          "The policy takes this discount off full charges, before any insurance payment.",
+          "The policy adds a condition for this tier: “Applies to medically necessary care.”",
+          "The policy says it does not cover patients with insurance, and you said insurance paid part of this bill.",
+          "The policy also looks at savings and other assets.",
+          "Snap does not ask about those."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6b condition with no wording from the sheet (W7)",
+      "answer": {
+        "key": "possible",
+        "titleKey": "possible.title",
+        "bodyKey": "likely.body.freeCare",
+        "reasons": [
+          "possible.body.bandLimit.condition",
+          "possible.body.assets"
+        ],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": 15000,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": 25050,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Is Possible",
+        "body": [
+          "The patient’s household income, about 150% of the federal poverty guideline, is within Larkfield Memorial Hospital’s free-care level, which goes up to 250.5%.",
+          "The policy also looks at savings and other assets.",
+          "Snap does not ask about those."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6b above every level, each other help (W10 to W13)",
+      "answer": {
+        "key": "possible",
+        "titleKey": "possible.title",
+        "bodyKey": "possible.body.otherHelp",
+        "reasons": [
+          "possible.body.otherHelp.upperLimit",
+          "possible.body.otherHelp.namedBand",
+          "possible.body.otherHelp.hardship",
+          "possible.body.uninsured"
+        ],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": 7200000,
+        "people": 1,
+        "homeState": null,
+        "pct": 45100,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": 40000,
+        "upperLimit": 50000,
+        "namedBand": {
+          "min": 400,
+          "max": "600",
+          "terms": "Interest-free payment plans are available."
+        },
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [
+          {
+            "discountPercent": 40,
+            "care": "all"
+          },
+          {
+            "discountPercent": 35.5,
+            "care": "inpatient"
+          },
+          {
+            "discountPercent": 25,
+            "care": "outpatient"
+          }
+        ],
+        "hardshipBillsPercent": 20,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Is Possible",
+        "body": [
+          "At $72,000 for one person, the patient’s income is about 451% of the federal poverty guideline, above Larkfield Memorial Hospital’s 400% level.",
+          "But the policy offers some help up to 500%.",
+          "For incomes from 400% to 600%, the policy says: “Interest-free payment plans are available.”",
+          "The policy also offers help when medical bills are more than 20% of yearly household income.",
+          "You said insurance paid nothing.",
+          "The policy gives patients without insurance 40% off.",
+          "The policy gives patients without insurance 35.5% off hospital stays.",
+          "The policy gives patients without insurance 25% off outpatient visits."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6b above a level the rounding meets",
+      "answer": {
+        "key": "possible",
+        "titleKey": "possible.title",
+        "bodyKey": "possible.body.otherHelp",
+        "reasons": [
+          "possible.body.uninsured"
+        ],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": 6400000,
+        "people": 2,
+        "homeState": null,
+        "pct": 40040,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": 40000,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [
+          {
+            "discountPercent": 40,
+            "care": "all"
+          }
+        ],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "A Reduction Is Possible",
+        "body": [
+          "At $64,000 for two people, the patient’s income is about 400.4% of the federal poverty guideline, above Larkfield Memorial Hospital’s 400% level.",
+          "You said insurance paid nothing.",
+          "The policy gives patients without insurance 40% off."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6c above every level (W14)",
+      "answer": {
+        "key": "none",
+        "titleKey": "none.title",
+        "bodyKey": "none.body.aboveLevels",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": 25000050,
+        "people": 12,
+        "homeState": null,
+        "pct": 45100,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": 25050,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "No Reduction Found",
+        "body": [
+          "At $250,001 for 12 people, the patient’s income is about 451% of the federal poverty guideline.",
+          "Larkfield Memorial Hospital’s policy lists help up to 250.5%."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6c residency (W15)",
+      "answer": {
+        "key": "none",
+        "titleKey": "none.title",
+        "bodyKey": "none.body.residency",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": "Oregon",
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": [
+          "Washington",
+          "Idaho",
+          "Montana"
+        ]
+      },
+      "lines": {
+        "title": "No Reduction Found",
+        "body": [
+          "Larkfield Memorial Hospital’s policy covers residents of Washington, Idaho and Montana only.",
+          "You said the patient lives in Oregon."
+        ],
+        "action": null,
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6e between two levels (W16)",
+      "answer": {
+        "key": "silent",
+        "titleKey": "silent.title",
+        "bodyKey": "silent.body.gap.between",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": 4780000,
+        "people": 3,
+        "homeState": null,
+        "pct": 17500,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": 15000,
+        "gapAbove": 20000,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "The Policy Doesn’t Say What Happens at Your Income",
+        "body": [
+          "At $47,800 for three people, the patient’s income is about 175% of the federal poverty guideline.",
+          "Larkfield Memorial Hospital’s policy lists help up to 150% and above 200%.",
+          "It says nothing about incomes in between."
+        ],
+        "action": "The policy doesn’t say. Ask the hospital’s financial counselling office.",
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6e under the lowest level (W17)",
+      "answer": {
+        "key": "silent",
+        "titleKey": "silent.title",
+        "bodyKey": "silent.body.gap.below",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": 1200000,
+        "people": 1,
+        "homeState": null,
+        "pct": 7519,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": 10000,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "The Policy Doesn’t Say What Happens at Your Income",
+        "body": [
+          "At $12,000 for one person, the patient’s income is about 75% of the federal poverty guideline.",
+          "Larkfield Memorial Hospital’s policy lists help only above 100%.",
+          "It says nothing about lower incomes."
+        ],
+        "action": "The policy doesn’t say. Ask the hospital’s financial counselling office.",
+        "law": null,
+        "foot": null,
+        "fromPolicy": true
+      }
+    },
+    {
+      "name": "6f not one yet",
+      "answer": {
+        "key": "cant",
+        "titleKey": "cant.title",
+        "bodyKey": "cant.body",
+        "reasons": [],
+        "footKey": "cant.nothingCharged"
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "We Can’t Check This Hospital Yet",
+        "body": [
+          "Snap answers only from hospital policies we have read and checked.",
+          "Larkfield Memorial Hospital is not one yet."
+        ],
+        "action": null,
+        "law": null,
+        "foot": "Nothing was charged.",
+        "fromPolicy": false
+      }
+    },
+    {
+      "name": "6f no income rules (W18)",
+      "answer": {
+        "key": "cant",
+        "titleKey": "cant.title",
+        "bodyKey": "cant.body.noIncomeRules",
+        "reasons": [],
+        "footKey": "cant.nothingCharged"
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "We Can’t Check This Hospital Yet",
+        "body": [
+          "Larkfield Memorial Hospital’s policy does not set its help by income, so Snap cannot check it.",
+          "Ask the hospital’s financial counselling office."
+        ],
+        "action": null,
+        "law": null,
+        "foot": "Nothing was charged.",
+        "fromPolicy": false
+      }
+    },
+    {
+      "name": "6f can't reach (W19, W20)",
+      "answer": {
+        "key": "unreachable",
+        "titleKey": "unreachable.title",
+        "bodyKey": "unreachable.body",
+        "reasons": [],
+        "footKey": "cant.nothingCharged"
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "We Can’t Check This Hospital Right Now",
+        "body": [
+          "Snap could not read Larkfield Memorial Hospital’s policy just now.",
+          "Try again in a few minutes."
+        ],
+        "action": null,
+        "law": null,
+        "foot": "Nothing was charged.",
+        "fromPolicy": false
+      }
+    },
+    {
+      "name": "6f after a payment (W21)",
+      "answer": {
+        "key": "cant",
+        "titleKey": "cant.title",
+        "bodyKey": "cant.body",
+        "reasons": [],
+        "footKey": "cant.afterPayment"
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "We Can’t Check This Hospital Yet",
+        "body": [
+          "Snap answers only from hospital policies we have read and checked.",
+          "Larkfield Memorial Hospital is not one yet."
+        ],
+        "action": null,
+        "law": null,
+        "foot": "Your scan was not used. It stays on your account for later.",
+        "fromPolicy": false
+      }
+    },
+    {
+      "name": "6g QMB",
+      "answer": {
+        "key": "qmb",
+        "titleKey": "qmb.title",
+        "bodyKey": "qmb.body",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "You May Not Owe This at All",
+        "body": [
+          "You said the patient is in a Medicare Savings Program (QMB).",
+          "Federal law says a hospital may not bill a person in QMB for Medicare deductibles, coinsurance or copays."
+        ],
+        "action": null,
+        "law": {
+          "citation": "Social Security Act §1902(n)(3)(B), 42 U.S.C. §1396a(n)(3)(B)",
+          "label": "Federal law",
+          "next": "Tell Larkfield Memorial Hospital’s billing office that the patient is in QMB, and ask for a corrected bill."
+        },
+        "foot": null,
+        "fromPolicy": false
+      }
+    },
+    {
+      "name": "6g Medicaid (W22 to W26)",
+      "answer": {
+        "key": "qmb",
+        "titleKey": "qmb.title.medicaid",
+        "bodyKey": "qmb.body.medicaid",
+        "reasons": [],
+        "footKey": null
+      },
+      "hospital": "Larkfield Memorial Hospital",
+      "blanks": {
+        "incomeCents": null,
+        "people": null,
+        "homeState": null,
+        "pct": null,
+        "discountPercent": null,
+        "condition": null,
+        "levelPassed": null,
+        "upperLimit": null,
+        "namedBand": null,
+        "gapBelow": null,
+        "gapAbove": null,
+        "uninsured": [],
+        "hardshipBillsPercent": null,
+        "freeCareLevel": null,
+        "ceilingLevel": null,
+        "residencyStates": []
+      },
+      "lines": {
+        "title": "Medicaid May Cover This Bill",
+        "body": [
+          "You said the patient has Medicaid.",
+          "Under federal rules, a hospital that takes the patient’s Medicaid must accept what Medicaid pays, plus any copay Medicaid sets, as payment in full for the care Medicaid covers."
+        ],
+        "action": null,
+        "law": {
+          "citation": "42 C.F.R. §447.15",
+          "label": "Federal rule",
+          "next": "Tell Larkfield Memorial Hospital’s billing office that the patient had Medicaid on the day of care, and ask them to bill Medicaid."
+        },
+        "foot": null,
+        "fromPolicy": false
+      }
+    }
+  ],
+  "strings": {
+    "home.entry": {
+      "text": "Check a hospital bill",
+      "web": "src/app/page.tsx"
+    },
+    "picker.title": {
+      "text": "Which Hospital Sent the Bill?",
+      "web": "src/components/snap/HospitalPicker.tsx"
+    },
+    "picker.search": {
+      "text": "Search by hospital name or city",
+      "web": "src/components/snap/HospitalPicker.tsx"
+    },
+    "picker.noMatch": {
+      "text": "No hospital by that name or city.",
+      "web": "src/components/snap/HospitalPicker.tsx"
+    },
+    "picker.fromBill": {
+      "text": "To check this bill, choose the hospital that sent it.",
+      "web": "src/components/snap/HospitalPicker.tsx"
+    },
+    "action.pickAnother": {
+      "text": "Pick another hospital",
+      "web": "src/components/snap/HospitalPicker.tsx"
+    },
+    "action.doneForNow": {
+      "text": "Done for now",
+      "web": "src/components/snap/HospitalPicker.tsx"
+    },
+    "action.tryAgain": {
+      "text": "Try again",
+      "web": "src/components/snap/HospitalPicker.tsx"
+    },
+    "questions.title": {
+      "text": "A Few Questions",
+      "web": "src/app/(caregiver)/case/[id]/questions/page.tsx"
+    },
+    "questions.continue": {
+      "text": "Continue",
+      "web": "src/app/(caregiver)/case/[id]/questions/page.tsx"
+    },
+    "questions.household": {
+      "text": "People in the patient’s home",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.income": {
+      "text": "The patient’s yearly household income, about",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.incomeHelp": {
+      "text": "Social Security plus pension. A close guess is fine.",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.state": {
+      "text": "The patient’s home state",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.insurance": {
+      "text": "Did insurance or Medicare pay part of this bill?",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.insurance.yes": {
+      "text": "Yes",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.insurance.no": {
+      "text": "No",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.insurance.notSure": {
+      "text": "Not sure",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.programs": {
+      "text": "Does the patient get any of these?",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.programs.medicaid": {
+      "text": "Medicaid",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.programs.qmb": {
+      "text": "A Medicare Savings Program (QMB)",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.programs.snap": {
+      "text": "SNAP (food help)",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.programs.none": {
+      "text": "None of these",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.balance": {
+      "text": "What the bill asks the patient to pay (optional)",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "questions.balanceHelp": {
+      "text": "Optional. With it, Case review can show an estimate.",
+      "web": "src/components/snap/QuestionsForm.tsx"
+    },
+    "ready.title": {
+      "text": "Ready to Check",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "ready.product": {
+      "text": "Fast Scan",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "ready.free": {
+      "text": "Free",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "ready.body": {
+      "text": "Snap reads {hospitalName}’s financial assistance policy and checks it against your answers.",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "ready.run": {
+      "text": "Run Fast Scan",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "ready.change": {
+      "text": "Change my answers",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "running.title": {
+      "text": "We’re On It",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "running.reading": {
+      "text": "Reading ${hospitalName}’s policy",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "running.income": {
+      "text": "Finding the patient’s income level",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "running.writing": {
+      "text": "Writing the answer",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "running.note": {
+      "text": "Nothing for you to do yet. This page updates on its own.",
+      "web": "src/components/snap/RunFastScan.tsx"
+    },
+    "answer.restsOn": {
+      "text": "What This Rests On",
+      "web": "src/components/snap/FastScanAnswer.tsx"
+    },
+    "answer.policy": {
+      "text": "{hospitalName} Financial Assistance Policy",
+      "web": "src/components/snap/FastScanAnswer.tsx"
+    },
+    "answer.quoteCaption": {
+      "text": "{hospitalName} policy, financial assistance section",
+      "web": "src/components/snap/FastScanAnswer.tsx"
+    },
+    "answer.notAGuarantee": {
+      "text": "This is not a guarantee. The hospital decides.",
+      "web": "src/lib/fastScan/lines.ts"
+    },
+    "answer.askCounselling": {
+      "text": "The policy doesn’t say. Ask the hospital’s financial counselling office.",
+      "web": "src/lib/fastScan/lines.ts"
+    }
+  },
+  "questionErrors": {
+    "income": "Enter the yearly income as a number, like 37,560.",
+    "household": "Enter how many people live in the home, from 1 to 20.",
+    "state": "Choose the patient’s home state.",
+    "insurance": "Choose one answer.",
+    "balance": "Enter the balance as a number, like 1,250, or leave it empty.",
+    "answers": "Check your answers and try again."
+  },
+  "states": {
+    "AL": "Alabama",
+    "AK": "Alaska",
+    "AZ": "Arizona",
+    "AR": "Arkansas",
+    "CA": "California",
+    "CO": "Colorado",
+    "CT": "Connecticut",
+    "DE": "Delaware",
+    "DC": "District of Columbia",
+    "FL": "Florida",
+    "GA": "Georgia",
+    "HI": "Hawaii",
+    "ID": "Idaho",
+    "IL": "Illinois",
+    "IN": "Indiana",
+    "IA": "Iowa",
+    "KS": "Kansas",
+    "KY": "Kentucky",
+    "LA": "Louisiana",
+    "ME": "Maine",
+    "MD": "Maryland",
+    "MA": "Massachusetts",
+    "MI": "Michigan",
+    "MN": "Minnesota",
+    "MS": "Mississippi",
+    "MO": "Missouri",
+    "MT": "Montana",
+    "NE": "Nebraska",
+    "NV": "Nevada",
+    "NH": "New Hampshire",
+    "NJ": "New Jersey",
+    "NM": "New Mexico",
+    "NY": "New York",
+    "NC": "North Carolina",
+    "ND": "North Dakota",
+    "OH": "Ohio",
+    "OK": "Oklahoma",
+    "OR": "Oregon",
+    "PA": "Pennsylvania",
+    "RI": "Rhode Island",
+    "SC": "South Carolina",
+    "SD": "South Dakota",
+    "TN": "Tennessee",
+    "TX": "Texas",
+    "UT": "Utah",
+    "VT": "Vermont",
+    "VA": "Virginia",
+    "WA": "Washington",
+    "WV": "West Virginia",
+    "WI": "Wisconsin",
+    "WY": "Wyoming"
+  }
+}

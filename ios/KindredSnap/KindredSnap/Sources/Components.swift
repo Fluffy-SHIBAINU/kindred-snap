@@ -576,22 +576,30 @@ struct FieldView: View {
     var characters = false
     /// A person's name: any script, each word capitalised, no autocorrect.
     var words = false
+    /// An amount with cents: the decimal pad.
+    var decimal = false
+    /// The line for a wrong answer, under the field; VoiceOver reads it with the field (FieldError in Field.tsx).
+    var error: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
             TextField(placeholder, text: $text)
                 .snapFont(numeric ? .mono : .body, .md)
-                .keyboardType(numeric ? .numberPad : words ? .default : .asciiCapable)
+                .keyboardType(decimal ? .decimalPad : numeric ? .numberPad : words ? .default : .asciiCapable)
                 .textInputAutocapitalization(characters ? .characters : words ? .words : .never)
                 .autocorrectionDisabled()
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 56)
                 .background(RoundedRectangle(cornerRadius: Radius.input).fill(Palette.glass))
-                .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(Palette.rule))
+                .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(error == nil ? Palette.rule : Palette.gold))
                 .accessibilityLabel(label)
-                .accessibilityHint(help ?? "")
+                .accessibilityHint([error, help].compactMap { $0 }.joined(separator: " "))
+            if let error {
+                Text(error).snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.gold).accessibilityHidden(true)
+                    .transition(.opacity).modifier(HapticOnAppear(.error))
+            }
             if let help { Text(help).small() }
         }
     }

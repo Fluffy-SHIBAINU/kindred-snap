@@ -7,12 +7,26 @@ enum Route: Hashable {
     case snap(unreadable: String?)
     case account(query: String)
     case resume(query: String)
+    /// `/scan`: Fast Scan's hospital picker (mock 2). `fromBill` is `?from=bill`, a real bill case the investigation lock
+    /// stopped (W36); `query` is the search the page opens with (`?q=`).
+    case picker(fromBill: Bool, query: String)
     /// `/case/<id>` (name "case": the server answers which screen) or `/case/<id>/<name>`.
     case caseScreen(id: String, name: String, query: String)
     /// `/sign-in?…`: the session ended.
     case signIn
 
-    static let caseScreens: Set<String> = ["income", "working", "result", "done", "resolved"]
+    /// The case screens the app draws. Fast Scan's are the questions (mock 3), 4a before running (`ready`) and the answer
+    /// (`scan`, 6a to 6g). A name the app does not know goes Home, so an older build never breaks on a newer server (A11).
+    static let caseScreens: Set<String> = ["income", "working", "result", "done", "resolved", "questions", "ready", "scan"]
+
+    /// One of Fast Scan's screens: the picker, or a case's questions, 4a or answer.
+    var isFastScan: Bool {
+        switch self {
+        case .picker: true
+        case .caseScreen(_, let name, _): ["questions", "ready", "scan"].contains(name)
+        default: false
+        }
+    }
 
     static func parse(_ path: String) -> Route {
         guard let c = URLComponents(string: path), !path.hasPrefix("//"), c.host == nil else { return .home }
@@ -24,6 +38,9 @@ enum Route: Hashable {
             return .snap(unreadable: c.queryItems?.first(where: { $0.name == "unreadable" })?.value)
         case "account": return .account(query: query)
         case "resume": return .resume(query: query)
+        case "scan" where parts.count == 1:
+            let items = c.queryItems ?? []
+            return .picker(fromBill: items.contains { $0.name == "from" && $0.value == "bill" }, query: items.first { $0.name == "q" }?.value ?? "")
         case "sign-in": return .signIn
         case "case" where parts.count == 2:
             return .caseScreen(id: parts[1], name: "case", query: query)

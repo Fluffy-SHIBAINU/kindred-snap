@@ -266,6 +266,27 @@ describe("home", () => {
     expect(body.preview.billLine.chargeCents).toBeGreaterThan(0);
     expect(body.preview.estimate.cents).toBeGreaterThan(0);
   });
+
+  it("says whether Home offers Fast Scan, by the web's own rule: FAST_SCAN exactly on, and PAYMENTS_SCAN unset or off", async () => {
+    const cases: Array<[string | undefined, string | undefined, boolean]> = [
+      [undefined, undefined, false],
+      ["", undefined, false],
+      ["off", undefined, false],
+      ["On", undefined, false],
+      ["true", undefined, false],
+      ["on", undefined, true],
+      ["on", "off", true],
+      ["on", "on", false],
+      ["on", "test", false],
+    ];
+    for (const [fast, pay, want] of cases) {
+      vi.stubEnv("FAST_SCAN", fast as string);
+      vi.stubEnv("PAYMENTS_SCAN", pay as string);
+      as(null);
+      expect((await bodyOf(await homeGet())).body.fastScan, `FAST_SCAN=${fast} PAYMENTS_SCAN=${pay}`).toBe(want);
+    }
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("the app's sign-out return", () => {

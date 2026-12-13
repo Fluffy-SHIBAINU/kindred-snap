@@ -28,6 +28,124 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(app.path, [])
     }
 
+    // MARK: Fast Scan: the same steps, in the same order, each button leading where the web's does
+
+    private func scanRun(_ app: AppModel, _ runner: ScanRunner, answer: @escaping () async throws -> String?) async -> String? {
+        var rejected: String?
+        runner.run(app, caseId: "c9", answer) { rejected = $0 }
+        for _ in 0..<200 where runner.pending { try? await Task.sleep(for: .milliseconds(5)) }
+        try? await Task.sleep(for: .milliseconds(5))
+        return rejected
+    }
+
+    private let picker = Route.picker(fromBill: false, query: "")
+    private let questions = Route.caseScreen(id: "c9", name: "questions", query: "")
+    private let ready = Route.caseScreen(id: "c9", name: "ready", query: "")
+    private let answer = Route.caseScreen(id: "c9", name: "scan", query: "")
+
+    func testTheFlowInOrderHomePickerQuestionsReadyAnswer() async {
+        let app = AppModel()
+        app.signedIn = true
+        app.fastScan = true
+        XCTAssertEqual(HomeEntry(fastScan: true).path, "/scan")
+        app.open(HomeEntry(fastScan: true).path)
+        XCTAssertEqual(app.path, [picker])
+        app.open("/case/c9/questions") // the pick's answer
+        XCTAssertEqual(app.path, [picker, questions])
+        app.open("/case/c9/ready") // Continue, any answers but Medicaid or QMB
+        XCTAssertEqual(app.path, [picker, questions, ready])
+        let rejected = await scanRun(app, ScanRunner()) { "/case/c9/scan" } // Run Fast Scan; 5a shows while it runs
+        XCTAssertNil(rejected)
+        XCTAssertEqual(app.path, [picker, questions, ready, answer])
+        app.back()
+        XCTAssertEqual(app.path, [picker, questions, ready], "Back goes to 4a, as the browser's does after the scan's redirect")
+    }
+
+    func testMedicaidOrQMBGoesFromTheQuestionsStraightTo6g() async {
+        let app = AppModel()
+        app.signedIn = true
+        app.fastScan = true
+        app.path = [picker, questions]
+        _ = await scanRun(app, ScanRunner()) { "/case/c9/scan" } // Continue with Medicaid or QMB posts the scan at once
+        XCTAssertEqual(app.path, [picker, questions, answer], "no 4a")
+    }
+
+    func testAWrongAnswerComesBackToTheQuestionsNotANewScreen() async {
+        let app = AppModel()
+        app.signedIn = true
+        app.fastScan = true
+        app.path = [picker, questions, ready]
+        let rejected = await scanRun(app, ScanRunner()) { "/case/c9/questions?error=balance" }
+        XCTAssertEqual(rejected, "balance")
+        XCTAssertEqual(app.path, [picker, questions, ready], "the screen that asked decides; nothing is pushed")
+        XCTAssertEqual(ScanStep.of(next: "/case/c9/questions", caseId: "c9"), .rejected("answers"))
+        XCTAssertEqual(ScanStep.of(next: "/case/c9", caseId: "c9"), .open("/case/c9"))
+    }
+
+    func testTheSwitchGoingOffBetweenTwoTapsLeavesAWorkingHome() async {
+        for error in [APIError.notFound, .conflict] {
+            let app = AppModel()
+            app.signedIn = true
+            app.fastScan = true
+            app.path = [picker, questions, ready]
+            let generation = app.generation
+            _ = await scanRun(app, ScanRunner()) { throw error }
+            XCTAssertEqual(app.path, [], "\(error): Home")
+            XCTAssertFalse(app.fastScan, "\(error): no Fast Scan entry")
+            XCTAssertEqual(app.generation, generation + 1, "\(error): Home reads the switch again")
+        }
+        let app = AppModel()
+        app.signedIn = true
+        app.path = [picker, questions, ready]
+        let runner = ScanRunner()
+        _ = await scanRun(app, runner) { throw APIError.offline }
+        XCTAssertEqual(app.path, [picker, questions, ready])
+        XCTAssertEqual(runner.message, Copy.offline)
+    }
+
+    func testARealBillStoppedByTheLockGoesToThePickerWithW36() async {
+        let app = AppModel()
+        app.signedIn = true
+        app.fastScan = true
+        app.path = [.snap(unreadable: nil), income]
+        let runner = ActionRunner()
+        runner.run(app, pending: "start") { "/scan?from=bill" } // income's answer while the investigation lock holds
+        await settle(runner)
+        XCTAssertEqual(app.path, [.snap(unreadable: nil), income, .picker(fromBill: true, query: "")])
+    }
+
+    func testEachAnswerButtonLeadsWhereTheWebsDoes() {
+        let web: [String: [ScanAnswerView.BarAction]] = [
+            "likely": [.init(label: "Done for now", path: "/", primary: true)],
+            "possible": [.init(label: "Done for now", path: "/", primary: true)],
+            "none": [.init(label: "Done for now", path: "/", primary: true)],
+            "silent": [.init(label: "Done for now", path: "/", primary: true)],
+            "qmb": [.init(label: "Done for now", path: "/", primary: true)],
+            "cant": [.init(label: "Pick another hospital", path: "/scan", primary: true), .init(label: "Done for now", path: "/", primary: false)],
+            "unreachable": [.init(label: "Try again", path: "/case/c9/ready", primary: true), .init(label: "Pick another hospital", path: "/scan", primary: false)],
+        ]
+        for (key, actions) in web { XCTAssertEqual(ScanAnswerView.actions(key, caseId: "c9"), actions, key) }
+        XCTAssertEqual(Route.parse("/case/c9/ready"), ready)
+    }
+
+    /// Switch off (or an older server that does not say): Home's primary action is "Snap a bill", as today.
+    func testSwitchOffHomeIsAsToday() {
+        XCTAssertEqual(HomeEntry(fastScan: nil), .snap)
+        XCTAssertEqual(HomeEntry(fastScan: false), .snap)
+        XCTAssertEqual(HomeEntry(fastScan: false).path, "/snap")
+        XCTAssertFalse(AppModel().fastScan)
+        // and no Fast Scan screen opens, whatever names one (a tile, a resume code, a redirect): Home, as the web's 404
+        let app = AppModel()
+        app.signedIn = true
+        for path in ["/scan", "/scan?from=bill", "/case/c9/questions", "/case/c9/ready", "/case/c9/scan"] {
+            app.path = [.resume(query: "")]
+            app.open(path)
+            XCTAssertEqual(app.path, [], path)
+        }
+        app.open("/case/c9/result")
+        XCTAssertEqual(app.path, [.caseScreen(id: "c9", name: "result", query: "")], "every other screen as today")
+    }
+
     func testBackIsThereOnlyWithAScreenToGoBackTo() {
         let app = AppModel()
         XCTAssertFalse(app.canGoBack)

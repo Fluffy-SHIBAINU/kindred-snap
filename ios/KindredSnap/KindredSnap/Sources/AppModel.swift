@@ -18,6 +18,13 @@ final class AppModel {
     var path: [Route] = []
     var signedIn = false
     var demoOnly = true
+    /// The server's Fast Scan switch (home `fastScan`). Off, the app shows no Fast Scan entry anywhere.
+    var fastScan = false
+    /// Fast Scan answers as typed, by case id, kept in memory only: the web keeps them on the case at "Continue", the API
+    /// takes them with the scan itself (POST /api/v1/cases/<id>/scan), so 4a, "Change my answers" and "Try again" read them here.
+    var scanDrafts: [String: ScanForm] = [:]
+    /// The error key the server gave a case's answers when the scan was asked for, shown on its questions.
+    var scanRejections: [String: String] = [:]
     /// Bumped after sign-in or sign-out so every loaded screen reads again.
     var generation = 0
     var authError: String?
@@ -49,7 +56,10 @@ final class AppModel {
     /// Home goes through sign-in first and opens after it, as src/proxy.ts does; closing sign-in leaves the reader where
     /// they were. `gate: false` is for the Debug SNAP_OPEN hook only.
     func open(_ webPath: String, replace: Bool = false, gate: Bool = true) {
-        let route = Route.parse(webPath)
+        // Fast Scan's screens exist only while the server's switch says so, as the web's pages 404 otherwise (a scan
+        // case's tile, a resume code or a redirect may still name one); the Debug hook (`gate: false`) is left to the server
+        let parsed = Route.parse(webPath)
+        let route = gate && !fastScan && parsed.isFastScan ? Route.home : parsed
         if gate, !signedIn, route != .home, route != .signIn {
             Task { await gated { self.open(webPath, replace: replace, gate: false) } }
             return
@@ -63,6 +73,14 @@ final class AppModel {
     }
 
     func noteSignedOut() { signedIn = false }
+
+    /// A Fast Scan call answered 404 or 409: the server's switch went off (or asks for a pay step) between two taps.
+    /// Home, read again, so its Fast Scan entry goes too; nothing new is said.
+    func fastScanGone() {
+        fastScan = false
+        path = []
+        generation += 1
+    }
 
     /// A step the web keeps behind sign-in (See a case, Read the letter): sign in first when signed out, then the step.
     func gated(_ step: @escaping () async -> Void) async {
@@ -88,6 +106,8 @@ final class AppModel {
     func signOut() async {
         await auth.signOut()
         signedIn = false
+        scanDrafts = [:]
+        scanRejections = [:]
         path = []
         generation += 1
     }
