@@ -948,6 +948,8 @@ struct PickerContent: View {
                 switch r {
                 case .next(let next): app.open(next)
                 case .refused(let refused):
+                    // a refusal the app has no approved words for is never shown with a hole in it
+                    guard let a = refused.answer, (try? FastScanLines.lines(a, hospital: refused.hospitalName, blanks: .empty)) != nil else { message = Copy.failed; return }
                     withAnimation(Motion.animation(Motion.reveal, reduce: reduce, fade: true)) { refusal = (refused, ccn) }
                 }
             } catch {

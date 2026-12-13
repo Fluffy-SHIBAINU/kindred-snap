@@ -56,7 +56,10 @@ final class AppModel {
     /// Home goes through sign-in first and opens after it, as src/proxy.ts does; closing sign-in leaves the reader where
     /// they were. `gate: false` is for the Debug SNAP_OPEN hook only.
     func open(_ webPath: String, replace: Bool = false, gate: Bool = true) {
-        let route = Route.parse(webPath)
+        // Fast Scan's screens exist only while the server's switch says so, as the web's pages 404 otherwise (a scan
+        // case's tile, a resume code or a redirect may still name one); the Debug hook (`gate: false`) is left to the server
+        let parsed = Route.parse(webPath)
+        let route = gate && !fastScan && parsed.isFastScan ? Route.home : parsed
         if gate, !signedIn, route != .home, route != .signIn {
             Task { await gated { self.open(webPath, replace: replace, gate: false) } }
             return
@@ -103,6 +106,8 @@ final class AppModel {
     func signOut() async {
         await auth.signOut()
         signedIn = false
+        scanDrafts = [:]
+        scanRejections = [:]
         path = []
         generation += 1
     }

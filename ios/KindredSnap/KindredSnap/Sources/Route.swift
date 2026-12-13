@@ -19,6 +19,15 @@ enum Route: Hashable {
     /// (`scan`, 6a to 6g). A name the app does not know goes Home, so an older build never breaks on a newer server (A11).
     static let caseScreens: Set<String> = ["income", "working", "result", "done", "resolved", "questions", "ready", "scan"]
 
+    /// One of Fast Scan's screens: the picker, or a case's questions, 4a or answer.
+    var isFastScan: Bool {
+        switch self {
+        case .picker: true
+        case .caseScreen(_, let name, _): ["questions", "ready", "scan"].contains(name)
+        default: false
+        }
+    }
+
     static func parse(_ path: String) -> Route {
         guard let c = URLComponents(string: path), !path.hasPrefix("//"), c.host == nil else { return .home }
         let query = c.percentEncodedQuery.map { "?\($0)" } ?? ""

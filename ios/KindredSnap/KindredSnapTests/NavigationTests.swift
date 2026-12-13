@@ -46,6 +46,7 @@ final class NavigationTests: XCTestCase {
     func testTheFlowInOrderHomePickerQuestionsReadyAnswer() async {
         let app = AppModel()
         app.signedIn = true
+        app.fastScan = true
         XCTAssertEqual(HomeEntry(fastScan: true).path, "/scan")
         app.open(HomeEntry(fastScan: true).path)
         XCTAssertEqual(app.path, [picker])
@@ -63,6 +64,7 @@ final class NavigationTests: XCTestCase {
     func testMedicaidOrQMBGoesFromTheQuestionsStraightTo6g() async {
         let app = AppModel()
         app.signedIn = true
+        app.fastScan = true
         app.path = [picker, questions]
         _ = await scanRun(app, ScanRunner()) { "/case/c9/scan" } // Continue with Medicaid or QMB posts the scan at once
         XCTAssertEqual(app.path, [picker, questions, answer], "no 4a")
@@ -71,6 +73,7 @@ final class NavigationTests: XCTestCase {
     func testAWrongAnswerComesBackToTheQuestionsNotANewScreen() async {
         let app = AppModel()
         app.signedIn = true
+        app.fastScan = true
         app.path = [picker, questions, ready]
         let rejected = await scanRun(app, ScanRunner()) { "/case/c9/questions?error=balance" }
         XCTAssertEqual(rejected, "balance")
@@ -103,6 +106,7 @@ final class NavigationTests: XCTestCase {
     func testARealBillStoppedByTheLockGoesToThePickerWithW36() async {
         let app = AppModel()
         app.signedIn = true
+        app.fastScan = true
         app.path = [.snap(unreadable: nil), income]
         let runner = ActionRunner()
         runner.run(app, pending: "start") { "/scan?from=bill" } // income's answer while the investigation lock holds
@@ -130,6 +134,16 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(HomeEntry(fastScan: false), .snap)
         XCTAssertEqual(HomeEntry(fastScan: false).path, "/snap")
         XCTAssertFalse(AppModel().fastScan)
+        // and no Fast Scan screen opens, whatever names one (a tile, a resume code, a redirect): Home, as the web's 404
+        let app = AppModel()
+        app.signedIn = true
+        for path in ["/scan", "/scan?from=bill", "/case/c9/questions", "/case/c9/ready", "/case/c9/scan"] {
+            app.path = [.resume(query: "")]
+            app.open(path)
+            XCTAssertEqual(app.path, [], path)
+        }
+        app.open("/case/c9/result")
+        XCTAssertEqual(app.path, [.caseScreen(id: "c9", name: "result", query: "")], "every other screen as today")
     }
 
     func testBackIsThereOnlyWithAScreenToGoBackTo() {
