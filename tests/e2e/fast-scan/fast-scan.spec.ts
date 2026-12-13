@@ -204,7 +204,8 @@ for (const js of [true, false]) {
     await picker.waitForURL(/\/questions$/);
     const ctx = await browser.newContext({ javaScriptEnabled: js, viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
-    await page.goto(picker.url());
+    const questions = picker.url();
+    await page.goto(questions);
     await picker.close();
     await answer(page, { household: "2", income: "41,000", state: "Washington", program: "SNAP (food help)", balance: "980" });
     await expect(page.getByText("Choose one answer.")).toBeVisible(); // insurance was left out
@@ -214,7 +215,7 @@ for (const js of [true, false]) {
     await expect(page.getByRole("checkbox", { name: "SNAP (food help)" })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "None of these" })).not.toBeChecked();
     await expect(page.getByLabel("What the bill asks the patient to pay (optional)")).toHaveValue("980");
-    expect(page.url()).not.toContain("41");
+    expect(page.url()).toBe(questions); // nothing typed goes in the URL
     // then the missing answer alone: Yes keeps its choice through a second rejection
     await page.getByRole("radio", { name: "Yes", exact: true }).check();
     await page.getByLabel("The patient’s home state").selectOption("");
