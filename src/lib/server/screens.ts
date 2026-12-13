@@ -31,6 +31,18 @@ export const INCOME_ERRORS: Record<string, string> = {
   household: "Enter how many people live in the home, from 1 to 20.",
   document: "We couldn't read an income figure from that document. Type the amount instead.",
 };
+/**
+ * The questions screen's error lines, one per question (approved wording W30 to W35). The key also says which field the
+ * line belongs to; "answers" (W35) has no field of its own, and any unknown key reads as it.
+ */
+export const QUESTION_ERRORS: Record<string, string> = {
+  income: INCOME_ERRORS.income, // W30
+  household: INCOME_ERRORS.household, // W31
+  state: "Choose the patient’s home state.", // W32
+  insurance: "Choose one answer.", // W33
+  balance: "Enter the balance as a number, like 1,250, or leave it empty.", // W34
+  answers: "Check your answers and try again.", // W35
+};
 const INCOME_ERROR_FALLBACK = "Something was missing. Check the fields and try again.";
 
 /** /case/[id]: the one screen the case's state calls for. Always redirects. */
@@ -253,7 +265,7 @@ function fastScanOrNotFound(): void {
 /** Mock 2, the hospital picker: the hospital file searched by name or city (`q`). Signed out: sign-in. */
 export async function pickerScreen(sp: SearchParams = {}) {
   fastScanOrNotFound();
-  await requireViewer("/");
+  await requireViewer("/scan"); // Home's W28 entry, signed out: sign in and come back to the picker
   const query = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
   return { screen: "picker" as const, query, hospitals: searchHospitals(query) };
 }
@@ -277,9 +289,35 @@ export async function questionsScreen(id: string, sp: SearchParams) {
     insurance: i?.insurance ?? null,
     programs: i?.programs ?? [],
     balance: c.balanceCents != null ? (c.balanceCents / 100).toLocaleString("en-US") : "",
-    // only income and household size have approved lines (W30, W31); any other error travels as its key alone
-    errorKey: error,
-    error: error === "income" || error === "household" ? INCOME_ERRORS[error] : null,
+    // the key names the field the line belongs to; an unknown key is "answers" (W35)
+    errorKey: error ? (error in QUESTION_ERRORS ? error : "answers") : null,
+    error: error ? (QUESTION_ERRORS[error] ?? QUESTION_ERRORS.answers) : null,
+  };
+}
+
+/**
+ * Mock 4a in its free form (web only): the answers kept by "Continue", ready to run. The form carries them back to the
+ * scan, which checks them again. A case with no kept answers goes back to its questions.
+ */
+export async function readyScreen(id: string) {
+  fastScanOrNotFound();
+  const { c } = await caseAccess(id);
+  if (!isScanCase(c)) notFound();
+  const i = c.income;
+  if ((c.state !== "created" && c.state !== "scanned") || !i?.homeState || !i.insurance) redirect(`/case/${id}/questions`);
+  return {
+    screen: "ready" as const,
+    id,
+    code: c.code,
+    hospitalName: c.hospitalName,
+    answers: {
+      income: String(i.annualCents / 100),
+      household: String(i.householdSize),
+      state: i.homeState,
+      insurance: i.insurance,
+      programs: i.programs?.length ? i.programs : ["none"],
+      balance: c.balanceCents != null ? String(c.balanceCents / 100) : "",
+    },
   };
 }
 

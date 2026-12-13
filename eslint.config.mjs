@@ -9,6 +9,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".next-fastscan/**", // the Fast Scan Playwright dev server's own build folder (NEXT_DIST_DIR in playwright.config.ts)
     "out/**",
     "build/**",
     "next-env.d.ts",

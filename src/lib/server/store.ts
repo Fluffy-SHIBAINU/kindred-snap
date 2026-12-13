@@ -1,6 +1,7 @@
 import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
 import { getStore, seedDemo, type Store } from "@/lib/adapters/store/index";
 import { defaultPolicyFor, runInvestigation } from "@/lib/pipeline";
+import { fastScanE2e } from "./fastScanE2e";
 
 type Globals = typeof globalThis & { __snapStore?: Store; __snapSeeded?: Promise<void> };
 
@@ -20,6 +21,8 @@ export async function getServerStore() {
 function seedAndPrepare(g: Globals, store: Store): Promise<void> {
   const p: Promise<void> = seedDemo(store)
     .then(() => prepareDemoCase(store))
+    // the local Playwright server only (never a production build): a real bill case for the investigation lock's spec
+    .then(() => fastScanE2e()?.seed(store))
     .catch((e) => {
       // only this attempt is cleared: a demo reset or a newer retry may have replaced it
       if (g.__snapSeeded === p) g.__snapSeeded = undefined;

@@ -52,3 +52,10 @@ test("an old snap_visitor cookie opens nothing", async ({ request }) => {
     expect(new URL(res.headers()["location"], "http://localhost:3100").pathname).toBe("/sign-in");
   }
 });
+
+test("Fast Scan is off on the production build: /scan is 404 and Home has no entry to it", async ({ page, request }) => {
+  expect((await request.get("/scan", { maxRedirects: 0 })).status()).toBe(404);
+  await page.goto("/");
+  await expect(page.getByText("Check a hospital bill")).toHaveCount(0);
+  await expect(page.locator('a[href="/scan"]')).toHaveCount(0);
+});

@@ -8,9 +8,10 @@ import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
 import { FakeWaive, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
 import { investigationAllowed, InvestigationLocked, runInvestigation } from "@/lib/pipeline";
 import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
-import { readAnswers, runScan, startScan, type ScanAnswers } from "@/lib/server/scan";
+import { fastScanPagesOn, readAnswers, runScan, startScan, type ScanAnswers } from "@/lib/server/scan";
+import { saveAnswers } from "@/app/(caregiver)/scan/actions";
 import { ownCases } from "@/lib/server/access";
-import { caseTile } from "@/lib/server/screens";
+import { caseTile, pickerScreen } from "@/lib/server/screens";
 import type { Case } from "@/lib/types";
 
 /**
@@ -296,10 +297,12 @@ describe("the questions form", () => {
     [{ income: "" }, "income"],
     [{ household: "0" }, "household"],
     [{ household: "21" }, "household"],
-    [{ state: "PR" }, "answers"],
-    [{ insurance: "maybe" }, "answers"],
+    [{ state: "PR" }, "state"],
+    [{ state: "" }, "state"],
+    [{ insurance: "maybe" }, "insurance"],
+    [{ insurance: "" }, "insurance"],
     [{ program: "wic" }, "answers"],
-    [{ balance: "lots" }, "answers"],
+    [{ balance: "lots" }, "balance"],
   ])("refuses %j", (over, error) => {
     expect(readAnswers(form({ ...QUESTIONS, ...over }))).toEqual({ ok: false, error });
   });
@@ -318,9 +321,22 @@ describe("the API, switch on", () => {
     expect(await bodyOf(await caseGet(get(`/api/v1/cases/${id}/case`), ctx(id, "case")))).toEqual({ status: 200, body: { next: `/case/${id}/questions` } });
     const q = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=income`), ctx(id, "questions")));
     expect(q.body).toMatchObject({ screen: "questions", hospitalName: "Synthetic Test Hospital", error: "Enter the yearly income as a number, like 37,560." });
-    // no approved line for other mistakes: only the key travels
-    const other = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=answers`), ctx(id, "questions")));
-    expect(other.body).toMatchObject({ errorKey: "answers", error: null });
+    // one key and one approved line per question (W32 to W35); an unknown key reads as W35
+    for (const [key, line] of [
+      ["state", "Choose the patient’s home state."],
+      ["insurance", "Choose one answer."],
+      ["balance", "Enter the balance as a number, like 1,250, or leave it empty."],
+      ["answers", "Check your answers and try again."],
+    ]) {
+      const got = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=${key}`), ctx(id, "questions")));
+      expect(got.body).toMatchObject({ errorKey: key, error: line });
+    }
+    const unknown = await bodyOf(await caseGet(get(`/api/v1/cases/${id}/questions?error=zzz`), ctx(id, "questions")));
+    expect(unknown.body).toMatchObject({ errorKey: "answers", error: "Check your answers and try again." });
+    // a bad answer sends the API to the questions with that question's key
+    for (const [over, key] of [[{ state: "ZZ" }, "state"], [{ insurance: "maybe" }, "insurance"], [{ balance: "lots" }, "balance"], [{ program: "wic" }, "answers"]] as const) {
+      expect(await bodyOf(await casePost(post(`/api/v1/cases/${id}/scan`, form({ ...QUESTIONS, ...over })), ctx(id, "scan")))).toEqual({ status: 200, body: { next: `/case/${id}/questions?error=${key}` } });
+    }
     // the bill flow's income screen and income steps never take a Fast Scan case
     expect((await bodyOf(await caseGet(get(`/api/v1/cases/${id}/income`), ctx(id, "income")))).body).toEqual({ next: `/case/${id}/questions` });
     expect((await bodyOf(await casePost(post(`/api/v1/cases/${id}/income`, form({ income: "37,560", household: "1" })), ctx(id, "income")))).body).toEqual({ next: `/case/${id}/questions` });
@@ -418,11 +434,18 @@ describe("the investigation lock (switch on)", () => {
     expect((await store.cases.get("real-1"))!.state).toBe("created");
   });
 
-  it("the income step sends a real case Home with nothing written", async () => {
+  it("the income step sends a real case to the hospital picker (W36) with nothing written", async () => {
     const real: Case = { ...(await store.cases.get("demo"))!, id: "real-2", code: "SNAP-REAL22", ownerId: OWNER, fixtureKey: undefined, state: "created", income: null, consent: null };
     await store.cases.put(real);
-    expect(await bodyOf(await casePost(post("/api/v1/cases/real-2/income", form({ income: "37,560", household: "1" })), ctx("real-2", "income")))).toEqual({ status: 200, body: { next: "/" } });
+    expect(await bodyOf(await casePost(post("/api/v1/cases/real-2/income", form({ income: "37,560", household: "1" })), ctx("real-2", "income")))).toEqual({ status: 200, body: { next: "/scan?from=bill" } });
     expect((await store.cases.get("real-2"))!).toMatchObject({ state: "created", income: null, consent: null });
+  });
+
+  it("while the pay step is asked for (PAYMENTS_SCAN not off) the picker does not exist, so the real case goes Home as before", async () => {
+    process.env.PAYMENTS_SCAN = "test";
+    const real: Case = { ...(await store.cases.get("demo"))!, id: "real-3", code: "SNAP-REAL33", ownerId: OWNER, fixtureKey: undefined, state: "created", income: null, consent: null };
+    await store.cases.put(real);
+    expect(await bodyOf(await casePost(post("/api/v1/cases/real-3/income", form({ income: "37,560", household: "1" })), ctx("real-3", "income")))).toEqual({ status: 200, body: { next: "/" } });
   });
 });
 
@@ -430,5 +453,66 @@ describe("tiles", () => {
   it("a Fast Scan case's tile has no status line and no name, and points at its questions", async () => {
     const c = await newScanCase();
     expect(caseTile(c)).toMatchObject({ status: null, firstName: null, href: `/case/${c.id}/questions` });
+  });
+});
+
+describe("the web pages' switch (3b)", () => {
+  it("is on only while FAST_SCAN is on and scans are free", () => {
+    expect(fastScanPagesOn({ FAST_SCAN: "on" })).toBe(true);
+    expect(fastScanPagesOn({ FAST_SCAN: "on", PAYMENTS_SCAN: "off" })).toBe(true);
+    for (const env of [{}, { FAST_SCAN: "" }, { FAST_SCAN: "ON" }, { FAST_SCAN: "1" }, { FAST_SCAN: "on", PAYMENTS_SCAN: "test" }, { FAST_SCAN: "on", PAYMENTS_SCAN: "live" }])
+      expect(fastScanPagesOn(env as NodeJS.ProcessEnv)).toBe(false);
+  });
+  it("signed out, the picker sends to sign-in and back to the picker (Home's W28 entry); off, it is 404 first", async () => {
+    as(null);
+    const digest = async () => String((await pickerScreen().then(() => null, (e: { digest?: string }) => e))?.digest ?? "");
+    expect(await digest()).toContain("/sign-in?next=%2Fscan;");
+    process.env.FAST_SCAN = "off";
+    expect(await digest()).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
+  });
+});
+
+describe("the questions page's Continue (3b)", () => {
+  const target = async (p: Promise<unknown>) => {
+    const e = await p.then(() => null, (err: { digest?: string }) => err);
+    return String(e?.digest ?? "");
+  };
+  const answers = { household: "1", income: "37,560", state: "WA", insurance: "no", program: "none", balance: "1,250" };
+
+  it("stores the answers and goes to 4a, with nothing run or used", async () => {
+    const c = await newScanCase();
+    expect(await target(saveAnswers(null, form({ caseId: c.id, ...answers })))).toContain(`/case/${c.id}/ready;`);
+    const saved = (await store.cases.get(c.id))!;
+    expect(saved).toMatchObject({ state: "created", balanceCents: 125000, income: { annualCents: 3756000, householdSize: 1, homeState: "WA", insurance: "no", programs: [] } });
+    expect(saved.eligibility?.scan).toBeUndefined();
+  });
+
+  it("a wrong answer returns its line and what was typed, and the stored case is unchanged", async () => {
+    const c = await newScanCase();
+    const before = await store.cases.get(c.id);
+    const r = await saveAnswers({ n: 1, errorKey: "income", error: "", values: { household: "", income: "", state: "", insurance: "", programs: [], balance: "" } }, form({ caseId: c.id, ...answers, state: "", program: ["snap", "qmb"] }));
+    expect(r).toEqual({
+      n: 2,
+      errorKey: "state",
+      error: "Choose the patient’s home state.",
+      values: { household: "1", income: "37,560", state: "", insurance: "no", programs: ["snap", "qmb"], balance: "1,250" },
+    });
+    expect(await store.cases.get(c.id)).toEqual(before);
+  });
+
+  it("Medicaid answers 6g at Continue, with no 4a", async () => {
+    const c = await newScanCase();
+    expect(await target(saveAnswers(null, form({ caseId: c.id, ...answers, program: "medicaid" })))).toContain(`/case/${c.id}/scan;`);
+    expect((await store.cases.get(c.id))!.state).toBe("scanned");
+  });
+
+  it("is 404 while the pay step is asked for, and for another account", async () => {
+    const c = await newScanCase();
+    process.env.PAYMENTS_SCAN = "test";
+    expect(await target(saveAnswers(null, form({ caseId: c.id, ...answers })))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
+    delete process.env.PAYMENTS_SCAN;
+    as("kindred:user-b");
+    expect(await target(saveAnswers(null, form({ caseId: c.id, ...answers })))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
+    expect((await store.cases.get(c.id))!.income).toBeNull();
   });
 });

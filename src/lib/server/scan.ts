@@ -10,6 +10,8 @@ import { hospitalByCcn, type Hospital } from "@/lib/hospitals";
 import { stateName } from "@/lib/states";
 import type { Case, Eligibility, InsuranceAnswer, ScanFacts, StoredScan } from "@/lib/types";
 import { newCaseCode, parseIncome } from "./cases";
+import { fastScanE2e } from "./fastScanE2e";
+import { fastScanOn } from "./flags";
 
 /**
  * Fast Scan on the server (plan §1.1, §1.3, §1.4): a case started from a hospital in the hospital file, the questions,
@@ -23,11 +25,18 @@ export type ScanDeps = { waive?: WaiveSource; cleared?: readonly ClearedEntry[];
 
 const nowIso = () => new Date().toISOString();
 
+// the sheet source and cleared list a scan reads: the caller's, else the local Playwright seam's (never in a production build), else the real ones
+const waiveOf = (deps: ScanDeps) => deps.waive ?? fastScanE2e()?.waive ?? getWaive(deps.env);
+const clearedOf = (deps: ScanDeps) => deps.cleared ?? fastScanE2e()?.cleared ?? CLEARED;
+
 /** The answers on the questions screen (3 Questions), checked. The balance is optional. */
 export type ScanAnswers = { householdSize: number; annualCents: number; homeState: string; insurance: InsuranceAnswer; programs: Program[]; balanceCents: number | null };
 
-/** Which answer was wrong: "income" and "household" have approved lines (INCOME_ERRORS); "answers" is anything else. */
-export type AnswersError = "income" | "household" | "answers";
+/**
+ * Which answer was wrong, one key per question: income and household (W30, W31), state (W32), insurance (W33), balance
+ * (W34), and "answers" for anything else, such as an unknown program, which only a changed request can send (W35).
+ */
+export type AnswersError = "income" | "household" | "state" | "insurance" | "balance" | "answers";
 
 const INSURANCE: readonly InsuranceAnswer[] = ["yes", "no", "not_sure"];
 const PROGRAMS: readonly Program[] = ["medicaid", "qmb", "snap"];
@@ -41,15 +50,23 @@ export function readAnswers(form: FormData): { ok: true; answers: ScanAnswers } 
   const homeState = String(form.get("state") ?? "").toUpperCase();
   const insurance = String(form.get("insurance") ?? "") as InsuranceAnswer;
   const picked = form.getAll("program").map(String).filter((p) => p !== "none");
-  if (!stateName(homeState) || !INSURANCE.includes(insurance) || !picked.every((p) => PROGRAMS.includes(p as Program))) return { ok: false, error: "answers" };
+  if (!stateName(homeState)) return { ok: false, error: "state" };
+  if (!INSURANCE.includes(insurance)) return { ok: false, error: "insurance" };
+  if (!picked.every((p) => PROGRAMS.includes(p as Program))) return { ok: false, error: "answers" };
   const rawBalance = String(form.get("balance") ?? "").trim();
   const balanceCents = rawBalance ? parseIncome(rawBalance) : null;
-  if (rawBalance && balanceCents == null) return { ok: false, error: "answers" };
+  if (rawBalance && balanceCents == null) return { ok: false, error: "balance" };
   return { ok: true, answers: { householdSize, annualCents, homeState, insurance, programs: [...new Set(picked)] as Program[], balanceCents } };
 }
 
 /** While PAYMENTS_SCAN is unset or off, every scan is free and recorded as an `open` row (A14). Any other value: the pay step, not built yet. */
 export const scansAreFree = (env: Env = process.env) => (env.PAYMENTS_SCAN ?? "off") === "off";
+
+/**
+ * The web's Fast Scan pages and Home's entry: FAST_SCAN on and no pay step. While PAYMENTS_SCAN asks for one (PR 6, not
+ * built), they behave as if FAST_SCAN were off. The API routes keep their own answer (409 payment_needed).
+ */
+export const fastScanPagesOn = (env: Env = process.env) => fastScanOn(env) && scansAreFree(env);
 
 export type StartResult = { ok: true; caseId: string; hospital: Hospital } | { ok: false; hospital: Hospital | null; answer: Answer | null; reason: string };
 
@@ -75,7 +92,7 @@ const answersAtPicker = (s: Sheet) =>
 export async function startScan(store: Store, ownerId: string, ccn: string, deps: ScanDeps = {}): Promise<StartResult> {
   const hospital = hospitalByCcn(ccn);
   if (!hospital) return { ok: false, hospital: null, answer: null, reason: "unknown_hospital" };
-  const gate = await sheetGate(ccn, deps.waive ?? getWaive(deps.env), deps.cleared ?? CLEARED);
+  const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
   if (!gate.ok) return { ok: false, hospital, answer: refusalAnswer(gate.reason), reason: gate.reason };
   const sheet = sheetOf(gate.sheet);
   if (!sheet) return { ok: false, hospital, answer: refusalAnswer("waive_error"), reason: "sheet_unreadable" };
@@ -155,7 +172,7 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
     reason = finding.outcome;
   } else {
     if (!scansAreFree(deps.env)) return { ok: false, error: "payment_needed" };
-    const gate = await sheetGate(ccn, deps.waive ?? getWaive(deps.env), deps.cleared ?? CLEARED);
+    const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
     if (!gate.ok) {
       answer = refusalAnswer(gate.reason);
       reason = gate.reason;
