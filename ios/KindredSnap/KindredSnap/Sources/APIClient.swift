@@ -10,6 +10,8 @@ enum APIError: Error, Equatable {
     case refused
     /// 413: the file is over the upload limit.
     case tooLarge
+    /// 409: the server will not run this now (a Fast Scan asks for a pay step the app does not have).
+    case conflict
     /// No network.
     case offline
     /// 400 invalid_code from POST /api/v1/session.
@@ -99,6 +101,29 @@ final class APIClient {
         return file
     }
 
+    // MARK: Fast Scan (each answers 404 while the server's switch is off)
+
+    /// GET /api/v1/hospitals?q=: the picker's search by name or city.
+    func hospitals(query: String) async throws -> PickerScreen {
+        var c = URLComponents()
+        c.path = "/api/v1/hospitals"
+        if !query.isEmpty { c.queryItems = [URLQueryItem(name: "q", value: query)] }
+        return try Self.value(try await get(c.string ?? "/api/v1/hospitals"))
+    }
+
+    /// POST /api/v1/scan (ccn): a new case and its questions, or 6f when Snap may not answer from that hospital.
+    func pick(ccn: String) async throws -> PickResult {
+        let data = try await postData("/api/v1/scan", fields: [("ccn", ccn)], upload: nil)
+        if let n = try? Self.decoder.decode(NextBody.self, from: data) { return .next(n.next) }
+        return .refused(try Self.value(data))
+    }
+
+    /// POST /api/v1/cases/<id>/scan: the questions' answers, checked again, then the scan. Answers the answer screen's
+    /// path, or the questions' with `?error=<key>` when an answer is wrong.
+    func runScan(_ id: String, _ form: ScanForm) async throws -> String? {
+        try await post("/api/v1/cases/\(Self.segment(id))/scan", fields: form.fields, upload: nil)
+    }
+
     func resumeByCode(_ code: String) async throws -> String? {
         try await post("/api/v1/resume", fields: ["code": code], upload: nil)
     }
@@ -127,6 +152,17 @@ final class APIClient {
     }
 
     private func post(_ path: String, fields: [String: String], upload: Upload?) async throws -> String? {
+        try await post(path, fields: fields.sorted(by: { $0.key < $1.key }).map { ($0.key, $0.value) }, upload: upload)
+    }
+
+    private func post(_ path: String, fields: [(String, String)], upload: Upload?) async throws -> String? {
+        switch try Self.decodeReply(try await postData(path, fields: fields, upload: upload)) as Reply<Ok> {
+        case .next(let next): return next
+        case .value: return nil
+        }
+    }
+
+    private func postData(_ path: String, fields: [(String, String)], upload: Upload?) async throws -> Data {
         if let upload, upload.data.count > Self.maxBodyBytes { throw APIError.tooLarge }
         let boundary = "snap-\(UUID().uuidString)"
         var request = URLRequest(url: url(path))
@@ -135,10 +171,7 @@ final class APIClient {
         request.httpBody = Self.multipart(fields: fields, upload: upload, boundary: boundary)
         let (data, status) = try await send(request)
         try Self.check(status)
-        switch try Self.decodeReply(data) as Reply<Ok> {
-        case .next(let next): return next
-        case .value: return nil
-        }
+        return data
     }
 
     private func send(_ request: URLRequest) async throws -> (Data, Int) {
@@ -183,6 +216,7 @@ final class APIClient {
         case 401: throw APIError.unauthenticated
         case 403: throw APIError.refused
         case 404: throw APIError.notFound
+        case 409: throw APIError.conflict
         case 413: throw APIError.tooLarge
         default: throw APIError.failed
         }
@@ -214,9 +248,14 @@ final class APIClient {
     }
 
     static func multipart(fields: [String: String], upload: Upload?, boundary: String) -> Data {
+        multipart(fields: fields.sorted(by: { $0.key < $1.key }).map { ($0.key, $0.value) }, upload: upload, boundary: boundary)
+    }
+
+    /// Fields in the order given; a name may repeat (the questions' `program` boxes).
+    static func multipart(fields: [(String, String)], upload: Upload?, boundary: String) -> Data {
         var body = Data()
         func line(_ s: String) { body.append(Data((s + "\r\n").utf8)) }
-        for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
+        for (name, value) in fields {
             line("--\(boundary)")
             line("Content-Disposition: form-data; name=\"\(name)\"")
             line("")

@@ -49,6 +49,9 @@ struct HomeData: Decodable, Equatable {
     }
     let signedIn: Bool
     let demoOnly: Bool
+    /// The server's Fast Scan switch, by the web Home's own rule (FAST_SCAN on, no pay step asked for). Nil from a server
+    /// that does not send it: off, and Home is as it was.
+    let fastScan: Bool?
     let preview: Preview
 }
 
@@ -180,4 +183,111 @@ struct ResumeScreen: Decodable, Equatable {
 struct SessionGrant: Decodable, Equatable {
     let token: String
     let expiresAt: Date
+}
+
+// MARK: Fast Scan (src/lib/server/screens.ts: pickerScreen, questionsScreen, scanScreen; /api/v1/scan)
+
+struct Hospital: Decodable, Equatable, Identifiable {
+    let ccn: String
+    let name: String
+    let city: String
+    let state: String
+    var id: String { ccn }
+}
+
+/// GET /api/v1/hospitals?q=: mock 2, the hospital file searched by name or city.
+struct PickerScreen: Decodable, Equatable {
+    let query: String
+    let hospitals: [Hospital]
+}
+
+/// An answer by key (src/lib/fastScan/answer.ts). The words are the app's own (FastScanLines), never the server's.
+/// `caseReview` is decoded and never offered: Case review is not built (A9).
+struct ScanAnswer: Decodable, Equatable {
+    let key: String
+    let screen: String?
+    let titleKey: String
+    let bodyKey: String
+    let reasons: [String]
+    let footKey: String?
+    let usesScan: Bool?
+    let caseReview: Bool?
+}
+
+/// POST /api/v1/scan when Snap may not answer from that hospital: 6f at the picker, and no case.
+struct PickerRefusal: Decodable, Equatable {
+    let hospitalName: String
+    let answer: ScanAnswer?
+}
+
+/// What a hospital pick ends in: the new case's questions, or 6f.
+enum PickResult: Equatable {
+    case next(String)
+    case refused(PickerRefusal)
+}
+
+/// GET /api/v1/cases/<id>/questions: mock 3, with the answers the case keeps (none on a new case).
+struct QuestionsScreen: Decodable, Equatable {
+    let id: String
+    let code: String
+    let hospitalName: String
+    let household: String
+    let income: String
+    let homeState: String?
+    let insurance: String?
+    let programs: [String]
+    let balance: String
+    let errorKey: String?
+    let error: String?
+}
+
+/// A percent from the sheet as the server sends it: a number, or the sheet's own string.
+struct SheetFigure: Decodable, Equatable, CustomStringConvertible {
+    let description: String
+    init(_ s: String) { description = s }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let d = try? c.decode(Double.self) { description = FastScanLines.js(d) } else { description = try c.decode(String.self) }
+    }
+}
+
+/// The blanks an answer's lines name. Percents and levels are in hundredths (23534 is 235.34%).
+struct ScanBlanks: Decodable, Equatable {
+    struct Band: Decodable, Equatable { let min: SheetFigure; let max: SheetFigure; let terms: String }
+    struct Uninsured: Decodable, Equatable { let discountPercent: Double; let care: String }
+    var incomeCents: Int? = nil
+    var people: Int? = nil
+    var homeState: String? = nil
+    var pct: Int? = nil
+    var discountPercent: Double? = nil
+    var condition: String? = nil
+    var levelPassed: Int? = nil
+    var upperLimit: Int? = nil
+    var namedBand: Band? = nil
+    var gapBelow: Int? = nil
+    var gapAbove: Int? = nil
+    var uninsured: [Uninsured] = []
+    var hardshipBillsPercent: Double? = nil
+    var freeCareLevel: Int? = nil
+    var ceilingLevel: Int? = nil
+    var residencyStates: [String] = []
+
+    static let empty = ScanBlanks()
+}
+
+/// GET /api/v1/cases/<id>/scan: mocks 6a to 6g, the stored answer by key with its blanks and the policy's quoted words.
+struct ScanScreen: Decodable, Equatable {
+    struct Evidence: Decodable, Equatable { let path: String; let quote: String? }
+    let id: String
+    let code: String
+    let hospitalName: String
+    let answer: ScanAnswer
+    let blanks: ScanBlanks
+    let evidence: [Evidence]
+
+    /// The policy's own words, each once, in order.
+    var quotes: [String] {
+        var seen = Set<String>()
+        return evidence.compactMap(\.quote).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
 }

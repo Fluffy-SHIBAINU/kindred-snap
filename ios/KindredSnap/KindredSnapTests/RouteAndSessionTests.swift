@@ -15,6 +15,27 @@ final class RouteTests: XCTestCase {
         XCTAssertEqual(Route.parse("/sign-in?next=%2Fsnap"), .signIn)
     }
 
+    /// Fast Scan's screens (PR 4): the picker, and the questions, 4a and the answer of a case.
+    func testFastScanPaths() {
+        XCTAssertEqual(Route.parse("/scan"), .picker(fromBill: false, query: ""))
+        XCTAssertEqual(Route.parse("/scan?from=bill"), .picker(fromBill: true, query: ""))
+        XCTAssertEqual(Route.parse("/scan?q=lark%20tacoma"), .picker(fromBill: false, query: "lark tacoma"))
+        XCTAssertEqual(Route.parse("/case/c9/questions"), .caseScreen(id: "c9", name: "questions", query: ""))
+        XCTAssertEqual(Route.parse("/case/c9/questions?error=state"), .caseScreen(id: "c9", name: "questions", query: "?error=state"))
+        XCTAssertEqual(Route.parse("/case/c9/ready"), .caseScreen(id: "c9", name: "ready", query: ""))
+        XCTAssertEqual(Route.parse("/case/c9/scan"), .caseScreen(id: "c9", name: "scan", query: ""))
+        for name in ["questions", "ready", "scan"] { XCTAssertTrue(Route.caseScreens.contains(name), name) }
+    }
+
+    /// A11: a screen name this build does not know (a newer server's) goes Home, never a blank screen or a crash.
+    func testAnUnknownScreenNameGoesHome() {
+        XCTAssertEqual(Route.parse("/case/c9/review"), .home)
+        XCTAssertEqual(Route.parse("/case/c9/pay"), .home)
+        XCTAssertEqual(Route.parse("/case/c9/scan/extra"), .home)
+        XCTAssertEqual(Route.parse("/scan/c9"), .home)
+        XCTAssertEqual(Route.parse("/pay/return?session_id=x"), .home)
+    }
+
     func testAnythingElseIsHome() {
         XCTAssertEqual(Route.parse("//evil.example/case/c1/result"), .home)
         XCTAssertEqual(Route.parse("https://evil.example/snap"), .home)

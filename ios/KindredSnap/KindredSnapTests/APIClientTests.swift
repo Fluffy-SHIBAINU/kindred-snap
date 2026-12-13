@@ -115,10 +115,144 @@ final class APIClientTests: XCTestCase {
         await assertThrows(.unauthenticated) { _ = try await self.client().saveProfile(name: "Ann") }
     }
 
+    // MARK: Fast Scan (synthetic fixtures: fictional hospitals and households)
+
+    func testHomeCarriesTheSwitchAndAnOlderServerMeansOff() async throws {
+        let preview = #""preview":{"firstName":"Dorothy","hospital":"Riverbend","percent":75,"billLine":{"n":3,"code":"Q9967","description":"Contrast","chargeCents":24000,"source":{"page":1}},"msnLine":{"n":3,"code":"Q9967","service":"Q9967 Contrast","youMayBeBilledCents":0,"note":null},"owesCents":46600,"allowedCents":22600,"estimate":{"cents":40950},"correctedCents":22600,"statementDate":"2026-10-20","dueDate":"2026-11-30","policyMatched":true}"#
+        StubProtocol.reply = (200, #"{"signedIn":false,"demoOnly":true,"fastScan":true,"# + preview + "}")
+        let on = try await client().home()
+        XCTAssertEqual(on.fastScan, true)
+        StubProtocol.reply = (200, #"{"signedIn":false,"demoOnly":true,"fastScan":false,"# + preview + "}")
+        let off = try await client().home()
+        XCTAssertEqual(off.fastScan, false)
+        StubProtocol.reply = (200, #"{"signedIn":false,"demoOnly":true,"# + preview + "}")
+        let older = try await client().home()
+        XCTAssertNil(older.fastScan)
+    }
+
+    func testPickerSearch() async throws {
+        StubProtocol.reply = (200, #"{"screen":"picker","query":"lark tacoma","hospitals":[{"ccn":"990001","name":"LARKFIELD MEMORIAL HOSPITAL","city":"TACOMA","state":"WA"}]}"#)
+        let p = try await client().hospitals(query: "lark tacoma")
+        XCTAssertEqual(p.hospitals, [Hospital(ccn: "990001", name: "LARKFIELD MEMORIAL HOSPITAL", city: "TACOMA", state: "WA")])
+        XCTAssertEqual(StubProtocol.lastRequest?.url?.absoluteString, "http://127.0.0.1:3102/api/v1/hospitals?q=lark%20tacoma")
+        StubProtocol.reply = (200, #"{"screen":"picker","query":"","hospitals":[]}"#)
+        _ = try await client().hospitals(query: "")
+        XCTAssertEqual(StubProtocol.lastRequest?.url?.absoluteString, "http://127.0.0.1:3102/api/v1/hospitals")
+        StubProtocol.reply = (404, #"{"error":"not_found"}"#)
+        await assertThrows(.notFound) { _ = try await self.client().hospitals(query: "x") }
+    }
+
+    func testPickStartsACaseOrIsRefusedAtThePicker() async throws {
+        StubProtocol.reply = (200, #"{"next":"/case/c9/questions"}"#)
+        let picked = try await client().pick(ccn: "990001")
+        XCTAssertEqual(picked, .next("/case/c9/questions"))
+        XCTAssertEqual(StubProtocol.lastRequest?.url?.path, "/api/v1/scan")
+        let body = String(decoding: StubProtocol.lastRequest!.httpBodyStreamData(), as: UTF8.self)
+        XCTAssertTrue(body.contains("name=\"ccn\"\r\n\r\n990001\r\n"), body)
+
+        // each refusal the picker shows: not cleared, no income rules (W18), can't reach (W19, W20)
+        let refusals: [(String, String, String, String)] = [
+            ("cant", "cant.title", "cant.body", "We Can\u{2019}t Check This Hospital Yet"),
+            ("cant", "cant.title", "cant.body.noIncomeRules", "We Can\u{2019}t Check This Hospital Yet"),
+            ("unreachable", "unreachable.title", "unreachable.body", "We Can\u{2019}t Check This Hospital Right Now"),
+        ]
+        for (key, title, body, shown) in refusals {
+            StubProtocol.reply = (200, #"{"screen":"scan","hospitalName":"Larkfield Memorial Hospital","answer":{"key":""# + key + #"","screen":"6f","titleKey":""# + title + #"","bodyKey":""# + body + #"","reasons":[],"footKey":"cant.nothingCharged","usesScan":false,"caseReview":false}}"#)
+            guard case .refused(let r) = try await client().pick(ccn: "990002") else { return XCTFail("expected 6f for \(body)") }
+            XCTAssertEqual(r.answer?.bodyKey, body)
+            let lines = try FastScanLines.lines(XCTUnwrap(r.answer), hospital: r.hospitalName, blanks: .empty)
+            XCTAssertEqual(lines.title, shown)
+            XCTAssertEqual(lines.foot, "Nothing was charged.")
+        }
+    }
+
+    func testQuestionsScreenWithEachErrorKey() async throws {
+        for key in ["income", "household", "state", "insurance", "balance", "answers"] {
+            StubProtocol.reply = (200, #"{"screen":"questions","id":"c9","code":"SNAP-AAAAAA","hospitalName":"Larkfield Memorial Hospital","household":"2","income":"37,560","homeState":"WA","insurance":"not_sure","programs":["snap"],"balance":"1,250","errorKey":""# + key + #"","error":"x"}"#)
+            let reply: Reply<QuestionsScreen> = try await client().screen("c9", "questions", query: "?error=\(key)")
+            guard case .value(let q) = reply else { return XCTFail("expected the questions") }
+            XCTAssertEqual(q.errorKey, key)
+            XCTAssertEqual(q.programs, ["snap"])
+        }
+        StubProtocol.reply = (200, #"{"screen":"questions","id":"c9","code":"SNAP-AAAAAA","hospitalName":"Larkfield Memorial Hospital","household":"1","income":"","homeState":null,"insurance":null,"programs":[],"balance":"","errorKey":null,"error":null}"#)
+        let fresh: Reply<QuestionsScreen> = try await client().screen("c9", "questions")
+        guard case .value(let q) = fresh else { return XCTFail("expected the questions") }
+        XCTAssertNil(ReadyView.kept(q), "a new case keeps no answers: 4a sends it back to its questions")
+    }
+
+    func testRunScanSendsEveryProgramAndFollowsTheAnswer() async throws {
+        StubProtocol.reply = (200, #"{"next":"/case/c9/scan"}"#)
+        var form = ScanForm(household: "2", income: "37,560", state: "WA", insurance: "no", programs: ["snap", "none"], balance: "")
+        let answered = try await client().runScan("c9", form)
+        XCTAssertEqual(answered, "/case/c9/scan")
+        XCTAssertEqual(StubProtocol.lastRequest?.url?.path, "/api/v1/cases/c9/scan")
+        let body = String(decoding: StubProtocol.lastRequest!.httpBodyStreamData(), as: UTF8.self)
+        XCTAssertEqual(body.components(separatedBy: "name=\"program\"").count - 1, 2, body)
+        for part in ["name=\"income\"\r\n\r\n37,560", "name=\"household\"\r\n\r\n2", "name=\"state\"\r\n\r\nWA", "name=\"insurance\"\r\n\r\nno", "name=\"program\"\r\n\r\nsnap", "name=\"program\"\r\n\r\nnone"] {
+            XCTAssertTrue(body.contains(part), part)
+        }
+        form.programs = []
+        StubProtocol.reply = (200, #"{"next":"/case/c9/questions?error=balance"}"#)
+        let rejected = try await client().runScan("c9", form)
+        XCTAssertEqual(rejected, "/case/c9/questions?error=balance")
+        XCTAssertFalse(String(decoding: StubProtocol.lastRequest!.httpBodyStreamData(), as: UTF8.self).contains("name=\"program\""))
+    }
+
+    func testFastScanRoutesWhenTheSwitchGoesOff() async {
+        StubProtocol.reply = (404, #"{"error":"not_found"}"#)
+        await assertThrows(.notFound) { _ = try await self.client().pick(ccn: "990001") }
+        await assertThrows(.notFound) { _ = try await self.client().runScan("c9", ScanForm()) }
+        await assertThrows(.notFound) { let _: Reply<ScanScreen> = try await self.client().screen("c9", "scan") }
+        StubProtocol.reply = (409, #"{"error":"payment_needed"}"#)
+        await assertThrows(.conflict) { _ = try await self.client().runScan("c9", ScanForm()) }
+    }
+
+    func testEveryAnswerScreenDecodes() async throws {
+        // each key the server sends (6d is not built); several reasons on 6b, in the order given
+        let answers: [(String, String, String, [String])] = [
+            ("likely", "likely.title", "likely.body", []),
+            ("possible", "possible.title", "likely.body", ["possible.body.insuredShare", "possible.body.bandLimit.condition", "possible.body.assets"]),
+            ("possible", "possible.title", "possible.body.otherHelp", ["possible.body.otherHelp.upperLimit", "possible.body.uninsured"]),
+            ("none", "none.title", "none.body.aboveLevels", []),
+            ("none", "none.title", "none.body.residency", []),
+            ("silent", "silent.title", "silent.body.gap.between", []),
+            ("cant", "cant.title", "cant.body", []),
+            ("unreachable", "unreachable.title", "unreachable.body", []),
+            ("qmb", "qmb.title", "qmb.body", []),
+            ("qmb", "qmb.title.medicaid", "qmb.body.medicaid", []),
+        ]
+        for (key, title, body, reasons) in answers {
+            let reasonsJSON = "[" + reasons.map { "\"\($0)\"" }.joined(separator: ",") + "]"
+            let foot = key == "cant" || key == "unreachable" ? "\"cant.nothingCharged\"" : "null"
+            StubProtocol.reply = (200, """
+            {"screen":"scan","id":"c9","code":"SNAP-AAAAAA","hospitalName":"Larkfield Memorial Hospital",
+             "answer":{"key":"\(key)","screen":"6x","titleKey":"\(title)","bodyKey":"\(body)","reasons":\(reasonsJSON),"footKey":\(foot),"usesScan":true,"caseReview":\(key == "likely" || key == "possible")},
+             "blanks":{"incomeCents":7200000,"people":1,"homeState":"Oregon","pct":45100,"discountPercent":60,"condition":"Applies to medically necessary care.",
+               "levelPassed":40000,"upperLimit":50000,"namedBand":null,"gapBelow":15000,"gapAbove":20000,"uninsured":[{"discountPercent":40,"care":"all"}],
+               "hardshipBillsPercent":null,"freeCareLevel":null,"ceilingLevel":null,"residencyStates":["Washington"]},
+             "evidence":[{"path":"eligibility.discount_tiers","quote":"Patients up to 400% receive 60% off.","sourceId":null},{"path":"x","quote":"Patients up to 400% receive 60% off.","sourceId":null},{"path":"y","quote":null,"sourceId":null}],
+             "sheetVersion":3}
+            """)
+            let reply: Reply<ScanScreen> = try await client().screen("c9", "scan")
+            guard case .value(let s) = reply else { return XCTFail("expected the answer for \(body)") }
+            XCTAssertEqual(s.answer.reasons, reasons)
+            XCTAssertEqual(s.quotes, ["Patients up to 400% receive 60% off."], "each quote once, none empty")
+            let lines = try FastScanLines.lines(s.answer, hospital: s.hospitalName, blanks: s.blanks)
+            XCTAssertEqual(lines.paragraphs.count, 1 + reasons.count, "one paragraph per reason, in the order given (\(body))")
+            // the bar never offers Case review, whatever caseReview says (A9)
+            XCTAssertFalse(ScanAnswerView.actions(key, caseId: s.id).contains { $0.label.localizedCaseInsensitiveContains("review") })
+        }
+    }
+
+    func testANamedBandMayBeANumberOrTheSheetsOwnWords() throws {
+        let b = try JSONDecoder().decode(ScanBlanks.Band.self, from: Data(#"{"min":400,"max":"600.5","terms":"Payment plans."}"#.utf8))
+        XCTAssertEqual("\(b.min)-\(b.max)", "400-600.5")
+    }
+
     // MARK: errors
 
     func testStatusMapping() async {
-        let table: [(Int, APIError)] = [(401, .unauthenticated), (403, .refused), (404, .notFound), (413, .tooLarge), (500, .failed), (502, .failed)]
+        let table: [(Int, APIError)] = [(401, .unauthenticated), (403, .refused), (404, .notFound), (409, .conflict), (413, .tooLarge), (500, .failed), (502, .failed)]
         for (status, error) in table {
             StubProtocol.reply = (status, "<html>Internal Server Error</html>")
             await assertThrows(error) { let _: Reply<AccountScreen> = try await self.client().account() }

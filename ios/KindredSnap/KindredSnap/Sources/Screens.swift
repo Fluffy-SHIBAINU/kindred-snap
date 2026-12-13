@@ -25,6 +25,7 @@ struct RootView: View {
         // keyed on the query, so a save's answer (/account?profile=…) loads the screen again with its message
         case .account(let query): AccountView(query: query).id(query)
         case .resume(let query): ResumeView(query: query)
+        case .picker(let fromBill, let query): PickerView(fromBill: fromBill, query: query)
         case .signIn: SignedOutView()
         case .caseScreen(let id, let name, let query): CaseScreen(id: id, name: name, query: query)
         }
@@ -44,6 +45,10 @@ struct CaseScreen: View {
         case "result": Loader(load: { try await app.api.screen(id, name, query: query) }) { (d: ResultScreen, _) in ResultView(r: d, query: query) }
         case "done": Loader(load: { try await app.api.screen(id, name, query: query) }) { (d: DoneScreen, _) in DoneView(d: d) }
         case "resolved": Loader(load: { try await app.api.screen(id, name, query: query) }) { (d: ResolvedScreen, reload) in ResolvedView(r: d, query: query, reload: reload) }
+        // Fast Scan. 4a has no loader of its own on the API: it reads the questions' loader, as the web's readyScreen reads the case
+        case "questions": Loader(load: { try await app.api.screen(id, name, query: query) }) { (d: QuestionsScreen, _) in QuestionsView(q: d) }
+        case "ready": Loader(load: { try await app.api.screen(id, "questions") }) { (d: QuestionsScreen, _) in ReadyView(q: d) }
+        case "scan": Loader(load: { try await app.api.screen(id, name) }) { (d: ScanScreen, reload) in ScanAnswerView(s: d, reload: reload) }
         // "/case/<id>": the server answers which screen
         default: Loader(load: { try await app.api.screen(id, "case", query: query) as Reply<NeverScreen> }) { (_: NeverScreen, _) in EmptyView() }
         }
@@ -718,6 +723,700 @@ struct ResumeView: View {
                     Button("Start a new case instead") { app.open("/snap") }.buttonStyle(.textAction)
                 }
             }
+        }
+    }
+}
+
+// MARK: Fast Scan: 2 Picker, 3 Questions, 4a and 5a, 6a to 6g
+
+/// Where a Fast Scan call's answer leads, shared by the questions (Medicaid or QMB) and 4a, so both go where the web's do.
+enum ScanStep: Equatable {
+    /// The answer screen (or any other screen the server names): opened as a new screen, as the web's redirect after a POST.
+    case open(String)
+    /// An answer was wrong (`/case/<id>/questions?error=<key>`): its line goes next to its question on the live form.
+    case rejected(String)
+    /// The switch went off between two taps (404, or 409 for a pay step the app does not have): Home, read again.
+    case gone
+    /// The session ended: sign in, then stay here.
+    case signedOut
+    /// Offline or anything else: a status line, and the person stays where they are.
+    case failed(String)
+
+    static func of(next: String?, caseId: String) -> ScanStep {
+        guard let next else { return .open("/case/\(caseId)/scan") }
+        if case .caseScreen(let id, "questions", let query) = Route.parse(next), id == caseId {
+            let key = URLComponents(string: "/x\(query)")?.queryItems?.first { $0.name == "error" }?.value
+            return .rejected(key ?? "answers")
+        }
+        return .open(next)
+    }
+
+    static func of(error: Error) -> ScanStep {
+        switch error as? APIError {
+        case .notFound, .conflict: .gone
+        case .unauthenticated: .signedOut
+        case .offline: .failed(Copy.offline)
+        default: .failed(Copy.failed)
+        }
+    }
+}
+
+/// Runs a Fast Scan POST and follows its ScanStep. `rejected` hands the key back to the screen that asked.
+@MainActor
+@Observable
+final class ScanRunner {
+    var pending = false
+    var message: String?
+
+    func run(_ app: AppModel, caseId: String, _ call: @escaping () async throws -> String?, rejected: @escaping (String) -> Void) {
+        guard !pending else { return }
+        pending = true
+        message = nil
+        let from = app.path.last
+        Task {
+            let step: ScanStep
+            do { step = ScanStep.of(next: try await call(), caseId: caseId) } catch { step = ScanStep.of(error: error) }
+            pending = false
+            // swiped back while it ran: the answer belongs to a screen the reader has left
+            guard app.path.last == from else { return }
+            switch step {
+            case .open(let next): app.open(next)
+            case .rejected(let key): rejected(key)
+            case .gone: app.fastScanGone()
+            case .signedOut: app.noteSignedOut(); await app.signIn()
+            case .failed(let m): message = m
+            }
+        }
+    }
+}
+
+// MARK: 2 Hospital picker
+
+struct PickerView: View {
+    @Environment(AppModel.self) private var app
+    let fromBill: Bool
+    let query: String
+
+    var body: some View {
+        Loader(load: { .value(try await app.api.hospitals(query: query)) }) { (p: PickerScreen, _) in
+            PickerContent(fromBill: fromBill, first: p)
+        }
+    }
+}
+
+/// Mock 2: search by name or city, then a hospital. A usable one starts the case and opens its questions; one Snap may not
+/// answer from is refused here, before any question or case (plan §1.3): 6f takes the list's place and VoiceOver moves to
+/// its title. The list follows the typing after 250 ms, as the web's does.
+struct PickerContent: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let fromBill: Bool
+    let first: PickerScreen
+    @State private var text = ""
+    @State private var shown: PickerScreen?
+    @State private var refusal: (refused: PickerRefusal, ccn: String)?
+    @State private var pendingCcn: String?
+    @State private var message: String?
+    @FocusState private var searchFocused: Bool
+
+    var body: some View {
+        Group {
+            if let r = refusal, let answer = r.refused.answer, let lines = try? FastScanLines.lines(answer, hospital: r.refused.hospitalName, blanks: .empty) {
+                refused(lines, key: answer.key, ccn: r.ccn)
+            } else {
+                list
+            }
+        }
+        .onAppear { if shown == nil { shown = first; text = first.query } }
+    }
+
+    private var results: PickerScreen { shown ?? first }
+
+    private var list: some View {
+        Shell {
+            pad {
+                FlowRow(step: 1)
+                Text(FastScanText.pickerTitle).h1().padding(.vertical, 4)
+                if fromBill { Text(FastScanText.pickerFromBill).snapFont(.body, .lg) }
+                search
+                let searched = !text.trimmingCharacters(in: .whitespaces).isEmpty && text == results.query
+                VStack(spacing: 8) {
+                    if searched && results.hospitals.isEmpty {
+                        Text(FastScanText.pickerNoMatch).snapFont().frame(maxWidth: .infinity, alignment: .leading).transition(Motion.appear(reduce: reduce))
+                    }
+                    ForEach(Array(results.hospitals.enumerated()), id: \.element.id) { i, h in
+                        Button { pick(h.ccn) } label: {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(h.name).snapFont(.body, .md, weight: 500)
+                                    Text("\(h.city), \(h.state)").small()
+                                }
+                                Spacer(minLength: 0)
+                                if pendingCcn == h.ccn { ProgressView().tint(Palette.ink) }
+                            }
+                        }
+                        .buttonStyle(SnapButtonStyle(look: .compactTile))
+                        .disabled(pendingCcn != nil)
+                        .modifier(RiseOnce(index: i))
+                    }
+                }
+                .animation(Motion.animation(Motion.settle, reduce: reduce, fade: true), value: results)
+                status(message)
+                TalkToPerson()
+            }
+        }
+        .task(id: text) { await search(text) }
+    }
+
+    private var search: some View {
+        HStack(spacing: 12) {
+            SearchGlyph().stroke(Palette.muted, style: StrokeStyle(lineWidth: 2, lineCap: .round)).frame(width: 20, height: 20).accessibilityHidden(true)
+            TextField(FastScanText.pickerSearch, text: $text)
+                .snapFont()
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($searchFocused)
+                .accessibilityLabel(FastScanText.pickerSearch)
+        }
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 56)
+        .background(RoundedRectangle(cornerRadius: Radius.input).fill(Palette.glass))
+        .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(searchFocused ? Palette.gold : Palette.rule))
+    }
+
+    private func refused(_ lines: FastScanLines, key: String, ccn: String) -> some View {
+        Shell {
+            pad {
+                FlowRow(step: 1)
+                FastScanAnswerView(lines: lines, hospitalName: refusal?.refused.hospitalName ?? "", quotes: [])
+                status(message)
+                TalkToPerson()
+            }
+        } bar: {
+            ActionBar {
+                if key == "unreachable" {
+                    Button { pick(ccn) } label: { Busy(label: FastScanText.tryAgain, pending: pendingCcn == nil ? nil : FastScanText.tryAgain) }
+                        .buttonStyle(.primary).disabled(pendingCcn != nil)
+                    Button(FastScanText.pickAnother) { another() }.buttonStyle(.textAction)
+                } else {
+                    Button(FastScanText.pickAnother) { another() }.buttonStyle(.primary)
+                    Button(FastScanText.doneForNow) { app.goHome() }.buttonStyle(.textAction)
+                }
+            }
+        }
+    }
+
+    private func another() {
+        withAnimation(Motion.animation(Motion.settle, reduce: reduce, fade: true)) { refusal = nil }
+        message = nil
+        searchFocused = true
+    }
+
+    /// The list for what is typed, 250 ms after the last key. A failed search keeps the list it had and says why.
+    private func search(_ q: String) async {
+        let q = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q != results.query else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        do {
+            let found = try await app.api.hospitals(query: q)
+            guard !Task.isCancelled else { return }
+            message = nil
+            shown = found
+        } catch {
+            switch ScanStep.of(error: error) {
+            case .gone: app.fastScanGone()
+            case .signedOut: app.noteSignedOut(); await app.signIn()
+            case .failed(let m): message = m
+            default: break
+            }
+        }
+    }
+
+    private func pick(_ ccn: String) {
+        guard pendingCcn == nil else { return }
+        pendingCcn = ccn
+        message = nil
+        let from = app.path.last
+        Task {
+            defer { pendingCcn = nil }
+            do {
+                let r = try await app.api.pick(ccn: ccn)
+                guard app.path.last == from else { return }
+                switch r {
+                case .next(let next): app.open(next)
+                case .refused(let refused):
+                    withAnimation(Motion.animation(Motion.reveal, reduce: reduce, fade: true)) { refusal = (refused, ccn) }
+                }
+            } catch {
+                switch ScanStep.of(error: error) {
+                case .gone: app.fastScanGone()
+                case .signedOut: app.noteSignedOut(); await app.signIn()
+                case .failed(let m): message = m
+                default: break
+                }
+            }
+        }
+    }
+}
+
+// MARK: 3 Questions
+
+/// Mock 3, about the patient. "Continue" checks the answers as the server will; a wrong one gets its line next to its
+/// question (W30 to W34), or above them all when no question owns it (W35), and everything typed stays. Medicaid or QMB
+/// answers 6g at once, as on the web; any other answers go to 4a.
+struct QuestionsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let q: QuestionsScreen
+    @State private var form = ScanForm()
+    @State private var errorKey: String?
+    @State private var loaded = false
+    @State private var runner = ScanRunner()
+
+    private static let insurance = [("yes", FastScanText.insuranceYes), ("no", FastScanText.insuranceNo), ("not_sure", FastScanText.insuranceNotSure)]
+    private static let programs = [("medicaid", FastScanText.programMedicaid), ("qmb", FastScanText.programQMB), ("snap", FastScanText.programSNAP), ("none", FastScanText.programNone)]
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            Shell {
+                VStack(alignment: .leading, spacing: 16) {
+                    FlowRow(step: 2)
+                    Text(FastScanText.questionsTitle).h1().padding(.vertical, 4)
+                    if errorKey == "answers" { errorLine("answers").id("answers") }
+                    FieldView(label: FastScanText.household, text: $form.household, numeric: true, error: err("household")).id("household")
+                    FieldView(label: FastScanText.income, text: $form.income, help: FastScanText.incomeHelp, numeric: true, error: err("income")).id("income")
+                    statePicker.id("state")
+                    choiceGroup(FastScanText.insurance, error: err("insurance")) {
+                        FlowLayout(spacing: 8) {
+                            ForEach(Self.insurance, id: \.0) { value, label in
+                                ChoicePill(label: label, selected: form.insurance == value, round: true) { form.insurance = value }
+                            }
+                        }
+                    }
+                    .id("insurance")
+                    choiceGroup(FastScanText.programs, error: nil) {
+                        VStack(spacing: 8) {
+                            ForEach(Self.programs, id: \.0) { value, label in
+                                ChoicePill(label: label, selected: form.programs.contains(value), round: false) {
+                                    if form.programs.contains(value) { form.programs.remove(value) } else { form.programs.insert(value) }
+                                }
+                            }
+                        }
+                    }
+                    FieldView(label: FastScanText.balance, text: $form.balance, help: FastScanText.balanceHelp, numeric: true, decimal: true, error: err("balance")).id("balance")
+                    status(runner.message)
+                    TalkToPerson(code: q.code)
+                }
+                .padding(.horizontal, 24).padding(.bottom, 16)
+                .animation(Motion.animation(Motion.base, reduce: reduce, fade: true), value: errorKey)
+            } bar: {
+                ActionBar {
+                    Button { proceed(scroll) } label: {
+                        HStack(spacing: 10) {
+                            Text(FastScanText.questionsContinue)
+                            if runner.pending { ProgressView().tint(Palette.ink) }
+                        }
+                    }
+                    .buttonStyle(.primary).disabled(runner.pending)
+                }
+            }
+            .onChange(of: app.scanRejections[q.id]) { _, key in
+                // 4a's scan came back with a wrong answer: its line, here, with what was typed
+                guard let key else { return }
+                app.scanRejections[q.id] = nil
+                show(key, scroll)
+            }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+            }
+        }
+        .onAppear {
+            if !loaded {
+                loaded = true
+                form = app.scanDrafts[q.id] ?? Self.form(from: q)
+                errorKey = q.errorKey.map { FastScanText.questionErrors[$0] == nil ? "answers" : $0 }
+            }
+            if let key = app.scanRejections.removeValue(forKey: q.id) { errorKey = FastScanText.questionErrors[key] == nil ? "answers" : key }
+        }
+    }
+
+    /// The case's kept answers, as the web's form opens with them; "None of these" shows ticked once answers were kept with no program.
+    nonisolated static func form(from q: QuestionsScreen) -> ScanForm {
+        ScanForm(household: q.household, income: q.income, state: q.homeState ?? "", insurance: q.insurance ?? "",
+                 programs: Set(q.programs).union(q.income.isEmpty || !q.programs.isEmpty ? [] : ["none"]), balance: q.balance)
+    }
+
+    private func err(_ key: String) -> String? { errorKey == key ? FastScanText.questionError(key) : nil }
+
+    private func errorLine(_ key: String) -> some View {
+        Text(FastScanText.questionError(key)).snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.gold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(Motion.appear(reduce: reduce))
+            .modifier(HapticOnAppear(.error))
+    }
+
+    private var statePicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(FastScanText.state).snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).accessibilityHidden(true)
+            Menu {
+                Picker(FastScanText.state, selection: $form.state) {
+                    ForEach(USStates.sorted, id: \.code) { Text($0.name).tag($0.code) }
+                }
+            } label: {
+                HStack {
+                    Text(USStates.names[form.state] ?? " ").snapFont().foregroundStyle(Palette.ink)
+                    Spacer()
+                    ChevronGlyph().stroke(Palette.gold, style: .icon).frame(width: 20, height: 20)
+                }
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(RoundedRectangle(cornerRadius: Radius.input).fill(Palette.glass))
+                .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(err("state") == nil ? Palette.rule : Palette.gold))
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(FastScanText.state)
+            .accessibilityValue(USStates.names[form.state] ?? "")
+            .accessibilityHint(err("state") ?? "")
+            if err("state") != nil { errorLine("state") }
+        }
+    }
+
+    private func choiceGroup(_ legend: String, error: String?, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(legend).snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+            content()
+            if let error { Text(error).snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.gold).transition(Motion.appear(reduce: reduce)).modifier(HapticOnAppear(.error)) }
+        }
+    }
+
+    /// The line for a wrong answer, next to its question; VoiceOver reads the question with it, and the page scrolls to it.
+    private func show(_ key: String, _ scroll: ScrollViewProxy) {
+        let key = FastScanText.questionErrors[key] == nil ? "answers" : key
+        errorKey = key
+        withAnimation(Motion.animation(Motion.settle, reduce: reduce)) { scroll.scrollTo(key, anchor: .top) }
+        let label = ["household": FastScanText.household, "income": FastScanText.income, "state": FastScanText.state,
+                     "insurance": FastScanText.insurance, "balance": FastScanText.balance][key]
+        AccessibilityNotification.Announcement([label, FastScanText.questionError(key)].compactMap { $0 }.joined(separator: ". ")).post()
+    }
+
+    private func proceed(_ scroll: ScrollViewProxy) {
+        if let key = form.problem() { show(key, scroll); return }
+        errorKey = nil
+        app.scanDrafts[q.id] = form
+        if form.federal {
+            runner.run(app, caseId: q.id, { try await app.api.runScan(q.id, form) }) { show($0, scroll) }
+        } else {
+            app.open("/case/\(q.id)/ready")
+        }
+    }
+}
+
+/// A choice drawn as a pill: the whole pill is the 56pt target, a chosen one fills (the questions' radios and boxes).
+struct ChoicePill: View {
+    let label: String
+    let selected: Bool
+    let round: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                ZStack {
+                    if round {
+                        Circle().strokeBorder(selected ? Palette.gold : Palette.ink2, lineWidth: 1.5)
+                        if selected { Circle().fill(Palette.gold).padding(5) }
+                    } else {
+                        RoundedRectangle(cornerRadius: 4).strokeBorder(selected ? Palette.gold : Palette.ink2, lineWidth: 1.5)
+                        if selected {
+                            RoundedRectangle(cornerRadius: 4).fill(Palette.gold)
+                            CheckGlyph().stroke(.white, style: .icon).padding(2)
+                        }
+                    }
+                }
+                .frame(width: 20, height: 20)
+                Text(label).snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
+                if !round { Spacer(minLength: 0) }
+            }
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            .frame(minHeight: 56)
+            .background(Group {
+                if round { Capsule().fill(selected ? Palette.accentSoft : Palette.glass) } else { RoundedRectangle(cornerRadius: Radius.card).fill(selected ? Palette.accentSoft : Palette.glass) }
+            })
+            .overlay(Group {
+                if round { Capsule().strokeBorder(selected ? Palette.gold : Palette.rule) } else { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(selected ? Palette.gold : Palette.rule) }
+            })
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PlainPress())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+}
+
+/// Lays its children in rows, wrapping as the web's flex-wrap does (the insurance pills).
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(proposal.width ?? .infinity, subviews)
+        let width = rows.map { $0.width }.max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(bounds.width, subviews) {
+            var x = bounds.minX
+            for i in row.items {
+                let size = subviews[i].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height))
+                x += min(size.width, bounds.width) + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(items: [Int], width: CGFloat, height: CGFloat)] {
+        var rows: [(items: [Int], width: CGFloat, height: CGFloat)] = []
+        for (i, v) in subviews.enumerated() {
+            let size = v.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            let w = min(size.width, width)
+            if let last = rows.last, last.width + spacing + w <= width {
+                rows[rows.count - 1] = (last.items + [i], last.width + spacing + w, max(last.height, size.height))
+            } else {
+                rows.append(([i], w, size.height))
+            }
+        }
+        return rows
+    }
+}
+
+// MARK: 4a Before running (free form), then 5a while it runs
+
+/// Mock 4a in its free form: "Free", without "Your first scan is free." (PR 5's). The answers are the ones typed (kept in
+/// memory), else the ones the case keeps; with neither, the questions, as the web's readyScreen redirects. "Run Fast Scan"
+/// sends them with the scan; while it runs the screen is 5a in its free form, without "Paid $0.99.".
+struct ReadyView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let q: QuestionsScreen
+    @State private var runner = ScanRunner()
+
+    var body: some View {
+        Group {
+            if let form = app.scanDrafts[q.id] ?? Self.kept(q) {
+                if runner.pending {
+                    RunningView(hospitalName: q.hospitalName, code: q.code).transition(Motion.appear(reduce: reduce))
+                } else {
+                    ready(form)
+                }
+            } else {
+                Color.clear.onAppear { app.open("/case/\(q.id)/questions", replace: true) }
+            }
+        }
+        .animation(Motion.animation(Motion.settle, reduce: reduce, fade: true), value: runner.pending)
+    }
+
+    /// The answers the case keeps, when it has them all (the server keeps them with each scan).
+    nonisolated static func kept(_ q: QuestionsScreen) -> ScanForm? {
+        guard let state = q.homeState, let insurance = q.insurance, !q.income.isEmpty else { return nil }
+        return ScanForm(household: q.household, income: q.income, state: state, insurance: insurance, programs: Set(q.programs.isEmpty ? ["none"] : q.programs), balance: q.balance)
+    }
+
+    private func ready(_ form: ScanForm) -> some View {
+        Shell {
+            pad {
+                FlowRow(step: 2)
+                Text(FastScanText.readyTitle).h1().padding(.vertical, 4)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(FastScanText.readyProduct).h2()
+                    Spacer()
+                    Text(FastScanText.readyFree).snapFont(.display, .xl, weight: 500).foregroundStyle(Palette.gold)
+                }
+                .padding(.horizontal, 20).padding(.vertical, 16)
+                .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+                .accessibilityElement(children: .combine)
+                Text(FastScanText.readyBody(q.hospitalName)).snapFont(.body, .lg)
+                status(runner.message)
+                TalkToPerson(code: q.code)
+            }
+        } bar: {
+            ActionBar {
+                Button(FastScanText.readyRun) { run(form) }.buttonStyle(.primary).disabled(runner.pending)
+                Button(FastScanText.readyChange) { app.open("/case/\(q.id)/questions") }.buttonStyle(.textAction)
+            }
+        }
+    }
+
+    private func run(_ form: ScanForm) {
+        runner.run(app, caseId: q.id, { try await app.api.runScan(q.id, form) }) { key in
+            // a wrong answer goes back to the questions, where its line shows with what was typed
+            app.scanRejections[q.id] = key
+            let below = app.path.dropLast().last
+            if case .caseScreen(let id, "questions", _) = below, id == q.id { app.back() } else { app.open("/case/\(q.id)/questions", replace: true) }
+        }
+    }
+}
+
+/// Mock 5a in its free form: "We're On It" and the progress feed while the scan runs. The rows light in turn while the
+/// answer is on its way (650 ms each, as the web's); under Reduce Motion they change without moving.
+struct RunningView: View {
+    let hospitalName: String
+    let code: String
+    @State private var active = 0
+    @AccessibilityFocusState private var headingFocused: Bool
+
+    var body: some View {
+        let titles = [FastScanText.runningReading(hospitalName), FastScanText.runningIncome, FastScanText.runningWriting]
+        Shell {
+            pad {
+                FlowRow(step: 3)
+                Text(FastScanText.runningTitle).h1().padding(.vertical, 4).accessibilityFocused($headingFocused)
+                VStack(spacing: 8) {
+                    ForEach(Array(titles.enumerated()), id: \.offset) { i, title in
+                        StepRow(step: Step(key: String(i), title: title, status: i < active ? .done : i == active ? .active : .waiting, summary: ""))
+                            .modifier(RiseOnce(index: i))
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                Text(FastScanText.runningNote).small()
+                TalkToPerson(code: code)
+            }
+        }
+        .task {
+            headingFocused = true
+            while active < titles.count - 1 {
+                try? await Task.sleep(for: .milliseconds(650))
+                if Task.isCancelled { return }
+                active += 1
+                AccessibilityNotification.Announcement(titles[active]).post()
+            }
+        }
+    }
+}
+
+// MARK: 6a to 6g
+
+/// The stored answer (mocks 6a to 6g), drawn from its key, reasons, foot and blanks. 6a and 6b end with the no-offer bar,
+/// "Done for now"; "See Case review" stays hidden, and no answer offers Case review (A9). 6f offers another hospital, or
+/// when Waive did not answer, the same scan again. 6d is not built: an answer that needs more goes back to the questions.
+struct ScanAnswerView: View {
+    @Environment(AppModel.self) private var app
+    let s: ScanScreen
+    let reload: () async -> Void
+
+    var body: some View {
+        if s.answer.key == "more" {
+            Color.clear.onAppear { app.open("/case/\(s.id)/questions", replace: true) }
+        } else if let lines = try? FastScanLines.lines(s.answer, hospital: s.hospitalName, blanks: s.blanks) {
+            Shell {
+                pad {
+                    FlowRow(step: 3)
+                    FastScanAnswerView(lines: lines, hospitalName: s.hospitalName, quotes: s.quotes)
+                        .modifier(HapticOnAppear(["likely", "possible", "qmb"].contains(s.answer.key) ? .success : .impact(weight: .light)))
+                    TalkToPerson(code: s.code)
+                }
+            } bar: {
+                ActionBar {
+                    ForEach(Self.actions(s.answer.key, caseId: s.id), id: \.label) { a in
+                        Button(a.label) { a.path == "/" ? app.goHome() : app.open(a.path) }
+                            .buttonStyle(a.primary ? .primary : .textAction)
+                    }
+                }
+            }
+        } else {
+            // a key or blank the app has no approved words for: never a line with a hole in it
+            ErrorView(error: .failed) { await reload() }
+        }
+    }
+
+    struct BarAction: Equatable {
+        let label: String
+        let path: String
+        let primary: Bool
+    }
+
+    /// The bar's buttons and where each leads, as the web's scan page: links, nothing posted. Never Case review (A9).
+    nonisolated static func actions(_ key: String, caseId: String) -> [BarAction] {
+        switch key {
+        case "unreachable": [BarAction(label: FastScanText.tryAgain, path: "/case/\(caseId)/ready", primary: true), BarAction(label: FastScanText.pickAnother, path: "/scan", primary: false)]
+        case "cant": [BarAction(label: FastScanText.pickAnother, path: "/scan", primary: true), BarAction(label: FastScanText.doneForNow, path: "/", primary: false)]
+        default: [BarAction(label: FastScanText.doneForNow, path: "/", primary: true)]
+        }
+    }
+}
+
+/// One Fast Scan answer's words: the title (read first by VoiceOver), the answer one paragraph per reason, then what it
+/// rests on: the policy's quoted words and the policy named, or for 6g the law. It arrives on the reveal spring.
+struct FastScanAnswerView: View {
+    let lines: FastScanLines
+    let hospitalName: String
+    let quotes: [String]
+    @AccessibilityFocusState private var titleFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(lines.title).h1().padding(.vertical, 4).accessibilityFocused($titleFocused)
+            ForEach(Array(lines.paragraphs.enumerated()), id: \.offset) { _, p in
+                Text(p.joined(separator: " ")).snapFont(.body, .lg).fixedSize(horizontal: false, vertical: true)
+            }
+            if let action = lines.action { Text(action).snapFont(.body, .md, weight: 500) }
+            if let foot = lines.foot { Text(foot).snapFont().foregroundStyle(Palette.muted) }
+            if lines.fromPolicy && !quotes.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(quotes, id: \.self) { Text("\u{201C}\($0)\u{201D}").snapFont(.body, .md, weight: 500) }
+                    Text(FastScanText.quoteCaption(hospitalName)).small()
+                }
+                .padding(.horizontal, 20).padding(.vertical, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.accentSoft))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.accent.opacity(0.4)))
+            }
+            if lines.fromPolicy {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(FastScanText.restsOn).h2()
+                    Text(FastScanText.policy(hospitalName)).snapFont(.body, .md, weight: 500)
+                    Text(FastScanText.notAGuarantee).small()
+                }
+                .padding(.horizontal, 20).padding(.vertical, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+            }
+            if let law = lines.law {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(law.citation).snapFont(.body, .md, weight: 500)
+                    Text(law.label).small()
+                }
+                .padding(.horizontal, 20).padding(.vertical, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+                Text(law.next).snapFont(.body, .lg)
+                Text(FastScanText.notAGuarantee).small()
+            }
+        }
+        .modifier(RiseOnce(spring: Motion.reveal))
+        .onAppear { titleFocused = true }
+    }
+}
+
+/// The picker's search mark (the web's magnifier).
+struct SearchGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        let s = r.width / 24
+        return Path { p in
+            p.addEllipse(in: CGRect(x: r.minX + 4 * s, y: r.minY + 4 * s, width: 14 * s, height: 14 * s))
+            p.move(to: CGPoint(x: r.minX + 20 * s, y: r.minY + 20 * s))
+            p.addLine(to: CGPoint(x: r.minX + 16.5 * s, y: r.minY + 16.5 * s))
         }
     }
 }

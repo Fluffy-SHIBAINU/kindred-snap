@@ -24,6 +24,7 @@ struct HomeView: View {
             let home = try await app.api.home()
             app.signedIn = home.signedIn
             app.demoOnly = home.demoOnly
+            app.fastScan = home.fastScan == true
             state = .loaded(home)
         } catch let e as APIError {
             state = .failed(e)
@@ -55,7 +56,11 @@ struct HomeView: View {
                         Text("Photograph the bill and Medicare notice; it finds the gap and drafts the letter.").snapFont(.body, .lg)
                         Text("Every finding shows the bill line it rests on, and the hospital's own assistance policy is quoted, not summarised.").snapFont().foregroundStyle(Palette.ink2)
                         VStack(spacing: 10) {
-                            Button { app.open("/snap") } label: { Busy(label: "Snap a bill", icon: AnyView(CameraIcon(size: 22))) }.buttonStyle(.primary)
+                            // Fast Scan on: the primary action leads to the hospital picker (W28); off, Home is as it was
+                            switch HomeEntry(fastScan: home.fastScan) {
+                            case .fastScan: Button(FastScanText.homeEntry) { app.open(HomeEntry.fastScan.path) }.buttonStyle(.primary)
+                            case .snap: Button { app.open(HomeEntry.snap.path) } label: { Busy(label: "Snap a bill", icon: AnyView(CameraIcon(size: 22))) }.buttonStyle(.primary)
+                            }
                             Button { seeACase() } label: { Text("See a case") }
                                 .buttonStyle(.secondary)
                                 .disabled(runner.pending != nil)
@@ -133,6 +138,13 @@ struct HomeView: View {
             runner.message = e == .offline ? Copy.offline : Copy.failed
         } catch { runner.message = Copy.failed }
     }
+}
+
+/// Home's primary action, by the server's switch, as src/app/page.tsx: Fast Scan's picker when on, "Snap a bill" otherwise.
+enum HomeEntry: Equatable {
+    case fastScan, snap
+    init(fastScan: Bool?) { self = fastScan == true ? .fastScan : .snap }
+    var path: String { self == .fastScan ? "/scan" : "/snap" }
 }
 
 /// The landing hero's static picture of the result screen (ResultPreview.tsx). It draws no buttons.
