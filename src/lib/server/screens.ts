@@ -265,7 +265,7 @@ function fastScanOrNotFound(): void {
 /** Mock 2, the hospital picker: the hospital file searched by name or city (`q`). Signed out: sign-in. */
 export async function pickerScreen(sp: SearchParams = {}) {
   fastScanOrNotFound();
-  await requireViewer("/");
+  await requireViewer("/scan"); // Home's W28 entry, signed out: sign in and come back to the picker
   const query = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
   return { screen: "picker" as const, query, hospitals: searchHospitals(query) };
 }

@@ -11,7 +11,7 @@ import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
 import { fastScanPagesOn, readAnswers, runScan, startScan, type ScanAnswers } from "@/lib/server/scan";
 import { saveAnswers } from "@/app/(caregiver)/scan/actions";
 import { ownCases } from "@/lib/server/access";
-import { caseTile } from "@/lib/server/screens";
+import { caseTile, pickerScreen } from "@/lib/server/screens";
 import type { Case } from "@/lib/types";
 
 /**
@@ -462,6 +462,13 @@ describe("the web pages' switch (3b)", () => {
     expect(fastScanPagesOn({ FAST_SCAN: "on", PAYMENTS_SCAN: "off" })).toBe(true);
     for (const env of [{}, { FAST_SCAN: "" }, { FAST_SCAN: "ON" }, { FAST_SCAN: "1" }, { FAST_SCAN: "on", PAYMENTS_SCAN: "test" }, { FAST_SCAN: "on", PAYMENTS_SCAN: "live" }])
       expect(fastScanPagesOn(env as NodeJS.ProcessEnv)).toBe(false);
+  });
+  it("signed out, the picker sends to sign-in and back to the picker (Home's W28 entry); off, it is 404 first", async () => {
+    as(null);
+    const digest = async () => String((await pickerScreen().then(() => null, (e: { digest?: string }) => e))?.digest ?? "");
+    expect(await digest()).toContain("/sign-in?next=%2Fscan;");
+    process.env.FAST_SCAN = "off";
+    expect(await digest()).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
   });
 });
 

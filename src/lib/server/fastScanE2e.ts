@@ -7,9 +7,9 @@ import type { Case } from "@/lib/types";
 /**
  * Local Playwright only: FAST_SCAN_E2E=1 on the 3104 `next dev` server (playwright.config.ts) gives Fast Scan fictional
  * hospitals, a cleared list naming them and a fake Waive serving synthetic sheets, so every screen can be clicked
- * through. A production build (every deployment, previews included) ignores the variable, as it ignores
- * the stand-in session (kindred-auth.ts); tests/fastScanE2e.test.ts holds both rules. The real cleared list (src/lib/cleared.ts) is not
- * touched: these entries exist only inside this seam. No real hospital, policy or person appears here.
+ * through. A production build (every deployment, previews included) ignores the variable, as it ignores the stand-in
+ * session (kindred-auth.ts); tests/fastScanE2e.test.ts holds both rules. The real cleared list (src/lib/cleared.ts) is
+ * not touched: these entries exist only inside this seam. No real hospital, policy or person appears here.
  */
 
 type Env = Record<string, string | undefined>;
@@ -30,6 +30,7 @@ export const E2E_HOSPITALS = {
   stonebrook: { ccn: "990004", name: "Stonebrook Valley Hospital", city: "Fresno", state: "CA" },
   millbrook: { ccn: "990005", name: "Millbrook Bay Hospital", city: "Portland", state: "ME" },
   cedar: { ccn: "990006", name: "Cedar Hollow Hospital", city: "Testville", state: "WA" },
+  harbor: { ccn: "990007", name: "Harbor Point Hospital", city: "Testville", state: "WA" },
 } satisfies Record<string, Hospital>;
 
 const H = E2E_HOSPITALS;
@@ -43,8 +44,20 @@ function sheet(h: Hospital, version: number, eligibility: Record<string, unknown
 
 const cite = (value: unknown, quote?: string) => ({ value, ...(quote ? { quote } : {}) });
 
+/**
+ * Harbor Point: Waive serves its sheet at the pick and is unreachable at the scan, then again in turn, so 6f after the
+ * questions (Try again, Pick another hospital) can be clicked: one pick and one run per pass of the spec.
+ */
+class SeamWaive extends FakeWaive {
+  private harborReads = 0;
+  override async fetchSheet(ccn: string) {
+    if (ccn === E2E_HOSPITALS.harbor.ccn && this.harborReads++ % 2 === 1) return { ok: false as const, reason: "unreachable" as const };
+    return super.fetchSheet(ccn);
+  }
+}
+
 function build(): FastScanE2e {
-  const waive = new FakeWaive({
+  const waive = new SeamWaive({
     // 6a (235%: the 75% tier), 6c above every level (451%) and by residency, and 6g
     [H.riverbend.ccn]: sheet(H.riverbend, 3, {
       free_care_max_fpl: cite("200", "Households with income at or below 200% of the federal poverty guideline receive a 100% discount on hospital charges."),
@@ -80,6 +93,7 @@ function build(): FastScanE2e {
       free_care_max_fpl: cite("150", "Free care up to 150% of the federal poverty guideline."),
       discount_tiers: cite([{ min_fpl_exclusive: "200", max_fpl_inclusive: "300", discount_percent: 40 }], "40% off from 201% to 300%."),
     }),
+    [H.harbor.ccn]: sheet(H.harbor, 1, { free_care_max_fpl: cite("200", "Free care up to 200% of the federal poverty guideline.") }),
   });
   return {
     hospitals: Object.values(H),
@@ -90,6 +104,7 @@ function build(): FastScanE2e {
       { ccn: H.stonebrook.ccn, version: 1 },
       { ccn: H.millbrook.ccn, version: 1 },
       { ccn: H.cedar.ccn, version: 1 },
+      { ccn: H.harbor.ccn, version: 1 },
     ],
     waive,
     seed: async (store) => {

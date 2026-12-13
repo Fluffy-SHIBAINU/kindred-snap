@@ -3,7 +3,7 @@
 // redirect, the picker by keyboard alone, and Reduce Motion; axe on each screen. With SNAP_SHOTS_DIR set, each screen is
 // saved at 390 and 1280 wide for review (never committed).
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -35,6 +35,14 @@ async function check(page: Page, name: string) {
     await page.screenshot({ path: join(SHOTS, `${name}-${width}.png`) });
   }
   await page.setViewportSize(size);
+}
+
+/** Every target at least 44px tall and wide (DESIGN.md §9; WCAG 2.5.8 asks 24). */
+async function big(...targets: Locator[]) {
+  for (const t of targets) {
+    const box = (await t.boundingBox())!;
+    expect(Math.min(box.height, box.width), await t.textContent()).toBeGreaterThanOrEqual(44);
+  }
 }
 
 async function search(page: Page, text: string) {
@@ -117,6 +125,7 @@ test("refusal at the picker: not cleared ('not one yet'), and back to the search
   await expect(page.getByText("Snap answers only from hospital policies we have read and checked. Juniper Ridge Medical Center is not one yet.")).toBeVisible();
   await expect(page.getByText("Nothing was charged.")).toBeVisible();
   await expect(page).toHaveURL(/\/scan(\?|$)/); // no case was started
+  await big(page.getByRole("button", { name: "Pick another hospital" }), page.getByRole("link", { name: "Done for now" }));
   await check(page, "05-picker-refusal-not-cleared");
   await page.getByRole("button", { name: "Pick another hospital" }).click();
   await expect(page.getByRole("searchbox", { name: "Search by hospital name or city" })).toBeFocused();
@@ -141,6 +150,10 @@ test("refusal at the picker: Waive can't be reached (W19, W20), with Try again",
 test("the questions, and each error line next to its question (W30 to W35)", async ({ page }) => {
   await pick(page, "Riverbend Community Hospital");
   await page.waitForURL(/\/questions$/);
+  await big(
+    ...["Yes", "No", "Not sure"].map((n) => page.locator("label").filter({ has: page.getByRole("radio", { name: n, exact: true }) })),
+    ...["Medicaid", "None of these"].map((n) => page.locator("label").filter({ has: page.getByRole("checkbox", { name: n }) })),
+  );
   await check(page, "08-questions");
 
   const cases: Array<[string, Answers, string, string | null]> = [
@@ -254,6 +267,16 @@ test("6e: the policy says nothing about incomes in between (W16)", async ({ page
   await expect(page.getByText(/Cedar Hollow Hospital’s policy lists help up to 150% and above 200%\. It says nothing about incomes in between\./)).toBeVisible();
   await expect(page.getByText("The policy doesn’t say. Ask the hospital’s financial counselling office.")).toBeVisible();
   await check(page, "17-6e-silent");
+});
+
+test("6f after the questions: Waive can't be reached at the scan, with Try again back to 4a", async ({ page }) => {
+  await scanTo(page, "Harbor Point Hospital", ok);
+  await expect(page.getByRole("heading", { level: 1, name: "We Can’t Check This Hospital Right Now" })).toBeVisible();
+  await expect(page.getByText("Snap could not read Harbor Point Hospital’s policy just now. Try again in a few minutes.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pick another hospital" })).toHaveAttribute("href", "/scan");
+  await check(page, "17b-6f-unreachable-after-questions");
+  await page.getByRole("link", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ready to Check" })).toBeVisible();
 });
 
 for (const [program, title, label, name] of [
