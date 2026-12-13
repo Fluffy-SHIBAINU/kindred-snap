@@ -13,10 +13,14 @@ import { NAME_MAX } from "@/lib/server/accounts";
 import { daysLeft, daysLeftText, firstName, hrefFor, shortDate } from "@/lib/server/cases";
 import { fastScanOn } from "@/lib/server/flags";
 import { getServerStore } from "@/lib/server/store";
+import { getPayments } from "@/lib/adapters/payments";
+import type { Store } from "@/lib/adapters/store/types";
+import { markPaid } from "@/lib/server/payments";
+import { beforeRun, runScan, settleScan } from "@/lib/server/scan";
 import { parseWalkHints, walkSuffix } from "@/lib/server/walk";
 import { stateName } from "@/lib/states";
 import { formatDate } from "@/lib/templates/facts";
-import type { Case } from "@/lib/types";
+import type { Case, Purchase } from "@/lib/types";
 
 /**
  * What each caregiver screen shows, read once here for both the web page and the iPhone app's JSON (/api/v1). A loader
@@ -270,12 +274,29 @@ export async function pickerScreen(sp: SearchParams = {}) {
   return { screen: "picker" as const, query, hospitals: searchHospitals(query) };
 }
 
-/** Mock 3, the questions. Open while the case has no answer, and again from an answer ("Change my answers"). */
+/** The newest Fast Scan the account bought for this case, or null. */
+async function scanPurchaseFor(store: Store, c: Case): Promise<Purchase | null> {
+  const rows = (await store.purchases.forAccount(c.ownerId)).filter((p) => p.kind === "fast_scan" && p.source === "stripe" && p.intendedCaseId === c.id);
+  return rows.at(-1) ?? null;
+}
+
+/** A case with no answer yet and a paid scan bought for it, never run (the person paid and did not come back): its pay screen runs it. */
+async function toPaidScan(store: Store, c: Case): Promise<void> {
+  if (c.state !== "created") return;
+  const p = await scanPurchaseFor(store, c);
+  if (p?.status === "paid" && !p.caseId && !p.usedAt) redirect(`/case/${c.id}/pay`);
+}
+
+/**
+ * Mock 3, the questions. Open while the case has no answer, and again from an answer ("Change my answers"). `before` is
+ * the key of the "before running" form the next scan shows (scan.ts beforeRun); the iPhone app's 4a reads it here.
+ */
 export async function questionsScreen(id: string, sp: SearchParams) {
   fastScanOrNotFound();
-  const { c } = await caseAccess(id);
+  const { store, c, canWrite } = await caseAccess(id);
   if (!isScanCase(c)) notFound();
   if (c.state !== "created" && c.state !== "scanned") redirect(hrefFor(c));
+  if (canWrite) await toPaidScan(store, c);
   const error = typeof sp.error === "string" ? sp.error : null;
   const i = c.income;
   return {
@@ -292,6 +313,7 @@ export async function questionsScreen(id: string, sp: SearchParams) {
     // the key names the field the line belongs to; an unknown key is "answers" (W35)
     errorKey: error ? (error in QUESTION_ERRORS ? error : "answers") : null,
     error: error ? (QUESTION_ERRORS[error] ?? QUESTION_ERRORS.answers) : null,
+    before: await beforeRun(store, c),
   };
 }
 
@@ -301,15 +323,20 @@ export async function questionsScreen(id: string, sp: SearchParams) {
  */
 export async function readyScreen(id: string) {
   fastScanOrNotFound();
-  const { c } = await caseAccess(id);
+  const { store, c, canWrite } = await caseAccess(id);
   if (!isScanCase(c)) notFound();
   const i = c.income;
   if ((c.state !== "created" && c.state !== "scanned") || !i?.homeState || !i.insurance) redirect(`/case/${id}/questions`);
+  if (canWrite) await toPaidScan(store, c);
+  const before = await beforeRun(store, c);
+  // a refunded or disputed scan allows no re-run (plan §2.2): the stored answer stays where it is
+  if (before === "no_rerun") redirect(`/case/${id}/scan`);
   return {
     screen: "ready" as const,
     id,
     code: c.code,
     hospitalName: c.hospitalName,
+    before,
     answers: {
       income: String(i.annualCents / 100),
       household: String(i.householdSize),
@@ -327,10 +354,12 @@ export async function readyScreen(id: string) {
  */
 export async function scanScreen(id: string) {
   fastScanOrNotFound();
-  const { c } = await caseAccess(id);
+  const { store, c, canWrite } = await caseAccess(id);
   if (!isScanCase(c)) notFound();
   const stored = c.eligibility?.scan;
   if (c.state !== "scanned" || !stored) redirect(hrefFor(c));
+  // a scan the run left claimed and unused (the database failed after the answer was stored) is settled here
+  if (canWrite) await settleScan(store, c);
   const f = stored.finding;
   return {
     screen: "scan" as const,
@@ -431,4 +460,51 @@ export async function resumeScreen(sp: SearchParams = {}) {
   const viewer = await requireViewer("/resume");
   const cases = await ownCases(await getServerStore(), viewer);
   return { screen: "resume" as const, notFound: sp.notfound != null, cases: cases.map(caseTile) };
+}
+
+/**
+ * The payment return of a Fast Scan, by case (the payments mocks' 5a, 5b and 5c), for the web (after /pay/return) and
+ * the iPhone app (after `kindredsnap://paid`, plan §1.6). Owner only. It reads the newest scan bought for the case:
+ * - pending: Stripe's own record is read and the webhook's mark-paid move runs (whichever comes first wins). Stripe
+ *   done but the payment not confirmed yet, or Stripe unreadable: "5c", and the page asks again by itself. Stripe's page
+ *   left without paying (the session still open) or expired: "5b", nothing was charged;
+ * - paid: "5a". A case with no answer yet runs its scan now from the answers it keeps, once (a case already answered
+ *   runs nothing), and `next` is its answer;
+ * - nothing bought, refunded or disputed: the case's own screen.
+ */
+export async function payScreen(id: string) {
+  fastScanOrNotFound();
+  const { store, c } = await caseAccess(id, {}, { write: true });
+  if (!isScanCase(c)) notFound();
+  let p = await scanPurchaseFor(store, c);
+  if (!p) redirect(hrefFor(c));
+  let session: string | null = null;
+  if (p.status === "pending" && p.stripeCheckoutSessionId) {
+    try {
+      const view = await getPayments().getSession(p.stripeCheckoutSessionId);
+      if (view && view.purchaseId === p.id) {
+        await markPaid(store.purchases, view, new Date().toISOString());
+        session = view.status;
+      }
+    } catch (e) {
+      console.error("pay screen: Stripe session not read:", (e as Error).message);
+      session = "unread";
+    }
+    p = (await store.purchases.get(p.id))!;
+  }
+  const base = { screen: "pay" as const, id, code: c.code, hospitalName: c.hospitalName, kind: "fast_scan" as const, amountCents: p.amountCents ?? null };
+  if (p.status === "pending") return { ...base, step: session === "complete" || session === "unread" ? ("5c" as const) : ("5b" as const), next: null };
+  if (p.status === "expired") return { ...base, step: "5b" as const, next: null };
+  if (p.status !== "paid") redirect(hrefFor(c));
+  let now = c;
+  const i = c.income;
+  if (c.state === "created") {
+    if (!i?.homeState || !i.insurance) redirect(`/case/${id}/questions`);
+    const answers = { householdSize: i.householdSize, annualCents: i.annualCents, homeState: i.homeState, insurance: i.insurance, programs: i.programs ?? [], balanceCents: c.balanceCents ?? null };
+    const r = await runScan(store, c, answers);
+    // payment_needed: the paid scan went to another case at the same moment; the case's own screen says what is next
+    if (!r.ok) redirect(hrefFor(c));
+    now = r.c;
+  }
+  return { ...base, step: "5a" as const, next: now.state === "scanned" ? `/case/${id}/scan` : hrefFor(now) };
 }

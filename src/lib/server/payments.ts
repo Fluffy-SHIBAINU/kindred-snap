@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import type Stripe from "stripe";
 import { BadSignature, getPayments, sessionView, verifyStripeEvent, type Payments, type SessionParams, type SessionView } from "@/lib/adapters/payments";
 import { PurchaseNotFound, type Purchases, type Store } from "@/lib/adapters/store/types";
+import { isScanCase } from "@/lib/case/route";
 import { DEMO_CASE_ID } from "@/lib/caseFlow";
 import { SNAP_ORIGIN } from "@/lib/signIn";
-import type { MoveResult, Purchase, PurchaseKind, PurchaseMove } from "@/lib/types";
+import type { Case, MoveResult, Purchase, PurchaseKind, PurchaseMove } from "@/lib/types";
 import { caseAccess, requireViewer } from "./access";
 import { json } from "./api";
 import { checkoutsPerHour, paymentMode } from "./paymentSwitch";
+import { beforeRun, canCheck } from "./scan";
 import { getServerStore } from "./store";
 import { isWalkId } from "./walk";
 
@@ -31,7 +33,9 @@ export function returnOrigin(requestUrl: string, env: Env): string {
  * hospital, the bill, the income, the answer or the case id. Stripe's own agree box is required; the terms it links are
  * a Stripe account setting. Promotion codes only on Case review.
  */
-export function checkoutParams(p: { purchaseId: string; kind: PurchaseKind; priceId: string; origin: string; nowMs: number }): SessionParams {
+export function checkoutParams(p: { purchaseId: string; kind: PurchaseKind; priceId: string; origin: string; nowMs: number; app?: boolean }): SessionParams {
+  // the iPhone app's marker: its return page hands back to the app (plan §1.6); nothing else in the request changes
+  const client = p.app ? "&client=app" : "";
   const params: SessionParams = {
     mode: "payment",
     line_items: [{ price: p.priceId, quantity: 1 }],
@@ -42,8 +46,8 @@ export function checkoutParams(p: { purchaseId: string; kind: PurchaseKind; pric
     payment_intent_data: { metadata: { purchase_id: p.purchaseId }, statement_descriptor_suffix: p.kind === "fast_scan" ? "SCAN" : "CASE" },
     expires_at: Math.floor(p.nowMs / 1000) + SESSION_SECONDS,
     consent_collection: { terms_of_service: "required" },
-    success_url: `${p.origin}/pay/return?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${p.origin}/pay/return?purchase=${encodeURIComponent(p.purchaseId)}`,
+    success_url: `${p.origin}/pay/return?session_id={CHECKOUT_SESSION_ID}${client}`,
+    cancel_url: `${p.origin}/pay/return?purchase=${encodeURIComponent(p.purchaseId)}${client}`,
   };
   if (p.kind === "case_review") params.allow_promotion_codes = true;
   return params;
@@ -52,9 +56,26 @@ export function checkoutParams(p: { purchaseId: string; kind: PurchaseKind; pric
 const paidReview = (p: Purchase, caseId: string) => p.kind === "case_review" && p.caseId === caseId && (p.status === "paid" || p.status === "disputed");
 
 /**
- * POST /api/v1/checkout (form: kind, caseId). Sign-in and case ownership first (practice and showcase cases are never
- * sold), then the kind's switch, then a Case review already paid for this case is refused before Stripe is called. An
- * open session for the same case and kind is reused. Each account may open PAYMENTS_CHECKOUTS_PER_HOUR checkouts an hour,
+ * Why a Fast Scan checkout is refused before Stripe is called, or null: a case that is not a Fast Scan case, one that
+ * already has an answer (a re-run is free), one with no kept answers, a Medicaid or QMB case (6g, never charged), an
+ * account that holds a usable scan (nothing is owed), and a hospital Snap cannot check now (A6).
+ */
+async function scanRefusal(store: Store, c: Case, env: Env): Promise<string | null> {
+  if (!isScanCase(c) || !c.hospitalCcn) return "not_a_scan_case";
+  if (c.state !== "created") return "already_answered";
+  const i = c.income;
+  if (!i?.homeState || !i.insurance) return "no_answers";
+  if (i.programs?.includes("medicaid") || i.programs?.includes("qmb")) return "not_charged";
+  if ((await beforeRun(store, c, { env })) !== "pay") return "not_needed";
+  if (!(await canCheck(c.hospitalCcn, { env }))) return "cant_check";
+  return null;
+}
+
+/**
+ * POST /api/v1/checkout (form: kind, caseId, and client=app from the iPhone app). Sign-in and case ownership first
+ * (practice and showcase cases are never sold), then the kind's switch, then a Case review already paid for this case,
+ * or a Fast Scan the case cannot be charged for (scanRefusal), is refused before Stripe is called. An open session for
+ * the same case, kind and client is reused. Each account may open PAYMENTS_CHECKOUTS_PER_HOUR checkouts an hour,
  * counted from the ledger: only rows with a session Stripe made count, so a try Stripe refused uses up nothing. Then the
  * pending row is written, the session created and its address answered; the page or the app goes there
  * itself.
@@ -74,6 +95,11 @@ export async function startCheckout(form: FormData, requestUrl: string, deps: Pa
   // only this mode's rows: a test-mode row never counts toward, or stands in for, a live one (plan §2.5)
   const mine = (await ledger.forAccount(viewer.id)).filter((p) => p.livemode === (mode.mode === "live"));
   if (kind === "case_review" && mine.some((p) => paidReview(p, caseId))) return json({ error: "already_paid" }, 409);
+  if (kind === "fast_scan") {
+    const refused = await scanRefusal(store, c, deps.env);
+    if (refused) return json({ error: refused }, 409);
+  }
+  const app = form.get("client") === "app";
 
   const payments = getPayments(deps.env);
   const nowMs = deps.now();
@@ -81,7 +107,8 @@ export async function startCheckout(form: FormData, requestUrl: string, deps: Pa
   for (const p of open.reverse()) {
     // a session Stripe cannot show right now is not reused; a new one is tried below
     const s = await payments.getSession(p.stripeCheckoutSessionId!).catch(() => null);
-    if (s?.status === "open" && s.url) return json({ url: s.url });
+    // a session made for the other client would send the person back to the wrong place
+    if (s?.status === "open" && s.url && (s.successUrl ?? "").endsWith("&client=app") === app) return json({ url: s.url });
   }
   // shortcut: count, then insert; two requests at the same moment can both pass the last free place. Make it one statement if that ever matters.
   // only sessions Stripe made count: a try Stripe refused (the 502 below, its row expired with no session) uses up nothing
@@ -92,7 +119,7 @@ export async function startCheckout(form: FormData, requestUrl: string, deps: Pa
   if ((await ledger.insertOnce(purchase)) !== "ok") return json({ error: "try_again" }, 409);
   let session: SessionView;
   try {
-    session = await payments.createSession(checkoutParams({ purchaseId: purchase.id, kind: purchase.kind, priceId: mode.priceId, origin: returnOrigin(requestUrl, deps.env), nowMs }));
+    session = await payments.createSession(checkoutParams({ purchaseId: purchase.id, kind: purchase.kind, priceId: mode.priceId, origin: returnOrigin(requestUrl, deps.env), nowMs, app }));
     if (!session.url) throw new Error("Stripe answered a session with no address");
   } catch (e) {
     console.error("checkout: Stripe session not created:", (e as Error).message);

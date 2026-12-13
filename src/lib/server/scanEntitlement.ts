@@ -19,6 +19,9 @@ export async function claimScanFor(ledger: Purchases, accountId: string, caseId:
   // "exists" when the account already has its free row of this mode, used or not: nothing is written then
   await ledger.insertOnce({ id: randomUUID(), accountId, kind: "fast_scan", source: "free", livemode, status: "paid", amountCents: 0, createdAt: at, paidAt: at });
   let got = await ledger.claimScan(accountId, caseId, livemode);
+  // A scan refunded or disputed before it was used is no use to the case: it goes back to the account (where nothing
+  // claims it again), so the case can take another.
+  if (got && got.status !== "paid" && !got.usedAt && (await ledger.releaseScan(got.id, caseId))) got = await ledger.claimScan(accountId, caseId, livemode);
   // The case holds an unused scan of the other mode (a test scan on a case now run in live, or the reverse): it goes
   // back to the account, and this mode's scan is claimed instead, so a test scan never stands in for a live one.
   if (got && got.livemode !== livemode && !got.usedAt && (await ledger.releaseScan(got.id, caseId))) got = await ledger.claimScan(accountId, caseId, livemode);
@@ -27,6 +30,40 @@ export async function claimScanFor(ledger: Purchases, accountId: string, caseId:
   // A used scan of any mode is a re-run on the case it paid for (an `open` row from before the switch included).
   if (got.livemode !== livemode && !got.usedAt) return { ok: false, error: "payment_needed" };
   return { ok: true, scan: got };
+}
+
+/**
+ * What claimScanFor would do for this case, read only (nothing is written): the key for the "before running" form.
+ * - "rerun": the case holds a used scan, so a re-run is free (no first-scan line: it would be untrue);
+ * - "no_rerun": the case's used scan was refunded or is disputed, so it allows no re-run (plan §2.2);
+ * - "free_first": the account's free scan of this mode is not used yet (also when it went back after a non-answer);
+ * - "paid_unused": the account holds an unused paid scan of this mode (one that went back after a non-answer);
+ * - "pay": nothing usable; the next scan is paid for.
+ * tests/purchases.contract.test.ts checks that each key says what the claim then does.
+ */
+export type ScanPeek = "rerun" | "no_rerun" | "free_first" | "paid_unused" | "pay";
+
+export async function peekScan(ledger: Purchases, accountId: string, caseId: string, livemode: boolean): Promise<ScanPeek> {
+  const scans = (await ledger.forAccount(accountId)).filter((p) => p.kind === "fast_scan");
+  const held = scans.find((p) => p.caseId === caseId);
+  if (held?.usedAt) return held.status === "paid" ? "rerun" : "no_rerun";
+  if (held && held.status === "paid" && held.livemode === livemode) return held.source === "free" ? "free_first" : "paid_unused";
+  const usable = (p: Purchase) => p.livemode === livemode && p.status === "paid" && !p.caseId && !p.usedAt;
+  const free = scans.find((p) => p.source === "free" && p.livemode === livemode);
+  if (!free || usable(free)) return "free_first";
+  return scans.some((p) => p.source !== "free" && usable(p)) ? "paid_unused" : "pay";
+}
+
+/**
+ * Settles a scan a stored answer left claimed and unused (the database failed between storing the answer and marking
+ * the scan): used when the answer uses a scan, else given back (A5). Run on the next visit to the answer.
+ */
+export async function settleHeldScan(ledger: Purchases, accountId: string, caseId: string, usesScan: boolean, at: string): Promise<void> {
+  for (const p of await ledger.forAccount(accountId)) {
+    if (p.kind !== "fast_scan" || p.caseId !== caseId || p.usedAt) continue;
+    if (usesScan) await ledger.useScan(p.id, caseId, at);
+    else await ledger.releaseScan(p.id, caseId);
+  }
 }
 
 /** A case being deleted gives back the scan it claimed and did not use (A13). A used scan stays used; nothing is refunded. */

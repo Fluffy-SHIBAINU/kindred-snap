@@ -78,10 +78,10 @@ describe("getViewer, as the pages call it", () => {
 describe("where the variable is set", () => {
   const servers = [config.webServer].flat().filter((s) => s != null);
 
-  it("only for the Playwright `next dev` servers on 127.0.0.1: 3102, and 3104 with Fast Scan on", () => {
+  it("only for the Playwright `next dev` servers on 127.0.0.1: 3102, 3104 with Fast Scan on, and 3106 with its pay step on", () => {
     const withIt = servers.filter((s) => s.env && "KINDRED_AUTH_BYPASS" in s.env);
-    expect(withIt.map((s) => s.command)).toEqual(["npx next dev -p 3102 -H 127.0.0.1", "npx next dev -p 3104 -H 127.0.0.1"]);
-    expect(withIt.map((s) => s.url)).toEqual(["http://127.0.0.1:3102", "http://127.0.0.1:3104"]);
+    expect(withIt.map((s) => s.command)).toEqual(["npx next dev -p 3102 -H 127.0.0.1", "npx next dev -p 3104 -H 127.0.0.1", "npx next dev -p 3106 -H 127.0.0.1"]);
+    expect(withIt.map((s) => s.url)).toEqual(["http://127.0.0.1:3102", "http://127.0.0.1:3104", "http://127.0.0.1:3106"]);
   });
 
   it("the production-build server does not get it", () => {

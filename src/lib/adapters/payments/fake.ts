@@ -24,6 +24,7 @@ export class FakePayments implements Payments {
     const view: SessionView = {
       id, url: `https://checkout.invalid/${id}`, status: "open", paymentStatus: "unpaid", purchaseId: params.client_reference_id ?? null,
       amountCents: null, currency: null, paymentIntentId: null, promo: null, expiresAt: new Date((params.expires_at ?? 0) * 1000).toISOString(), livemode: false,
+      successUrl: params.success_url ?? null,
     };
     this.sessions.set(id, view);
     return { ...view };

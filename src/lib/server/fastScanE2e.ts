@@ -1,3 +1,5 @@
+import { FakePayments } from "@/lib/adapters/payments/fake";
+import type { SessionParams, SessionView } from "@/lib/adapters/payments/types";
 import { FakeWaive, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
 import type { Store } from "@/lib/adapters/store/types";
 import type { ClearedEntry } from "@/lib/cleared";
@@ -14,7 +16,28 @@ import type { Case } from "@/lib/types";
 
 type Env = Record<string, string | undefined>;
 
-export type FastScanE2e = { hospitals: Hospital[]; cleared: ClearedEntry[]; waive: FakeWaive; seed: (store: Store) => Promise<void> };
+export type FastScanE2e = { hospitals: Hospital[]; cleared: ClearedEntry[]; waive: FakeWaive; payments: SeamPayments; seed: (store: Store) => Promise<void> };
+
+/**
+ * The pay step without Stripe (the 3106 server, PAYMENTS_SCAN=test with fake key strings): no payment page is drawn.
+ * A checkout goes straight to its return address, and the case's household size picks what "happened" there: 2 people,
+ * the person cancelled (5b); 3, Stripe finished but has not confirmed the payment (5c, for good); anyone else paid $0.99
+ * (5a). Nothing here reaches Stripe.
+ */
+export class SeamPayments extends FakePayments {
+  store: Store | null = null;
+  override async createSession(params: SessionParams): Promise<SessionView> {
+    const view = await super.createSession(params);
+    const p = this.store && params.client_reference_id ? await this.store.purchases.get(params.client_reference_id) : null;
+    const c = this.store && p?.intendedCaseId ? await this.store.cases.get(p.intendedCaseId) : null;
+    const size = c?.income?.householdSize;
+    const success = (params.success_url ?? "").replace("{CHECKOUT_SESSION_ID}", view.id);
+    if (size !== 2 && size !== 3) this.pay(view.id, 99);
+    const url = size === 2 ? (params.cancel_url ?? "") : success;
+    this.sessions.set(view.id, { ...this.sessions.get(view.id)!, url, ...(size === 3 ? { status: "complete" } : {}) });
+    return { ...this.sessions.get(view.id)! };
+  }
+}
 
 /** The stand-in session's account (bypassUser in src/lib/server/kindred-auth.ts). */
 const BYPASS_ACCOUNT = "kindred:bypass";
@@ -57,6 +80,7 @@ class SeamWaive extends FakeWaive {
 }
 
 function build(): FastScanE2e {
+  const payments = new SeamPayments();
   const waive = new SeamWaive({
     // 6a (235%: the 75% tier), 6c above every level (451%) and by residency, and 6g
     [H.riverbend.ccn]: sheet(H.riverbend, 3, {
@@ -107,7 +131,9 @@ function build(): FastScanE2e {
       { ccn: H.harbor.ccn, version: 1 },
     ],
     waive,
+    payments,
     seed: async (store) => {
+      payments.store = store;
       if (await store.cases.get(E2E_REAL_BILL_CASE)) return;
       const at = new Date().toISOString();
       const c: Case = {
@@ -128,10 +154,12 @@ function build(): FastScanE2e {
   };
 }
 
-let seam: FastScanE2e | null = null;
+// one seam per server process: `next dev` loads route handlers and pages as separate module graphs, and the fake
+// payments' sessions must be the same in both (as the store is, on globalThis)
+const holder = globalThis as typeof globalThis & { __snapFastScanE2e?: FastScanE2e };
 
 /** The seam, or null: always null in a production build, and unless FAST_SCAN_E2E is exactly "1". */
 export function fastScanE2e(env: Env = process.env): FastScanE2e | null {
   if (env.NODE_ENV === "production" || env.FAST_SCAN_E2E !== "1") return null;
-  return (seam ??= build());
+  return (holder.__snapFastScanE2e ??= build());
 }
