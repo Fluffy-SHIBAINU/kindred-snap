@@ -8,7 +8,7 @@ import type { Case } from "@/lib/types";
  * Local Playwright only: FAST_SCAN_E2E=1 on the 3104 `next dev` server (playwright.config.ts) gives Fast Scan fictional
  * hospitals, a cleared list naming them and a fake Waive serving synthetic sheets, so every screen can be clicked
  * through. A production build (every deployment, previews included) ignores the variable, as it ignores
- * KINDRED_AUTH_BYPASS; tests/fastScanE2e.test.ts holds both rules. The real cleared list (src/lib/cleared.ts) is not
+ * the stand-in session (kindred-auth.ts); tests/fastScanE2e.test.ts holds both rules. The real cleared list (src/lib/cleared.ts) is not
  * touched: these entries exist only inside this seam. No real hospital, policy or person appears here.
  */
 
