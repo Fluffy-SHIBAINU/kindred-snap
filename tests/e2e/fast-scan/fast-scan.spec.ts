@@ -45,6 +45,12 @@ async function big(...targets: Locator[]) {
   }
 }
 
+/** The answer's body: one paragraph per entry since review round 1, read in order and joined with spaces. */
+async function body(page: Page) {
+  await expect(page.locator("[data-reveal] > p.text-lg").first()).toBeVisible();
+  return (await page.locator("[data-reveal] > p.text-lg").allTextContents()).join(" ");
+}
+
 async function search(page: Page, text: string) {
   await page.getByRole("searchbox", { name: "Search by hospital name or city" }).fill(text);
 }
@@ -122,7 +128,7 @@ test("refusal at the picker: not cleared ('not one yet'), and back to the search
   await pick(page, "Juniper Ridge Medical Center");
   const title = page.getByRole("heading", { level: 1, name: "We Can’t Check This Hospital Yet" });
   await expect(title).toBeFocused();
-  await expect(page.getByText("Snap answers only from hospital policies we have read and checked. Juniper Ridge Medical Center is not one yet.")).toBeVisible();
+  expect(await body(page)).toContain("Snap answers only from hospital policies we have read and checked. Juniper Ridge Medical Center is not one yet.");
   await expect(page.getByText("Nothing was charged.")).toBeVisible();
   await expect(page).toHaveURL(/\/scan(\?|$)/); // no case was started
   await big(page.getByRole("button", { name: "Pick another hospital" }), page.getByRole("link", { name: "Done for now" }));
@@ -134,14 +140,14 @@ test("refusal at the picker: not cleared ('not one yet'), and back to the search
 test("refusal at the picker: no income rules (W18)", async ({ page }) => {
   await pick(page, "Stonebrook Valley Hospital");
   await expect(page.getByRole("heading", { level: 1, name: "We Can’t Check This Hospital Yet" })).toBeVisible();
-  await expect(page.getByText("Stonebrook Valley Hospital’s policy does not set its help by income, so Snap cannot check it. Ask the hospital’s financial counselling office.")).toBeVisible();
+  expect(await body(page)).toContain("Stonebrook Valley Hospital’s policy does not set its help by income, so Snap cannot check it. Ask the hospital’s financial counselling office.");
   await check(page, "06-picker-refusal-w18");
 });
 
 test("refusal at the picker: Waive can't be reached (W19, W20), with Try again", async ({ page }) => {
   await pick(page, "Millbrook Bay Hospital");
   await expect(page.getByRole("heading", { level: 1, name: "We Can’t Check This Hospital Right Now" })).toBeVisible();
-  await expect(page.getByText("Snap could not read Millbrook Bay Hospital’s policy just now. Try again in a few minutes.")).toBeVisible();
+  expect(await body(page)).toContain("Snap could not read Millbrook Bay Hospital’s policy just now. Try again in a few minutes.");
   await check(page, "07-picker-refusal-w19-w20");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "We Can’t Check This Hospital Right Now" })).toBeVisible();
@@ -163,13 +169,15 @@ test("the questions, and each error line next to its question (W30 to W35)", asy
     ["w33-insurance", { ...ok, insurance: undefined }, "Choose one answer.", null],
     ["w34-balance", { ...ok, balance: "lots" }, "Enter the balance as a number, like 1,250, or leave it empty.", "What the bill asks the patient to pay (optional)"],
   ];
+  const questions = page.url();
   for (const [name, a, line, label] of cases) {
-    // the form starts empty each time: an error keeps nothing
+    await page.goto(questions); // a fresh form: a rejected one keeps what was typed
     await answer(page, a);
-    await page.waitForURL(/\?error=/);
     await expect(page.getByText(line)).toBeVisible();
+    expect(page.url()).toBe(questions); // nothing typed goes in the URL
     if (label) {
       const field = page.getByLabel(label);
+      await expect(field).toBeFocused();
       await expect(field).toHaveAttribute("aria-invalid", "true");
       await expect(field).toHaveAccessibleDescription(new RegExp(line.replace(/[.()]/g, "\\$&")));
     } else {
@@ -181,12 +189,42 @@ test("the questions, and each error line next to its question (W30 to W35)", asy
   }
 
   // W35: an answer no question offers, which only a changed request can send
+  await page.goto(questions);
   await page.locator("form#questions-form").evaluate((form) => form.insertAdjacentHTML("beforeend", '<input type="hidden" name="program" value="wic">'));
   await answer(page, ok);
-  await page.waitForURL(/\?error=answers/);
   await expect(page.locator("#answers-error")).toHaveText("Check your answers and try again.");
   await check(page, "09-questions-error-w35-other");
 });
+
+for (const js of [true, false]) {
+  test(`a rejected Continue keeps every value typed${js ? "" : ", without JavaScript"}`, async ({ browser }) => {
+    // the case comes from the picker (which needs JavaScript); the questions are then opened with or without it
+    const picker = await browser.newPage();
+    await pick(picker, "Riverbend Community Hospital");
+    await picker.waitForURL(/\/questions$/);
+    const ctx = await browser.newContext({ javaScriptEnabled: js, viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await page.goto(picker.url());
+    await picker.close();
+    await answer(page, { household: "2", income: "41,000", state: "Washington", program: "SNAP (food help)", balance: "980" });
+    await expect(page.getByText("Choose one answer.")).toBeVisible(); // insurance was left out
+    await expect(page.getByLabel("People in the patient’s home")).toHaveValue("2");
+    await expect(page.getByLabel("The patient’s yearly household income, about")).toHaveValue("41,000");
+    await expect(page.getByLabel("The patient’s home state")).toHaveValue("WA");
+    await expect(page.getByRole("checkbox", { name: "SNAP (food help)" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "None of these" })).not.toBeChecked();
+    await expect(page.getByLabel("What the bill asks the patient to pay (optional)")).toHaveValue("980");
+    expect(page.url()).not.toContain("41");
+    // then the missing answer alone: Yes keeps its choice through a second rejection
+    await page.getByRole("radio", { name: "Yes", exact: true }).check();
+    await page.getByLabel("The patient’s home state").selectOption("");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Choose the patient’s home state.")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Yes", exact: true })).toBeChecked();
+    await expect(page.getByLabel("The patient’s yearly household income, about")).toHaveValue("41,000");
+    await ctx.close();
+  });
+}
 
 test("4a, then 5a while the scan runs, then 6a with the no-offer bar", async ({ page }) => {
   await pick(page, "Riverbend Community Hospital");
@@ -226,8 +264,8 @@ test("4a, then 5a while the scan runs, then 6a with the no-offer bar", async ({ 
 test("6b shows every reason it is given, in order", async ({ page }) => {
   await scanTo(page, "Larkfield Memorial Hospital", { ...ok, state: "Ohio", insurance: "Yes" });
   await expect(page.getByRole("heading", { level: 1, name: "A Reduction Is Possible" })).toBeVisible();
-  const body = await page.locator("[data-reveal] > p").first().textContent();
-  expect(body).toBe(
+  // one paragraph per reason, in the order the answer gives them
+  expect(await page.locator("[data-reveal] > p.text-lg").allTextContents()).toEqual(
     [
       "The patient’s household income, about 235% of the federal poverty guideline, falls in Larkfield Memorial Hospital’s 60% tier.",
       "You said insurance paid part of this bill.",
@@ -236,7 +274,7 @@ test("6b shows every reason it is given, in order", async ({ page }) => {
       "The policy says it does not cover patients with insurance, and you said insurance paid part of this bill.",
       "The policy also looks at savings and other assets.",
       "Snap does not ask about those.",
-    ].join(" "),
+    ],
   );
   await expect(page.getByText("See Case review")).toHaveCount(0);
   await check(page, "13-6b-possible-reasons");
@@ -245,26 +283,26 @@ test("6b shows every reason it is given, in order", async ({ page }) => {
 test("6b above every level: other help the policy prints (W10 to W13)", async ({ page }) => {
   await scanTo(page, "Larkfield Memorial Hospital", { ...ok, income: "72,000", state: "Ohio", insurance: "No" });
   await expect(page.getByRole("heading", { level: 1, name: "A Reduction Is Possible" })).toBeVisible();
-  await expect(page.getByText(/above Larkfield Memorial Hospital’s 400% level\. But the policy offers some help up to 500%\. For incomes from 400% to 600%/)).toBeVisible();
+  expect(await body(page)).toMatch(/above Larkfield Memorial Hospital’s 400% level\. But the policy offers some help up to 500%\. For incomes from 400% to 600%/);
   await check(page, "14-6b-possible-above-levels");
 });
 
 test("6c: above every level (W14), and by residency (W15)", async ({ page }) => {
   await scanTo(page, "Riverbend Community Hospital", { ...ok, income: "72,000" });
   await expect(page.getByRole("heading", { level: 1, name: "No Reduction Found" })).toBeVisible();
-  await expect(page.getByText("At $72,000 for one person, the patient’s income is about 451% of the federal poverty guideline. Riverbend Community Hospital’s policy lists help up to 400%.")).toBeVisible();
+  expect(await body(page)).toContain("At $72,000 for one person, the patient’s income is about 451% of the federal poverty guideline. Riverbend Community Hospital’s policy lists help up to 400%.");
   await expect(page.getByRole("link", { name: "Done for now" })).toBeVisible();
   await check(page, "15-6c-none");
 
   await scanTo(page, "Riverbend Community Hospital", { ...ok, state: "Oregon" });
-  await expect(page.getByText("Riverbend Community Hospital’s policy covers residents of Washington only. You said the patient lives in Oregon.")).toBeVisible();
+  expect(await body(page)).toContain("Riverbend Community Hospital’s policy covers residents of Washington only. You said the patient lives in Oregon.");
   await check(page, "16-6c-none-residency");
 });
 
 test("6e: the policy says nothing about incomes in between (W16)", async ({ page }) => {
   await scanTo(page, "Cedar Hollow Hospital", { ...ok, income: "28,000" });
   await expect(page.getByRole("heading", { level: 1, name: "The Policy Doesn’t Say What Happens at Your Income" })).toBeVisible();
-  await expect(page.getByText(/Cedar Hollow Hospital’s policy lists help up to 150% and above 200%\. It says nothing about incomes in between\./)).toBeVisible();
+  expect(await body(page)).toMatch(/Cedar Hollow Hospital’s policy lists help up to 150% and above 200%\. It says nothing about incomes in between\./);
   await expect(page.getByText("The policy doesn’t say. Ask the hospital’s financial counselling office.")).toBeVisible();
   await check(page, "17-6e-silent");
 });
@@ -272,7 +310,7 @@ test("6e: the policy says nothing about incomes in between (W16)", async ({ page
 test("6f after the questions: Waive can't be reached at the scan, with Try again back to 4a", async ({ page }) => {
   await scanTo(page, "Harbor Point Hospital", ok);
   await expect(page.getByRole("heading", { level: 1, name: "We Can’t Check This Hospital Right Now" })).toBeVisible();
-  await expect(page.getByText("Snap could not read Harbor Point Hospital’s policy just now. Try again in a few minutes.")).toBeVisible();
+  expect(await body(page)).toContain("Snap could not read Harbor Point Hospital’s policy just now. Try again in a few minutes.");
   await expect(page.getByRole("link", { name: "Pick another hospital" })).toHaveAttribute("href", "/scan");
   await check(page, "17b-6f-unreachable-after-questions");
   await page.getByRole("link", { name: "Try again" }).click();

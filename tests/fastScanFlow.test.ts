@@ -481,31 +481,38 @@ describe("the questions page's Continue (3b)", () => {
 
   it("stores the answers and goes to 4a, with nothing run or used", async () => {
     const c = await newScanCase();
-    expect(await target(saveAnswers(form({ caseId: c.id, ...answers })))).toContain(`/case/${c.id}/ready;`);
+    expect(await target(saveAnswers(null, form({ caseId: c.id, ...answers })))).toContain(`/case/${c.id}/ready;`);
     const saved = (await store.cases.get(c.id))!;
     expect(saved).toMatchObject({ state: "created", balanceCents: 125000, income: { annualCents: 3756000, householdSize: 1, homeState: "WA", insurance: "no", programs: [] } });
     expect(saved.eligibility?.scan).toBeUndefined();
   });
 
-  it("a wrong answer goes back to the questions with its key, and nothing is stored", async () => {
+  it("a wrong answer returns its line and what was typed, and the stored case is unchanged", async () => {
     const c = await newScanCase();
-    expect(await target(saveAnswers(form({ caseId: c.id, ...answers, state: "" })))).toContain(`/case/${c.id}/questions?error=state;`);
-    expect((await store.cases.get(c.id))!.income).toBeNull();
+    const before = await store.cases.get(c.id);
+    const r = await saveAnswers({ n: 1, errorKey: "income", error: "", values: { household: "", income: "", state: "", insurance: "", programs: [], balance: "" } }, form({ caseId: c.id, ...answers, state: "", program: ["snap", "qmb"] }));
+    expect(r).toEqual({
+      n: 2,
+      errorKey: "state",
+      error: "Choose the patient’s home state.",
+      values: { household: "1", income: "37,560", state: "", insurance: "no", programs: ["snap", "qmb"], balance: "1,250" },
+    });
+    expect(await store.cases.get(c.id)).toEqual(before);
   });
 
   it("Medicaid answers 6g at Continue, with no 4a", async () => {
     const c = await newScanCase();
-    expect(await target(saveAnswers(form({ caseId: c.id, ...answers, program: "medicaid" })))).toContain(`/case/${c.id}/scan;`);
+    expect(await target(saveAnswers(null, form({ caseId: c.id, ...answers, program: "medicaid" })))).toContain(`/case/${c.id}/scan;`);
     expect((await store.cases.get(c.id))!.state).toBe("scanned");
   });
 
   it("is 404 while the pay step is asked for, and for another account", async () => {
     const c = await newScanCase();
     process.env.PAYMENTS_SCAN = "test";
-    expect(await target(saveAnswers(form({ caseId: c.id, ...answers })))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
+    expect(await target(saveAnswers(null, form({ caseId: c.id, ...answers })))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
     delete process.env.PAYMENTS_SCAN;
     as("kindred:user-b");
-    expect(await target(saveAnswers(form({ caseId: c.id, ...answers })))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
+    expect(await target(saveAnswers(null, form({ caseId: c.id, ...answers })))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
     expect((await store.cases.get(c.id))!.income).toBeNull();
   });
 });
