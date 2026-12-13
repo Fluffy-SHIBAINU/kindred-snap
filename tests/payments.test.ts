@@ -172,6 +172,15 @@ describe("POST /api/v1/checkout", () => {
     // the same rows in test mode do count: criterion 3 and criterion 18 above
   });
 
+  it("known gap: a test Case review paid on a case that holds a live paid one becomes duplicate_paid (purchases_one_case_review is per case, not per mode)", async () => {
+    await store.purchases.insertOnce({ id: "p-live-review", accountId: OWNER, kind: "case_review", source: "stripe", livemode: true, status: "paid", intendedCaseId: "case-a", caseId: "case-a", amountCents: 4999, createdAt: T0 });
+    expect((await checkout({ kind: "case_review", caseId: "case-a" })).status).toBe(200);
+    const [test] = (await rows()).filter((p) => !p.livemode);
+    expect(await markPaid(store.purchases, fake.pay(test.stripeCheckoutSessionId!, 4999), T0)).toBe("duplicate_paid");
+    expect(await store.purchases.get(test.id)).toMatchObject({ status: "duplicate_paid", livemode: false });
+    expect((await store.purchases.get(test.id))?.caseId).toBeUndefined();
+  });
+
   it("criterion 18: a try Stripe refused (502, no session) uses up none of the hour's checkouts; a session Stripe made does", async () => {
     process.env.PAYMENTS_CHECKOUTS_PER_HOUR = "2";
     for (let i = 0; i < 3; i++) {

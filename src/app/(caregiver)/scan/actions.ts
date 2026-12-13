@@ -41,7 +41,7 @@ export async function answerQuestions(formData: FormData): Promise<{ error: "pay
   const read = readAnswers(formData);
   if (!read.ok) redirect(`/case/${id}/questions?error=${read.error}`);
   const r = await runScan(store, c, read.answers);
-  // the pay step is not built yet (PR 5 and 6): with PAYMENTS_SCAN on, nothing runs
+  // with PAYMENTS_SCAN on and no scan for this case (the free one used, none paid for), nothing runs: the pay step is PR 6
   if (!r.ok) {
     if (r.error === "not_a_scan_case") notFound();
     return { error: r.error };

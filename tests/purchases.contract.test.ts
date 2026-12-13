@@ -341,6 +341,15 @@ function contract(name: string, make: () => Purchases) {
         expect(await claimScanFor(ledger, who, old, true, LATER)).toMatchObject({ ok: true, scan: { id: open.id } });
       });
 
+      it("two requests for the same case at the same moment both get the case's one scan", async () => {
+        const ledger = make();
+        const who = account();
+        const c = caseId();
+        const got = await Promise.all([claimScanFor(ledger, who, c, false, AT), claimScanFor(ledger, who, c, false, AT)]);
+        expect(got.map((g) => g.ok && g.scan.caseId)).toEqual([c, c]);
+        expect(new Set(got.map((g) => g.ok && g.scan.id)).size).toBe(1);
+      });
+
       it("a refunded scan the case holds allows no re-run", async () => {
         const ledger = make();
         const who = account();

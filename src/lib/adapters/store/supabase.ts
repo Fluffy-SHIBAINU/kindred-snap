@@ -137,7 +137,8 @@ function purchasesOn(db: SupabaseLike): Purchases {
           throw e;
         }
       }
-      return null;
+      // every try lost: a request for this same case may have won one, so the case's own row is read again
+      return held();
     },
     releaseScan: async (id, caseId) =>
       (await changed(db.from("purchases").update({ case_id: null }).eq("id", id).eq("case_id", caseId).is("used_at", null).select("*"))).length > 0,

@@ -125,7 +125,9 @@ export const DELETED_TEXT = "Your documents, findings and responses were deleted
  */
 export async function deleteCase(store: Store, caseId: string, actor: Actor, now: string): Promise<Case | null> {
   const tombstone = await store.deleteCaseData(caseId, now);
-  if (tombstone) await releaseHeldScan(store.purchases, tombstone.ownerId, caseId);
-  if (tombstone) await store.appendAudit(caseId, { at: now, actor: actor.id, role: actor.role, action: "case.deleted" });
+  if (tombstone) {
+    await store.appendAudit(caseId, { at: now, actor: actor.id, role: actor.role, action: "case.deleted" });
+    await releaseHeldScan(store.purchases, tombstone.ownerId, caseId);
+  }
   return tombstone;
 }
