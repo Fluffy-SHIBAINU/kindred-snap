@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 import { MemoryStore } from "@/lib/adapters/store/memory";
 import { SupabaseStore } from "@/lib/adapters/store/supabase";
 import { PurchaseNotFound, type Purchases } from "@/lib/adapters/store/types";
+import { claimScanFor, releaseHeldScan } from "@/lib/server/scanEntitlement";
 import type { Purchase } from "@/lib/types";
 
 /**
  * The purchases ledger contract (criterion 19): the same suite against the in-memory store and against Supabase.
  *
- * The Supabase half needs a local stack with migrations 0001-0004 applied: CI's `store-contract-supabase` job runs
+ * The Supabase half needs a local stack with migrations 0001-0006 applied: CI's `store-contract-supabase` job runs
  * `supabase start` on the runner and sets SUPABASE_CONTRACT_URL and SUPABASE_CONTRACT_KEY (the local service-role key).
  * It refuses any address that is not this machine, so it can never reach a hosted project. Without them it is skipped.
  * Every test writes under fresh random account and case ids, so runs never see each other's rows and nothing is deleted.
@@ -54,7 +55,7 @@ function contract(name: string, make: () => Purchases) {
         expect((await ledger.bySession(sessionId))?.stripeCheckoutSessionId).toBe(sessionId);
       });
 
-      it("one free row per account and kind; two at the same moment give exactly one", async () => {
+      it("one free row per account, kind and mode; two at the same moment give exactly one", async () => {
         const ledger = make();
         const who = account();
         const free = () => row({ accountId: who, source: "free", status: "paid", amountCents: 0 });
@@ -62,6 +63,9 @@ function contract(name: string, make: () => Purchases) {
         expect(results.sort()).toEqual(["exists", "ok"]);
         expect(await ledger.insertOnce(row({ accountId: who, kind: "case_review", source: "free", status: "paid" }))).toBe("ok");
         expect(await ledger.insertOnce(row({ accountId: account(), source: "free", status: "paid" }))).toBe("ok");
+        // 0006: the live free row is its own (A2)
+        expect(await ledger.insertOnce(row({ accountId: who, source: "free", status: "paid", livemode: true }))).toBe("ok");
+        expect(await ledger.insertOnce(row({ accountId: who, source: "free", status: "paid", livemode: true }))).toBe("exists");
       });
 
       it("one scan per case", async () => {
@@ -213,15 +217,15 @@ function contract(name: string, make: () => Purchases) {
         await ledger.insertOnce(paid);
         await ledger.insertOnce(free);
         const c = caseId();
-        expect((await ledger.claimScan(who, c))?.id).toBe(free.id);
-        expect((await ledger.claimScan(who, c))?.id).toBe(free.id);
+        expect((await ledger.claimScan(who, c, false))?.id).toBe(free.id);
+        expect((await ledger.claimScan(who, c, false))?.id).toBe(free.id);
         const other = caseId();
-        expect((await ledger.claimScan(who, other))?.id).toBe(paid.id);
-        expect(await ledger.claimScan(who, caseId())).toBeNull();
+        expect((await ledger.claimScan(who, other, false))?.id).toBe(paid.id);
+        expect(await ledger.claimScan(who, caseId(), false)).toBeNull();
         expect(await ledger.releaseScan(free.id, other)).toBe(false);
         expect(await ledger.releaseScan(free.id, c)).toBe(true);
         expect((await ledger.get(free.id))?.caseId).toBeUndefined();
-        expect((await ledger.claimScan(who, caseId()))?.id).toBe(free.id);
+        expect((await ledger.claimScan(who, caseId(), false))?.id).toBe(free.id);
       });
 
       it("never claims a pending, refunded, used, Case review or other account's row; a used scan is not released", async () => {
@@ -234,7 +238,7 @@ function contract(name: string, make: () => Purchases) {
         await ledger.insertOnce(row({ accountId: account(), status: "paid" }));
         const used = row({ accountId: who, status: "paid", usedAt: AT, caseId: c });
         await ledger.insertOnce(used);
-        expect(await ledger.claimScan(who, caseId())).toBeNull();
+        expect(await ledger.claimScan(who, caseId(), false)).toBeNull();
         expect(await ledger.releaseScan(used.id, c)).toBe(false);
       });
 
@@ -242,8 +246,124 @@ function contract(name: string, make: () => Purchases) {
         const ledger = make();
         const who = account();
         await ledger.insertOnce(row({ accountId: who, source: "free", status: "paid" }));
-        const got = await Promise.all([ledger.claimScan(who, caseId()), ledger.claimScan(who, caseId())]);
+        const got = await Promise.all([ledger.claimScan(who, caseId(), false), ledger.claimScan(who, caseId(), false)]);
         expect(got.filter(Boolean)).toHaveLength(1);
+      });
+
+      it("A3: useScan marks a claimed scan used once, only for the case that holds it; a used scan is never released", async () => {
+        const ledger = make();
+        const who = account();
+        const p = row({ accountId: who, status: "paid", amountCents: 99 });
+        await ledger.insertOnce(p);
+        const [c, other] = [caseId(), caseId()];
+        expect(await ledger.useScan(p.id, c, LATER)).toBe(false); // not claimed yet
+        expect((await ledger.claimScan(who, c, false))?.id).toBe(p.id);
+        expect(await ledger.useScan(p.id, other, LATER)).toBe(false);
+        const both = await Promise.all([ledger.useScan(p.id, c, LATER), ledger.useScan(p.id, c, LATER)]);
+        expect(both.sort()).toEqual([false, true]);
+        expect(await ledger.get(p.id)).toMatchObject({ caseId: c, usedAt: LATER });
+        expect(await ledger.releaseScan(p.id, c)).toBe(false);
+        expect((await ledger.get(p.id))?.caseId).toBe(c);
+        // a refunded scan the case holds is not used
+        const r = row({ accountId: who, status: "paid", caseId: other });
+        await ledger.insertOnce(r);
+        await ledger.move(r.id, "refunded", { at: LATER });
+        expect(await ledger.useScan(r.id, other, LATER)).toBe(false);
+      });
+    });
+
+    describe("the free first scan (scanEntitlement)", () => {
+      it("A1: the first scan in a mode is free, once per account; the next case asks for payment; a re-run on the case keeps its scan", async () => {
+        const ledger = make();
+        const who = account();
+        const [c1, c2] = [caseId(), caseId()];
+        const first = await claimScanFor(ledger, who, c1, false, AT);
+        expect(first).toMatchObject({ ok: true, scan: { source: "free", livemode: false, status: "paid", amountCents: 0, caseId: c1 } });
+        if (!first.ok) throw new Error("no scan");
+        expect(await ledger.useScan(first.scan.id, c1, AT)).toBe(true);
+        expect(await claimScanFor(ledger, who, c2, false, LATER)).toEqual({ ok: false, error: "payment_needed" });
+        expect(await claimScanFor(ledger, who, c1, false, LATER)).toMatchObject({ ok: true, scan: { id: first.scan.id } });
+        expect((await ledger.forAccount(who)).filter((p) => p.source === "free")).toHaveLength(1);
+      });
+
+      it("A1: two first scans at the same moment on two cases give exactly one free scan and one payment_needed", async () => {
+        const ledger = make();
+        const who = account();
+        const got = await Promise.all([claimScanFor(ledger, who, caseId(), false, AT), claimScanFor(ledger, who, caseId(), false, AT)]);
+        expect(got.filter((g) => g.ok)).toHaveLength(1);
+        expect(got.filter((g) => !g.ok)).toEqual([{ ok: false, error: "payment_needed" }]);
+        expect((await ledger.forAccount(who)).filter((p) => p.source === "free")).toHaveLength(1);
+      });
+
+      it("A1: after the free scan, the oldest unused paid scan of the mode is claimed", async () => {
+        const ledger = make();
+        const who = account();
+        const older = row({ accountId: who, status: "paid", amountCents: 99 });
+        const newer = row({ accountId: who, status: "paid", amountCents: 99 });
+        await ledger.insertOnce(older);
+        await ledger.insertOnce(newer);
+        const free = await claimScanFor(ledger, who, caseId(), false, AT);
+        expect(free.ok && free.scan.source).toBe("free");
+        expect(await claimScanFor(ledger, who, caseId(), false, AT)).toMatchObject({ ok: true, scan: { id: older.id } });
+      });
+
+      it("A2: a test-mode free scan does not use up the live one, and a test paid scan cannot be claimed in live mode", async () => {
+        const ledger = make();
+        const who = account();
+        const test = await claimScanFor(ledger, who, caseId(), false, AT);
+        if (!test.ok) throw new Error("no test scan");
+        await ledger.useScan(test.scan.id, test.scan.caseId!, AT);
+        const live = await claimScanFor(ledger, who, caseId(), true, AT);
+        expect(live).toMatchObject({ ok: true, scan: { source: "free", livemode: true } });
+        if (!live.ok) throw new Error("no live scan");
+        await ledger.useScan(live.scan.id, live.scan.caseId!, AT);
+        // an unused test paid scan stays out of live mode, and is still there in test mode
+        const paidTest = row({ accountId: who, status: "paid", amountCents: 99, livemode: false });
+        await ledger.insertOnce(paidTest);
+        expect(await ledger.claimScan(who, caseId(), true)).toBeNull();
+        expect(await claimScanFor(ledger, who, caseId(), true, AT)).toEqual({ ok: false, error: "payment_needed" });
+        expect(await claimScanFor(ledger, who, caseId(), false, AT)).toMatchObject({ ok: true, scan: { id: paidTest.id } });
+      });
+
+      it("A2: a case holding an unused scan of the other mode gives it back and takes this mode's; a used one is a re-run", async () => {
+        const ledger = make();
+        const who = account();
+        const c = caseId();
+        const test = await claimScanFor(ledger, who, c, false, AT);
+        if (!test.ok) throw new Error("no test scan");
+        const live = await claimScanFor(ledger, who, c, true, AT);
+        expect(live).toMatchObject({ ok: true, scan: { source: "free", livemode: true, caseId: c } });
+        expect((await ledger.get(test.scan.id))?.caseId).toBeUndefined();
+        // a used `open` row from before the switch: a re-run in either mode, and nothing new is claimed
+        const old = caseId();
+        const open = row({ accountId: who, source: "open", status: "paid", amountCents: 0, caseId: old, usedAt: AT });
+        await ledger.insertOnce(open);
+        expect(await claimScanFor(ledger, who, old, true, LATER)).toMatchObject({ ok: true, scan: { id: open.id } });
+      });
+
+      it("a refunded scan the case holds allows no re-run", async () => {
+        const ledger = make();
+        const who = account();
+        const c = caseId();
+        const p = row({ accountId: who, status: "paid", amountCents: 99, caseId: c, usedAt: AT });
+        await ledger.insertOnce(p);
+        await ledger.move(p.id, "refunded", { at: LATER });
+        expect(await claimScanFor(ledger, who, c, false, LATER)).toEqual({ ok: false, error: "payment_needed" });
+      });
+
+      it("A13: a deleted case gives back the scan it claimed and did not use; a used scan stays with its case", async () => {
+        const ledger = make();
+        const who = account();
+        const [c, done] = [caseId(), caseId()];
+        const held = await claimScanFor(ledger, who, c, false, AT);
+        if (!held.ok) throw new Error("no scan");
+        const used = row({ accountId: who, status: "paid", amountCents: 99, caseId: done, usedAt: AT });
+        await ledger.insertOnce(used);
+        await releaseHeldScan(ledger, who, c);
+        await releaseHeldScan(ledger, who, done);
+        expect((await ledger.get(held.scan.id))?.caseId).toBeUndefined();
+        expect(await ledger.get(used.id)).toMatchObject({ caseId: done, usedAt: AT });
+        expect(await claimScanFor(ledger, who, caseId(), false, LATER)).toMatchObject({ ok: true, scan: { id: held.scan.id } });
       });
     });
   });

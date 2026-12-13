@@ -161,6 +161,17 @@ describe("POST /api/v1/checkout", () => {
     expect((await checkout({ kind: "fast_scan", caseId: "case-a" })).status).toBe(200);
   });
 
+  it("A2: checkout reads only the current mode's rows: a live paid Case review or live sessions do not count in test mode", async () => {
+    const live = (over: Partial<Purchase>): Purchase => ({ id: `p-live-${Math.random().toString(36).slice(2)}`, accountId: OWNER, kind: "case_review", source: "stripe", livemode: true, status: "paid", createdAt: new Date().toISOString(), ...over });
+    await store.purchases.insertOnce(live({ caseId: "case-a", intendedCaseId: "case-a", amountCents: 4999 }));
+    for (let i = 0; i < 5; i++) await store.purchases.insertOnce(live({ kind: "fast_scan", status: "pending", intendedCaseId: "case-a", stripeCheckoutSessionId: `cs_live_${i}`, expiresAt: new Date(Date.now() + 3_600_000).toISOString() }));
+    // not already_paid (the paid review is live), not too_many_checkouts (the five sessions are live), and no live session reused
+    expect((await checkout({ kind: "case_review", caseId: "case-a" })).status).toBe(200);
+    expect((await checkout({ kind: "fast_scan", caseId: "case-a" })).status).toBe(200);
+    expect(fake.requests).toHaveLength(2);
+    // the same rows in test mode do count: criterion 3 and criterion 18 above
+  });
+
   it("criterion 18: a try Stripe refused (502, no session) uses up none of the hour's checkouts; a session Stripe made does", async () => {
     process.env.PAYMENTS_CHECKOUTS_PER_HOUR = "2";
     for (let i = 0; i < 3; i++) {

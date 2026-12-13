@@ -27,6 +27,7 @@ export default async function AdminPaymentsPage() {
             <tr>
               <th scope="col">Account</th>
               <th scope="col">Email</th>
+              <th scope="col">Mode</th>
               <th scope="col">Purchases</th>
               <th scope="col">Paid</th>
               <th scope="col">Pending</th>
@@ -35,9 +36,10 @@ export default async function AdminPaymentsPage() {
           </thead>
           <tbody>
             {accounts.map((a) => (
-              <tr key={a.accountId}>
+              <tr key={`${a.livemode}:${a.accountId}`}>
                 <td className="font-mono break-all">{a.accountId}</td>
                 <td className="break-all">{a.email ?? ""}</td>
+                <td>{a.livemode ? "Live" : "Test"}</td>
                 <td className="font-mono">{a.total}</td>
                 <td className="font-mono">{a.paid}</td>
                 <td className="font-mono">{a.pending}</td>

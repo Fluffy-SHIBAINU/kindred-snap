@@ -86,7 +86,7 @@ class SupaCollection<T extends object> implements Collection<T> {
   }
 }
 
-/** The `purchases` ledger. The status move is the database function purchase_move; claim and release are single conditional updates. */
+/** The `purchases` ledger. The status move is the database function purchase_move; claim, release and use are single conditional updates. */
 function purchasesOn(db: SupabaseLike): Purchases {
   const col = new SupaCollection<Purchase>(db, "purchases", "id");
   const byTime = (a: Purchase, b: Purchase) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1);
@@ -119,17 +119,17 @@ function purchasesOn(db: SupabaseLike): Purchases {
     },
     attachSession: async (id, sessionId, expiresAt) =>
       (await changed(db.from("purchases").update({ stripe_checkout_session_id: sessionId, expires_at: expiresAt }).eq("id", id).eq("status", "pending").is("stripe_checkout_session_id", null).select("*"))).length > 0,
-    claimScan: async (accountId, caseId) => {
+    claimScan: async (accountId, caseId, livemode) => {
       const held = () => first({ accountId, kind: "fast_scan", caseId });
       const already = await held();
       if (already) return already;
       const usable = (await forAccount(accountId))
-        .filter((p) => p.kind === "fast_scan" && p.status === "paid" && !p.caseId && !p.usedAt)
+        .filter((p) => p.kind === "fast_scan" && p.livemode === livemode && p.status === "paid" && !p.caseId && !p.usedAt)
         .sort((a, b) => (a.source === "free" ? 0 : 1) - (b.source === "free" ? 0 : 1) || byTime(a, b));
       // each try is one conditional update; one that another request won first changes nothing, and the next is tried
       for (const p of usable) {
         try {
-          const [won] = await changed(db.from("purchases").update({ case_id: caseId }).eq("id", p.id).eq("status", "paid").is("case_id", null).is("used_at", null).select("*"));
+          const [won] = await changed(db.from("purchases").update({ case_id: caseId }).eq("id", p.id).eq("livemode", livemode).eq("status", "paid").is("case_id", null).is("used_at", null).select("*"));
           if (won) return won;
         } catch (e) {
           // the case got its scan from a concurrent claim
@@ -141,6 +141,8 @@ function purchasesOn(db: SupabaseLike): Purchases {
     },
     releaseScan: async (id, caseId) =>
       (await changed(db.from("purchases").update({ case_id: null }).eq("id", id).eq("case_id", caseId).is("used_at", null).select("*"))).length > 0,
+    useScan: async (id, caseId, at) =>
+      (await changed(db.from("purchases").update({ used_at: at }).eq("id", id).eq("case_id", caseId).eq("status", "paid").is("used_at", null).select("*"))).length > 0,
     move: async (id, move, fields, event) => {
       const args = {
         p_id: id, p_move: move, p_event_id: event?.id ?? null, p_event_type: event?.type ?? null,

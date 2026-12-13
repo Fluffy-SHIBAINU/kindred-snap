@@ -8,10 +8,12 @@ import { scan, type Finding, type Household, type Program } from "@/lib/fastScan
 import { hundredths, readSheet, type Sheet } from "@/lib/fastScan/sheet";
 import { hospitalByCcn, type Hospital } from "@/lib/hospitals";
 import { stateName } from "@/lib/states";
-import type { Case, Eligibility, InsuranceAnswer, ScanFacts, StoredScan } from "@/lib/types";
+import type { Case, Eligibility, InsuranceAnswer, Purchase, ScanFacts, StoredScan } from "@/lib/types";
 import { newCaseCode, parseIncome } from "./cases";
 import { fastScanE2e } from "./fastScanE2e";
 import { fastScanOn } from "./flags";
+import { paymentMode } from "./paymentSwitch";
+import { claimScanFor } from "./scanEntitlement";
 
 /**
  * Fast Scan on the server (plan §1.1, §1.3, §1.4): a case started from a hospital in the hospital file, the questions,
@@ -59,7 +61,7 @@ export function readAnswers(form: FormData): { ok: true; answers: ScanAnswers } 
   return { ok: true, answers: { householdSize, annualCents, homeState, insurance, programs: [...new Set(picked)] as Program[], balanceCents } };
 }
 
-/** While PAYMENTS_SCAN is unset or off, every scan is free and recorded as an `open` row (A14). Any other value: the pay step, not built yet. */
+/** While PAYMENTS_SCAN is unset or off, every scan is free and recorded as an `open` row (A14). Any other value: the ledger decides (scanEntitlement.ts). */
 export const scansAreFree = (env: Env = process.env) => (env.PAYMENTS_SCAN ?? "off") === "off";
 
 /**
@@ -144,9 +146,11 @@ function statusOf(f: Finding | null, a: Answer): Eligibility["status"] {
 /**
  * Runs the scan for a Fast Scan case and stores its answer (created or scanned → scanned; a re-run replaces the answer).
  * Order: the answers are saved; Medicaid or QMB answers 6g before any sheet is read, any row is written or any pay step
- * (plan §1.4); then the pay step's switch; then the cleared list and Waive at this moment; then the rules. A 6a, 6b or
- * 6c answer writes the case's `open` row, already used (A14). Every end, non-answers included, is recorded in the audit
- * log with its reason, the hospital number and the sheet version, and nothing else (A15).
+ * (plan §1.4); then the pay step's switch; then the cleared list and Waive at this moment; then the rules. With the
+ * switch off, a 6a, 6b or 6c answer writes the case's `open` row, already used (A14). With it on, the case first claims a
+ * scan of the switch's mode (the free one, else a paid one; none: "payment_needed" and nothing runs); a 6a, 6b or 6c
+ * answer marks it used, and any other answer gives it back to the account (A5). Every end, non-answers included, is
+ * recorded in the audit log with its reason, the hospital number and the sheet version, and nothing else (A15).
  */
 export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps: ScanDeps = {}): Promise<ScanResult> {
   if (c.eligibility?.basis !== "waive" || !c.hospitalCcn) return { ok: false, error: "not_a_scan_case" };
@@ -164,6 +168,7 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
   let reason: string;
   let sheet: Sheet | null = null;
   let version: number | null = null;
+  let claimed: Purchase | null = null;
 
   if (answers.programs.includes("qmb") || answers.programs.includes("medicaid")) {
     // federal law answers first: no sheet, so the rules get an empty one and read only the programs
@@ -171,7 +176,14 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
     answer = answerFor(finding);
     reason = finding.outcome;
   } else {
-    if (!scansAreFree(deps.env)) return { ok: false, error: "payment_needed" };
+    if (!scansAreFree(deps.env)) {
+      // a switch that cannot take a payment (no price, a test key on production, …) gives no free scan either
+      const mode = paymentMode("fast_scan", deps.env, clearedOf(deps));
+      if (!mode.on) return { ok: false, error: "payment_needed" };
+      const got = await claimScanFor(store.purchases, c.ownerId, c.id, mode.mode === "live", at);
+      if (!got.ok) return got;
+      claimed = got.scan;
+    }
     const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
     if (!gate.ok) {
       answer = refusalAnswer(gate.reason);
@@ -206,7 +218,11 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
   // the answer is stored first, so a used row never exists without its answer
   const next: Case = { ...transition(base, "scanned", at), eligibility };
   await store.cases.put(next);
-  if (answer.usesScan) {
+  if (claimed) {
+    // A5: an answer that uses nothing gives the claimed scan back; a used one stays used (both are no-ops on a re-run)
+    if (answer.usesScan) await store.purchases.useScan(claimed.id, c.id, at);
+    else await store.purchases.releaseScan(claimed.id, c.id);
+  } else if (answer.usesScan) {
     // A14: free while charging is off. Written used and tied to this case, so no later claim can take it; a re-run on the
     // same case meets the one-scan-per-case rule and writes nothing more.
     await store.purchases.insertOnce({

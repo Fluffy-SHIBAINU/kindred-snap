@@ -135,3 +135,38 @@ describe("0005_scan_state.sql", () => {
     expect(code.match(/alter table (\w+)/gi)).toEqual(["alter table cases"]);
   });
 });
+
+describe("0006_free_per_mode.sql", () => {
+  const sql = read("0006_free_per_mode.sql");
+  const body = statements(sql);
+  const free = (s: string) => s.match(/on purchases \(([^)]*)\) where (.*)$/);
+  const old = statements(read("0004_purchases.sql").replace(/\$function\$[\s\S]*?\$function\$/g, "$function$")).find((s) => s.includes("purchases_one_free"))!;
+
+  it("says at its top that it is an exception to the additive-only rule, and why", () => {
+    expect(sql.split("\n")[0]).toMatch(/^-- NEEDS SHAWN'S YES: an exception to the additive-only rule/);
+    expect(sql).toMatch(/no additive way/);
+    expect(sql).toMatch(/cannot fail on rows already there/);
+  });
+
+  it("builds the per-mode index first, then removes the old one and gives the new one its name: three statements", () => {
+    expect(body).toEqual([
+      "create unique index if not exists purchases_one_free_per_mode on purchases (account_id, kind, livemode) where source = 'free'",
+      "drop index if exists purchases_one_free",
+      "alter index purchases_one_free_per_mode rename to purchases_one_free",
+    ]);
+  });
+
+  it("is looser than 0004's index, so it cannot fail on rows that index allowed: the same predicate, 0004's columns plus livemode", () => {
+    const [, oldCols, oldWhere] = free(old)!;
+    const [, newCols, newWhere] = free(body[0])!;
+    expect(newWhere).toBe(oldWhere);
+    const cols = (s: string) => s.split(",").map((c) => c.trim());
+    expect(cols(newCols)).toEqual([...cols(oldCols), "livemode"]);
+  });
+
+  it("removes nothing else: the old index is its one removal, and there is no delete, update, truncate, table change, grant or policy", () => {
+    const code = body.join(";\n");
+    expect(code.match(/\bdrop\b[^;]*/gi)).toEqual(["drop index if exists purchases_one_free"]);
+    expect(code).not.toMatch(/\bdelete\b|\bupdate\b|\btruncate\b|alter table|\breferences\b|\bgrant\b|create policy/i);
+  });
+});

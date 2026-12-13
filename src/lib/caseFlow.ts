@@ -4,6 +4,7 @@ import type { Store } from "@/lib/adapters/store/types";
 import { approve, markSent, transition, type CaseState } from "@/lib/case/state";
 import { DemoClock } from "@/lib/demoClock";
 import { recordConfirmed } from "@/lib/savings";
+import { releaseHeldScan } from "@/lib/server/scanEntitlement";
 import type { Actor, Approval, Case, Resolution, ResponseLetter } from "@/lib/types";
 
 /** What happens to a case after the pipeline leaves it `ready_to_send`: the one human gate, the simulated send and reply, staff's record, deletion. */
@@ -118,9 +119,13 @@ export async function recordBasisLetter(store: Store, caseId: string, actor: Act
 export const DELETE_TEXT = "This removes your documents, findings and responses. We keep a record that the case existed, the savings amounts and a log of actions.";
 export const DELETED_TEXT = "Your documents, findings and responses were deleted. We keep a record that the case existed, the savings amounts and a log of actions.";
 
-/** Removes what DELETE_TEXT says (the store keeps a tombstone, the resolution and the audit log) and records who did it. */
+/**
+ * Removes what DELETE_TEXT says (the store keeps a tombstone, the resolution and the audit log) and records who did it.
+ * A Fast Scan the case claimed and did not use goes back to the account (A13); a used one stays used.
+ */
 export async function deleteCase(store: Store, caseId: string, actor: Actor, now: string): Promise<Case | null> {
   const tombstone = await store.deleteCaseData(caseId, now);
+  if (tombstone) await releaseHeldScan(store.purchases, tombstone.ownerId, caseId);
   if (tombstone) await store.appendAudit(caseId, { at: now, actor: actor.id, role: actor.role, action: "case.deleted" });
   return tombstone;
 }
