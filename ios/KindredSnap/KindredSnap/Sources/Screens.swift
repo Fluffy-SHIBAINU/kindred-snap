@@ -977,6 +977,7 @@ struct QuestionsView: View {
     @State private var errorKey: String?
     @State private var loaded = false
     @State private var runner = ScanRunner()
+    @ScaledMetric(relativeTo: .body) private var chevron: CGFloat = 20
 
     private static let insurance = [("yes", FastScanText.insuranceYes), ("no", FastScanText.insuranceNo), ("not_sure", FastScanText.insuranceNotSure)]
     private static let programs = [("medicaid", FastScanText.programMedicaid), ("qmb", FastScanText.programQMB), ("snap", FastScanText.programSNAP), ("none", FastScanText.programNone)]
@@ -1074,7 +1075,7 @@ struct QuestionsView: View {
                 HStack {
                     Text(USStates.names[form.state] ?? " ").snapFont().foregroundStyle(Palette.ink)
                     Spacer()
-                    ChevronGlyph().stroke(Palette.gold, style: .icon).frame(width: 20, height: 20)
+                    ChevronGlyph().stroke(Palette.gold, style: .icon).frame(width: chevron, height: chevron)
                 }
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity, minHeight: 56)
@@ -1125,26 +1126,31 @@ struct ChoicePill: View {
     let selected: Bool
     let round: Bool
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+    // the circle and the box grow with the text, as the label does
+    @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 20
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            // at the accessibility sizes a box sits above its label, so the label has the row's whole width
+            let stack = !round && type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+            stack {
                 ZStack {
                     if round {
                         Circle().strokeBorder(selected ? Palette.gold : Palette.ink2, lineWidth: 1.5)
-                        if selected { Circle().fill(Palette.gold).padding(5) }
+                        if selected { Circle().fill(Palette.gold).padding(mark / 4) }
                     } else {
                         RoundedRectangle(cornerRadius: 4).strokeBorder(selected ? Palette.gold : Palette.ink2, lineWidth: 1.5)
                         if selected {
                             RoundedRectangle(cornerRadius: 4).fill(Palette.gold)
-                            CheckGlyph().stroke(.white, style: .icon).padding(2)
+                            CheckGlyph().stroke(.white, style: .icon).padding(mark / 10)
                         }
                     }
                 }
-                .frame(width: 20, height: 20)
+                .frame(width: mark, height: mark)
                 Text(label).snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
-                if !round { Spacer(minLength: 0) }
             }
+            .frame(maxWidth: round ? nil : .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.vertical, 10)
             .frame(minHeight: 56)
             .background(Group {
@@ -1367,8 +1373,8 @@ struct FastScanAnswerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(lines.title).h1().padding(.vertical, 4).accessibilityFocused($titleFocused)
-            ForEach(Array(lines.paragraphs.enumerated()), id: \.offset) { _, p in
-                Text(p.joined(separator: " ")).snapFont(.body, .lg).fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(lines.body.enumerated()), id: \.offset) { _, line in
+                Text(line).snapFont(.body, .lg).fixedSize(horizontal: false, vertical: true)
             }
             if let action = lines.action { Text(action).snapFont(.body, .md, weight: 500) }
             if let foot = lines.foot { Text(foot).snapFont().foregroundStyle(Palette.muted) }

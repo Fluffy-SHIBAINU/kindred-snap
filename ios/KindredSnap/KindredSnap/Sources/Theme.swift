@@ -126,8 +126,9 @@ extension UIContentSizeCategory {
     }
 }
 
-/// body { line-height: 1.55 } (base.css) less Inter Tight's own line height of about 1.21em.
-let bodyLeading: CGFloat = 0.34
+/// body { line-height: 1.55 } (base.css) less Inter Tight's own line height of about 1.21em. At the accessibility text sizes
+/// that gap read as loose (a blank half line between lines), so there it closes to about 1.33.
+func bodyLeading(_ size: DynamicTypeSize) -> CGFloat { size.isAccessibilitySize ? 0.12 : 0.34 }
 
 /// `.snapFont(.body, .md)`: rebuilds the font when the reader changes the text size.
 struct SnapFontModifier: ViewModifier {
@@ -139,7 +140,7 @@ struct SnapFontModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let font = SnapFont.uiFont(face, size, weight: weight, dynamicType: dynamicType)
-        content.font(Font(font)).tracking(tracking * font.pointSize).lineSpacing(face == .body ? bodyLeading * font.pointSize : 0)
+        content.font(Font(font)).tracking(tracking * font.pointSize).lineSpacing(face == .body ? bodyLeading(dynamicType) * font.pointSize : 0)
     }
 }
 
@@ -223,6 +224,6 @@ struct RichText: View {
             out += piece
         }
         let points = SnapFont.uiFont(base, size, weight: weight, dynamicType: dynamicType).pointSize
-        return Text(out).lineSpacing(base == .body ? bodyLeading * points : 0)
+        return Text(out).lineSpacing(base == .body ? bodyLeading(dynamicType) * points : 0)
     }
 }

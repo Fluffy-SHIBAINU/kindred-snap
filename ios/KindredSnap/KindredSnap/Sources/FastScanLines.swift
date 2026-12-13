@@ -95,17 +95,16 @@ enum USStates {
     static let sorted: [(code: String, name: String)] = names.map { ($0.key, $0.value) }.sorted { $0.name < $1.name }
 }
 
-/// One answer screen's words (linesFor in lines.ts). `paragraphs` holds the body one paragraph per key: the answer's first
-/// line, then each reason in the order given; `body` is the same sentences in one list, as the web's Lines.body.
+/// One answer screen's words (linesFor in lines.ts). `body` is the answer's first line, then each reason in the order given,
+/// one sentence per entry as the web's Lines.body, and each entry shows on its own line as the web's <p>.
 struct FastScanLines: Equatable {
     struct Law: Equatable { let citation: String; let label: String; let next: String }
     let title: String
-    let paragraphs: [[String]]
+    let body: [String]
     let action: String?
     let law: Law?
     let foot: String?
     let fromPolicy: Bool
-    var body: [String] { paragraphs.flatMap { $0 } }
 
     /// A blank a line names is missing, or a key has no approved line: the screen does not show, never with a hole in it.
     struct Missing: Error, Equatable { let what: String }
@@ -131,15 +130,15 @@ struct FastScanLines: Equatable {
         if a.key == "more" { throw Missing(what: "6d is not built") }
         guard let title = titles[a.titleKey] else { throw Missing(what: "a title for \(a.titleKey)") }
         let H = "\(hospital)\u{2019}s"
-        var paragraphs = [try line(a.bodyKey, hospital, b)]
-        for r in a.reasons { paragraphs.append(try line(r, hospital, b)) }
+        var body = try line(a.bodyKey, hospital, b)
+        for r in a.reasons { body += try line(r, hospital, b) }
         let law: Law? = a.key != "qmb" ? nil
             : a.bodyKey == "qmb.body.medicaid"
             ? Law(citation: "42 C.F.R. §447.15", label: "Federal rule", next: "Tell \(H) billing office that the patient had Medicaid on the day of care, and ask them to bill Medicaid.") // W25, W23, W26
             : Law(citation: "Social Security Act §1902(n)(3)(B), 42 U.S.C. §1396a(n)(3)(B)", label: "Federal law", next: "Tell \(H) billing office that the patient is in QMB, and ask for a corrected bill.")
         return FastScanLines(
             title: title,
-            paragraphs: paragraphs.filter { !$0.isEmpty },
+            body: body,
             action: a.key == "silent" ? FastScanText.askCounselling : nil,
             law: law,
             foot: a.footKey.flatMap { feet[$0] },
