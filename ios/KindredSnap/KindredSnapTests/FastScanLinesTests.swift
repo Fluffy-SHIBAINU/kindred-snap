@@ -37,6 +37,7 @@ final class FastScanLinesTests: XCTestCase {
     func testEveryAnswerIsTheWebsWordForWord() throws {
         let f = try file()
         XCTAssertEqual(Set(f.answers.map(\.answer.key)), ["likely", "possible", "none", "silent", "cant", "unreachable", "qmb"])
+        var split = 0
         for c in f.answers {
             let got = try FastScanLines.lines(c.answer, hospital: c.hospital, blanks: c.blanks)
             XCTAssertEqual(got.title, c.lines.title, c.name)
@@ -47,9 +48,10 @@ final class FastScanLinesTests: XCTestCase {
             XCTAssertEqual(got.law?.next, c.lines.law?.next, c.name)
             XCTAssertEqual(got.foot, c.lines.foot, c.name)
             XCTAssertEqual(got.fromPolicy, c.lines.fromPolicy, c.name)
-            // one paragraph per key: the answer's first line, then each reason that has a sentence, in the order given
-            XCTAssertLessThanOrEqual(got.paragraphs.count, 1 + c.answer.reasons.count, c.name)
+            // the screen shows one line per body entry, so these are the web's lines one for one
+            if got.body.count > 1 + c.answer.reasons.count { split += 1 }
         }
+        XCTAssertGreaterThan(split, 0, "the fixture holds lines of more than one sentence, so the one-sentence-per-line split is checked")
     }
 
     func testEveryScreenStringIsTheWebs() throws {

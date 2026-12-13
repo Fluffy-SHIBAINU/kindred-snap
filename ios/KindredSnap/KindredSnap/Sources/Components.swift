@@ -129,20 +129,32 @@ struct Shell<Body: View, Bar: View>: View {
     @ViewBuilder let content: Body
     @ViewBuilder let bar: Bar
     @State private var keyboard = false
+    @State private var visible: CGFloat = 0
+    @State private var page: CGFloat = 0
+    @State private var footer: CGFloat = 0
 
     var body: some View {
         // At the accessibility text sizes a pinned bar would cover most of the screen; it scrolls with the page instead
         let inline = type.isAccessibilitySize
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                content
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // a screen's content arrives once, as the web's [data-enter]; the bar is outside, so it never waits
-                    .modifier(RiseOnce())
-                if inline { bar }
+                VStack(alignment: .leading, spacing: 0) {
+                    content
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // a screen's content arrives once, as the web's [data-enter]; the bar is outside, so it never waits
+                        .modifier(RiseOnce())
+                    if inline { bar }
+                }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { page = $0 }
+                // the footer shows whole or starts below the fold: when the page fits but the footer does not, the page
+                // takes the visible height, so the footer's last line never sits half under the bar at rest
+                .frame(minHeight: page < visible && page + footer > visible ? visible : nil, alignment: .top)
                 SiteFooter().padding(.horizontal, 24)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { footer = $0 }
             }
         }
+        // the height between the header and the bar (or the keyboard): the scroll view's frame already leaves them out
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { visible = $0 }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { Header() }
@@ -179,6 +191,7 @@ struct Header: View {
                 }
                 .buttonStyle(PlainPress())
                 .accessibilityLabel("Back")
+                .accessibilityShowsLargeContentViewer()
                 // the glyph, not its 44pt box, lines up with the page edge, as the person icon does on the right
                 .padding(.leading, -10)
             }
@@ -196,12 +209,14 @@ struct Header: View {
             }
             .buttonStyle(PlainPress())
             .accessibilityLabel("Kindred Snap")
+            .accessibilityShowsLargeContentViewer()
             // offered the whole free width first, so ViewThatFits drops the words only when they truly do not fit
             .layoutPriority(1)
             Spacer(minLength: 0)
             // Back, Sign in/out and Account always keep their size; only the wordmark gives way
-            AccountLink().fixedSize()
-            AccountButton().padding(.trailing, -10)
+            // the header stays capped at xxxLarge; at the accessibility sizes a long press shows each item large
+            AccountLink().fixedSize().accessibilityShowsLargeContentViewer()
+            AccountButton().padding(.trailing, -10).accessibilityShowsLargeContentViewer()
         }
         .padding(.horizontal, 24)
         .padding(.top, 16)

@@ -238,7 +238,7 @@ final class APIClientTests: XCTestCase {
             XCTAssertEqual(s.answer.reasons, reasons)
             XCTAssertEqual(s.quotes, ["Patients up to 400% receive 60% off."], "each quote once, none empty")
             let lines = try FastScanLines.lines(s.answer, hospital: s.hospitalName, blanks: s.blanks)
-            XCTAssertEqual(lines.paragraphs.count, 1 + reasons.count, "one paragraph per reason, in the order given (\(body))")
+            XCTAssertGreaterThanOrEqual(lines.body.count, 1 + reasons.count, "one line per sentence, each reason in the order given (\(body))")
             // the bar never offers Case review, whatever caseReview says (A9)
             XCTAssertFalse(ScanAnswerView.actions(key, caseId: s.id).contains { $0.label.localizedCaseInsensitiveContains("review") })
         }
