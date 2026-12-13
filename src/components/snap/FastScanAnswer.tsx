@@ -21,7 +21,11 @@ export function FastScanAnswer({ lines, hospitalName, quotes = [], headingRef }:
       <h1 ref={headingRef} tabIndex={-1} className="my-1 outline-none">
         {lines.title}
       </h1>
-      <p className="text-lg">{lines.body.join(" ")}</p>
+      {lines.body.map((line, i) => (
+        <p key={i} className="text-lg">
+          {line}
+        </p>
+      ))}
       {lines.action && <p className="font-medium">{lines.action}</p>}
       {lines.foot && <p className="text-muted">{lines.foot}</p>}
       {lines.fromPolicy && quotes.length > 0 && (
