@@ -296,6 +296,32 @@ export async function questionsScreen(id: string, sp: SearchParams) {
 }
 
 /**
+ * Mock 4a in its free form (web only): the answers kept by "Continue", ready to run. The form carries them back to the
+ * scan, which checks them again. A case with no kept answers goes back to its questions.
+ */
+export async function readyScreen(id: string) {
+  fastScanOrNotFound();
+  const { c } = await caseAccess(id);
+  if (!isScanCase(c)) notFound();
+  const i = c.income;
+  if ((c.state !== "created" && c.state !== "scanned") || !i?.homeState || !i.insurance) redirect(`/case/${id}/questions`);
+  return {
+    screen: "ready" as const,
+    id,
+    code: c.code,
+    hospitalName: c.hospitalName,
+    answers: {
+      income: String(i.annualCents / 100),
+      household: String(i.householdSize),
+      state: i.homeState,
+      insurance: i.insurance,
+      programs: i.programs?.length ? i.programs : ["none"],
+      balance: c.balanceCents != null ? String(c.balanceCents / 100) : "",
+    },
+  };
+}
+
+/**
  * Mocks 6a to 6g: the stored answer by key (src/lib/fastScan/answer.ts), with the blanks its lines name. No text: the
  * screen holds the approved lines. Percents are in hundredths (23534 is 235.34%).
  */

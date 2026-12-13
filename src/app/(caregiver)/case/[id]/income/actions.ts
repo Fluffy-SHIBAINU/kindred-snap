@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { isScanCase } from "@/lib/case/route";
+import { fastScanPagesOn } from "@/lib/server/scan";
 import { investigationAllowed, runInvestigation } from "@/lib/pipeline";
 import { caseAccess } from "@/lib/server/access";
 import { extractDocument, hrefFor, incomeCentsFrom, now, parseIncome, pipelineDeps, refreshBack, storeDocument, uploadFrom } from "@/lib/server/cases";
@@ -26,10 +27,10 @@ export async function setIncomeAndStart(formData: FormData): Promise<void> {
     refreshBack();
     redirect(hrefFor(c));
   }
-  // the investigation lock: a real case goes Home, where Fast Scan starts; nothing is written
+  // the investigation lock: a real case goes to the hospital picker, which says why (W36); nothing is written
   if (!investigationAllowed(c)) {
     refreshBack();
-    redirect("/");
+    redirect(fastScanPagesOn() ? "/scan?from=bill" : "/");
   }
 
   const annualCents = parseIncome(String(formData.get("income") ?? ""));

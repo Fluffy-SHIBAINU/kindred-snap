@@ -8,7 +8,8 @@ import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
 import { FakeWaive, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
 import { investigationAllowed, InvestigationLocked, runInvestigation } from "@/lib/pipeline";
 import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
-import { readAnswers, runScan, startScan, type ScanAnswers } from "@/lib/server/scan";
+import { fastScanPagesOn, readAnswers, runScan, startScan, type ScanAnswers } from "@/lib/server/scan";
+import { saveAnswers } from "@/app/(caregiver)/scan/actions";
 import { ownCases } from "@/lib/server/access";
 import { caseTile } from "@/lib/server/screens";
 import type { Case } from "@/lib/types";
@@ -433,11 +434,18 @@ describe("the investigation lock (switch on)", () => {
     expect((await store.cases.get("real-1"))!.state).toBe("created");
   });
 
-  it("the income step sends a real case Home with nothing written", async () => {
+  it("the income step sends a real case to the hospital picker (W36) with nothing written", async () => {
     const real: Case = { ...(await store.cases.get("demo"))!, id: "real-2", code: "SNAP-REAL22", ownerId: OWNER, fixtureKey: undefined, state: "created", income: null, consent: null };
     await store.cases.put(real);
-    expect(await bodyOf(await casePost(post("/api/v1/cases/real-2/income", form({ income: "37,560", household: "1" })), ctx("real-2", "income")))).toEqual({ status: 200, body: { next: "/" } });
+    expect(await bodyOf(await casePost(post("/api/v1/cases/real-2/income", form({ income: "37,560", household: "1" })), ctx("real-2", "income")))).toEqual({ status: 200, body: { next: "/scan?from=bill" } });
     expect((await store.cases.get("real-2"))!).toMatchObject({ state: "created", income: null, consent: null });
+  });
+
+  it("while the pay step is asked for (PAYMENTS_SCAN not off) the picker does not exist, so the real case goes Home as before", async () => {
+    process.env.PAYMENTS_SCAN = "test";
+    const real: Case = { ...(await store.cases.get("demo"))!, id: "real-3", code: "SNAP-REAL33", ownerId: OWNER, fixtureKey: undefined, state: "created", income: null, consent: null };
+    await store.cases.put(real);
+    expect(await bodyOf(await casePost(post("/api/v1/cases/real-3/income", form({ income: "37,560", household: "1" })), ctx("real-3", "income")))).toEqual({ status: 200, body: { next: "/" } });
   });
 });
 
@@ -445,5 +453,52 @@ describe("tiles", () => {
   it("a Fast Scan case's tile has no status line and no name, and points at its questions", async () => {
     const c = await newScanCase();
     expect(caseTile(c)).toMatchObject({ status: null, firstName: null, href: `/case/${c.id}/questions` });
+  });
+});
+
+describe("the web pages' switch (3b)", () => {
+  it("is on only while FAST_SCAN is on and scans are free", () => {
+    expect(fastScanPagesOn({ FAST_SCAN: "on" })).toBe(true);
+    expect(fastScanPagesOn({ FAST_SCAN: "on", PAYMENTS_SCAN: "off" })).toBe(true);
+    for (const env of [{}, { FAST_SCAN: "" }, { FAST_SCAN: "ON" }, { FAST_SCAN: "1" }, { FAST_SCAN: "on", PAYMENTS_SCAN: "test" }, { FAST_SCAN: "on", PAYMENTS_SCAN: "live" }])
+      expect(fastScanPagesOn(env as NodeJS.ProcessEnv)).toBe(false);
+  });
+});
+
+describe("the questions page's Continue (3b)", () => {
+  const target = async (p: Promise<unknown>) => {
+    const e = await p.then(() => null, (err: { digest?: string }) => err);
+    return String(e?.digest ?? "");
+  };
+  const answers = { household: "1", income: "37,560", state: "WA", insurance: "no", program: "none", balance: "1,250" };
+
+  it("stores the answers and goes to 4a, with nothing run or used", async () => {
+    const c = await newScanCase();
+    expect(await target(saveAnswers(form({ caseId: c.id, ...answers })))).toContain(`/case/${c.id}/ready;`);
+    const saved = (await store.cases.get(c.id))!;
+    expect(saved).toMatchObject({ state: "created", balanceCents: 125000, income: { annualCents: 3756000, householdSize: 1, homeState: "WA", insurance: "no", programs: [] } });
+    expect(saved.eligibility?.scan).toBeUndefined();
+  });
+
+  it("a wrong answer goes back to the questions with its key, and nothing is stored", async () => {
+    const c = await newScanCase();
+    expect(await target(saveAnswers(form({ caseId: c.id, ...answers, state: "" })))).toContain(`/case/${c.id}/questions?error=state;`);
+    expect((await store.cases.get(c.id))!.income).toBeNull();
+  });
+
+  it("Medicaid answers 6g at Continue, with no 4a", async () => {
+    const c = await newScanCase();
+    expect(await target(saveAnswers(form({ caseId: c.id, ...answers, program: "medicaid" })))).toContain(`/case/${c.id}/scan;`);
+    expect((await store.cases.get(c.id))!.state).toBe("scanned");
+  });
+
+  it("is 404 while the pay step is asked for, and for another account", async () => {
+    const c = await newScanCase();
+    process.env.PAYMENTS_SCAN = "test";
+    expect(await target(saveAnswers(form({ caseId: c.id, ...answers })))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
+    delete process.env.PAYMENTS_SCAN;
+    as("kindred:user-b");
+    expect(await target(saveAnswers(form({ caseId: c.id, ...answers })))).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/);
+    expect((await store.cases.get(c.id))!.income).toBeNull();
   });
 });

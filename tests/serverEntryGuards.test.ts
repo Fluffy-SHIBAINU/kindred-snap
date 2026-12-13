@@ -50,11 +50,26 @@ const FAST_SCAN_ENTRIES = [
   "src/app/api/v1/hospitals/route.ts#GET",
   "src/app/(caregiver)/scan/actions.ts#startScanAction",
   "src/app/(caregiver)/scan/actions.ts#answerQuestions",
+  "src/app/(caregiver)/scan/actions.ts#saveAnswers",
+  "src/app/(caregiver)/scan/actions.ts#runFromReady",
   "src/lib/server/screens.ts#pickerScreen",
   "src/lib/server/screens.ts#questionsScreen",
+  "src/lib/server/screens.ts#readyScreen",
   "src/lib/server/screens.ts#scanScreen",
 ];
-const SWITCH_CALL = /\b(fastScanOn|fastScanOrNotFound)\s*\(/;
+const SWITCH_CALL = /\b(fastScanOn|fastScanOrNotFound|fastScanPagesOn)\s*\(/;
+
+/**
+ * Fast Scan's web pages (PR 3b) and the loader each one reads. A page checks the switch (and the pay switch,
+ * fastScanPagesOn) before anything else, then calls its loader, which checks the switch again, then sign-in and the
+ * case's owner (requireViewer, caseAccess).
+ */
+const FAST_SCAN_PAGES: Record<string, string> = {
+  "src/app/(caregiver)/scan/page.tsx": "pickerScreen",
+  "src/app/(caregiver)/case/[id]/questions/page.tsx": "questionsScreen",
+  "src/app/(caregiver)/case/[id]/ready/page.tsx": "readyScreen",
+  "src/app/(caregiver)/case/[id]/scan/page.tsx": "scanScreen",
+};
 
 /** The page loaders the web pages and the app's GET routes both run (src/lib/server/screens.ts). */
 const LOADER_FILE = "src/lib/server/screens.ts";
@@ -148,6 +163,25 @@ describe("server entry guards", () => {
       expect(SWITCH_CALL.test(body!), `${key} does not check FAST_SCAN`).toBe(true);
       expect(GUARD_CALL.test(body!), `${key} has no sign-in guard`).toBe(true);
     }
+  });
+
+  it("every Fast Scan page checks the switch first, then its loader checks the switch, sign-in and ownership, in that order", () => {
+    const byKey = new Map(loaders.map((e) => [e.key, e.body]));
+    for (const [page, loader] of Object.entries(FAST_SCAN_PAGES)) {
+      const body = stripComments(read(page));
+      const first = body.search(/if \(!fastScanPagesOn\(\)\) notFound\(\);/);
+      expect(first, `${page} does not check fastScanPagesOn`).toBeGreaterThan(-1);
+      const call = body.search(new RegExp(`\\b${loader}\\(`));
+      expect(call, `${page} does not call ${loader}`).toBeGreaterThan(first);
+      const lb = byKey.get(`${LOADER_FILE}#${loader}`)!;
+      const sw = lb.search(SWITCH_CALL);
+      const guard = lb.search(GUARD_CALL);
+      expect(sw, `${loader} checks the switch`).toBeGreaterThan(-1);
+      expect(guard, `${loader} checks sign-in and ownership after the switch`).toBeGreaterThan(sw);
+    }
+    // every Fast Scan page file is in the list
+    const pages = files.filter((f) => /^src\/app\/\(caregiver\)\/(scan|case\/\[id\]\/(questions|ready|scan))\/page\.tsx$/.test(f));
+    expect(pages.sort()).toEqual(Object.keys(FAST_SCAN_PAGES).sort());
   });
 
   it("only the known places run the investigation, and the lock is inside it (A10)", () => {

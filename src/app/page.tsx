@@ -12,6 +12,7 @@ import { formatUsd } from "@/lib/money";
 import { lineMarks } from "@/lib/motion";
 import { FIGURE_CLASS } from "@/components/snap/figure";
 import { SnapMark } from "@/components/snap/SnapMark";
+import { fastScanPagesOn } from "@/lib/server/scan";
 
 export const metadata: Metadata = { title: "Kindred Snap" };
 
@@ -57,10 +58,17 @@ export default function Landing() {
                 Every finding shows the bill line it rests on, and the hospital&apos;s own assistance policy is quoted, not summarised.
               </p>
               <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-                <a href="/snap" className={`${primary} w-full gap-2 sm:w-auto`}>
-                  <CameraIcon size={22} />
-                  Snap a bill
-                </a>
+                {/* Fast Scan on: the primary action leads to the hospital picker (W28); off, Home is as it was */}
+                {fastScanPagesOn() ? (
+                  <a href="/scan" className={`${primary} w-full sm:w-auto`}>
+                    Check a hospital bill
+                  </a>
+                ) : (
+                  <a href="/snap" className={`${primary} w-full gap-2 sm:w-auto`}>
+                    <CameraIcon size={22} />
+                    Snap a bill
+                  </a>
+                )}
                 <a href="/sample" rel="nofollow" className={`${secondary} w-full sm:w-auto`}>See a case</a>
                 <a href="/practice-bill" download className={download}>Download a practice bill</a>
               </div>

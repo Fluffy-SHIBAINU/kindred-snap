@@ -5,7 +5,7 @@ import { isScanCase } from "@/lib/case/route";
 import { caseAccess, requireViewer } from "@/lib/server/access";
 import { refreshBack } from "@/lib/server/cases";
 import { fastScanOn } from "@/lib/server/flags";
-import { readAnswers, runScan, startScan } from "@/lib/server/scan";
+import { fastScanPagesOn, readAnswers, runScan, startScan } from "@/lib/server/scan";
 import { getServerStore } from "@/lib/server/store";
 
 /**
@@ -47,4 +47,48 @@ export async function answerQuestions(formData: FormData): Promise<{ error: "pay
   }
   refreshBack();
   redirect(`/case/${id}/scan`);
+}
+
+/**
+ * The web's questions (3 Questions), "Continue": the answers are checked and kept on the case, which stays where it is,
+ * and the person sees 4a before anything runs. Medicaid or QMB needs no sheet and no pay step (plan §1.4), so it answers
+ * 6g at once. A wrong answer re-shows the questions with that question's line (W30 to W35).
+ */
+export async function saveAnswers(formData: FormData): Promise<void> {
+  if (!fastScanPagesOn()) notFound();
+  const id = String(formData.get("caseId") ?? "");
+  const { store, c } = await caseAccess(id, {}, { write: true });
+  if (!isScanCase(c)) notFound();
+  if (c.state !== "created" && c.state !== "scanned") {
+    refreshBack();
+    redirect(`/case/${id}`);
+  }
+  const read = readAnswers(formData);
+  if (!read.ok) redirect(`/case/${id}/questions?error=${read.error}`);
+  const a = read.answers;
+  if (a.programs.includes("medicaid") || a.programs.includes("qmb")) {
+    const r = await runScan(store, c, a);
+    if (!r.ok) notFound();
+    refreshBack();
+    redirect(`/case/${id}/scan`);
+  }
+  const at = new Date().toISOString();
+  await store.cases.put({
+    ...c,
+    income: { annualCents: a.annualCents, householdSize: a.householdSize, source: "typed", homeState: a.homeState, insurance: a.insurance, programs: a.programs },
+    balanceCents: a.balanceCents ?? undefined,
+    updatedAt: at,
+  });
+  refreshBack();
+  redirect(`/case/${id}/ready`);
+}
+
+/**
+ * 4a's "Run Fast Scan" on the web: the scan from the answers the page carries (answerQuestions checks them again). The
+ * web pages exist only while scans are free, so the pay step's answer cannot come back here; if it does, nothing ran.
+ */
+export async function runFromReady(formData: FormData): Promise<void> {
+  if (!fastScanPagesOn()) notFound();
+  await caseAccess(String(formData.get("caseId") ?? ""), {}, { write: true });
+  if (await answerQuestions(formData)) notFound();
 }
