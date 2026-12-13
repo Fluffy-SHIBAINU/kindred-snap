@@ -37,7 +37,7 @@ const ACTIONS: Record<string, (id: string, form: FormData, sp: SearchParams) => 
   send: (id, _form, sp) => approveAndSendAction(id, parseWalkHints(sp)),
   close: (id) => closeCaseAction(id),
   delete: (id) => deleteCaseAction(id),
-  // Fast Scan: the questions, then the scan. Answers 409 while the pay step it would need is not built.
+  // Fast Scan: the questions, then the scan. Answers 409 payment_needed when the case has no scan to run on (PR 5).
   scan: async (id, form) => {
     const r = await answerQuestions(withCase(form, id));
     return r ? json(r, 409) : undefined;

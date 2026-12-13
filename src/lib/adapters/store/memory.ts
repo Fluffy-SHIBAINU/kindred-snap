@@ -23,11 +23,11 @@ class MemCollection<T extends object> implements Collection<T> {
   }
 }
 
-/** The unique rules of 0004_purchases.sql: true when `a` and `b` may not both exist. */
+/** The unique rules of 0004_purchases.sql (purchases_one_free as 0006 makes it): true when `a` and `b` may not both exist. */
 function clash(a: Purchase, b: Purchase): boolean {
   if (a.id === b.id) return true;
   if (a.stripeCheckoutSessionId && a.stripeCheckoutSessionId === b.stripeCheckoutSessionId) return true;
-  if (a.source === "free" && b.source === "free" && a.accountId === b.accountId && a.kind === b.kind) return true;
+  if (a.source === "free" && b.source === "free" && a.accountId === b.accountId && a.kind === b.kind && a.livemode === b.livemode) return true;
   if (!a.caseId || a.caseId !== b.caseId || a.kind !== b.kind) return false;
   const paidReview = (p: Purchase) => p.status === "paid" || p.status === "disputed";
   return a.kind === "fast_scan" || (paidReview(a) && paidReview(b));
@@ -68,11 +68,11 @@ class MemPurchases implements Purchases {
     return this.write({ ...row, stripeCheckoutSessionId: sessionId, expiresAt });
   }
 
-  async claimScan(accountId: string, caseId: string): Promise<Purchase | null> {
+  async claimScan(accountId: string, caseId: string, livemode: boolean): Promise<Purchase | null> {
     const held = this.find((p) => p.kind === "fast_scan" && p.accountId === accountId && p.caseId === caseId);
     if (held) return held;
     const free = [...this.rows.values()]
-      .filter((p) => p.accountId === accountId && p.kind === "fast_scan" && p.status === "paid" && !p.caseId && !p.usedAt)
+      .filter((p) => p.accountId === accountId && p.kind === "fast_scan" && p.livemode === livemode && p.status === "paid" && !p.caseId && !p.usedAt)
       .sort((a, b) => (a.source === "free" ? 0 : 1) - (b.source === "free" ? 0 : 1) || this.order(a, b))[0];
     if (!free) return null;
     if (!this.write({ ...free, caseId })) return this.find((p) => p.kind === "fast_scan" && p.accountId === accountId && p.caseId === caseId);
@@ -83,6 +83,12 @@ class MemPurchases implements Purchases {
     const row = this.rows.get(id);
     if (!row || row.caseId !== caseId || row.usedAt) return false;
     return this.write({ ...row, caseId: undefined });
+  }
+
+  async useScan(id: string, caseId: string, at: string): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (!row || row.caseId !== caseId || row.status !== "paid" || row.usedAt) return false;
+    return this.write({ ...row, usedAt: at });
   }
 
   async move(id: string, move: Parameters<Purchases["move"]>[1], fields: Parameters<Purchases["move"]>[2], event?: { id: string; type: string }): Promise<MoveResult> {

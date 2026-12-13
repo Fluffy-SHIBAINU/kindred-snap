@@ -90,6 +90,8 @@ const form = (fields: Record<string, string | string[]>) => {
   return f;
 };
 const QUESTIONS = { income: "48,000", household: "1", state: "WA", insurance: "yes", program: "none" };
+/** PAYMENTS_SCAN=test with everything it needs to take a payment (fake values; no Stripe call is made in this file). */
+const PAY_TEST = { PAYMENTS_SCAN: "test", STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_fake_for_tests", STRIPE_PRICE_FAST_SCAN: "price_fake_scan" };
 const post = (path: string, body?: FormData) => new NextRequest(BASE + path, { method: "POST", body });
 const get = (path: string) => new NextRequest(BASE + path);
 const ctx = (id: string, name: string) => ({ params: Promise.resolve({ id, name }) });
@@ -102,7 +104,7 @@ async function newScanCase(ccn = WA): Promise<Case> {
 }
 
 beforeEach(async () => {
-  for (const k of ["FAST_SCAN", "PAYMENTS_SCAN", "STAFF_BYPASS", "DEMO_CONTROLS", "KINDRED_AUTH_BYPASS"]) delete process.env[k];
+  for (const k of ["FAST_SCAN", "PAYMENTS_SCAN", "STAFF_BYPASS", "DEMO_CONTROLS", "KINDRED_AUTH_BYPASS", ...Object.keys(PAY_TEST)]) delete process.env[k];
   process.env.FAST_SCAN = "on";
   store = new MemoryStore();
   await seedDemo(store);
@@ -114,7 +116,7 @@ beforeEach(async () => {
   as(OWNER);
 });
 afterEach(() => {
-  delete process.env.FAST_SCAN;
+  for (const k of ["FAST_SCAN", ...Object.keys(PAY_TEST)]) delete process.env[k];
   delete (globalThis as { __snapWaive?: unknown }).__snapWaive;
 });
 
@@ -155,7 +157,7 @@ describe("the scan", () => {
     const rows = await store.purchases.forAccount(OWNER);
     expect(rows).toEqual([expect.objectContaining({ kind: "fast_scan", source: "open", status: "paid", amountCents: 0, livemode: false, caseId: c.id, usedAt: T0, hospitalCcn: WA, sheetVersion: "3" })]);
     // nothing for a later claim to take
-    expect(await store.purchases.claimScan(OWNER, "another-case")).toBeNull();
+    expect(await store.purchases.claimScan(OWNER, "another-case", false)).toBeNull();
   });
 
   it("records every outcome with its reason, the hospital and the sheet version, and no income or name (A15)", async () => {
@@ -197,13 +199,90 @@ describe("the scan", () => {
     expect(await store.purchases.forAccount(OWNER)).toEqual([]);
   });
 
-  it("with PAYMENTS_SCAN on, the pay step is not built: nothing runs and nothing changes", async () => {
+  it("with PAYMENTS_SCAN on but no way to take a payment (no price, key or webhook secret): no free scan either, nothing runs and nothing changes", async () => {
     process.env.PAYMENTS_SCAN = "test";
     const c = await newScanCase();
     waive.asked.length = 0;
     expect(await runScan(store, c, answers(), { waive, cleared: cleared.list })).toEqual({ ok: false, error: "payment_needed" });
     expect(waive.asked).toEqual([]);
     expect((await store.cases.get(c.id))!.state).toBe("created");
+    expect(await store.purchases.forAccount(OWNER)).toEqual([]);
+  });
+
+  it("A14: with PAYMENTS_SCAN off (or unset), every scan is free: each case writes its own used open row, and no free row is written", async () => {
+    for (const env of [{ ...PAY_TEST, PAYMENTS_SCAN: "off" }, { ...PAY_TEST, PAYMENTS_SCAN: undefined }]) {
+      store = new MemoryStore();
+      for (let i = 0; i < 2; i++) {
+        const c = await newScanCase();
+        const r = await runScan(store, c, answers(), { waive, cleared: cleared.list, env, now: () => T0 });
+        expect(r.ok && r.stored.answer.key).toBe("likely");
+      }
+      const rows = await store.purchases.forAccount(OWNER);
+      expect(rows.map((p) => [p.source, p.livemode, p.status, p.amountCents, Boolean(p.caseId), p.usedAt])).toEqual([["open", false, "paid", 0, true, T0], ["open", false, "paid", 0, true, T0]]);
+    }
+  });
+
+  it("A1 on the scan path: with PAYMENTS_SCAN on, the first case's 6a uses the free scan; the next case is payment_needed and nothing runs", async () => {
+    const c1 = await newScanCase();
+    const r = await runScan(store, c1, answers(), { waive, cleared: cleared.list, env: PAY_TEST, now: () => T0 });
+    expect(r.ok && r.stored.answer.key).toBe("likely");
+    expect(await store.purchases.forAccount(OWNER)).toEqual([expect.objectContaining({ source: "free", livemode: false, status: "paid", amountCents: 0, caseId: c1.id, usedAt: T0 })]);
+    // a re-run on the same case keeps its scan and writes nothing more
+    expect((await runScan(store, r.ok ? r.c : c1, answers({ annualCents: 2_000_000 }), { waive, cleared: cleared.list, env: PAY_TEST })).ok).toBe(true);
+    const c2 = await newScanCase();
+    waive.asked.length = 0;
+    expect(await runScan(store, c2, answers(), { waive, cleared: cleared.list, env: PAY_TEST })).toEqual({ ok: false, error: "payment_needed" });
+    expect(waive.asked).toEqual([]);
+    expect((await store.cases.get(c2.id))!.state).toBe("created");
+    expect(await store.purchases.forAccount(OWNER)).toHaveLength(1);
+  });
+
+  it("A5: can't check, unreachable and the policy doesn't say use nothing; the scan claimed for them goes back to the account", async () => {
+    const silentSheet = sheet(3, { discount_tiers: { value: [{ min_fpl_exclusive: "250", max_fpl_inclusive: "400", discount_percent: 50 }] } });
+    const cases: Array<[FakeAnswer | "unreachable", string, readonly { ccn: string; version: number }[]]> = [
+      [silentSheet, "silent", cleared.list],
+      ["unreachable", "unreachable", cleared.list],
+      [sheet(4), "cant", cleared.list],
+    ];
+    const serve = useWaive; // not a React hook: the name only starts with "use"
+    for (const [served, key, list] of cases) {
+      serve({ [WA]: sheet(3) });
+      const c = await newScanCase();
+      serve({ [WA]: served });
+      const r = await runScan(store, c, answers({ annualCents: 3_600_000 }), { waive, cleared: list, env: PAY_TEST, now: () => T0 });
+      expect(r.ok && [r.stored.answer.key, r.stored.answer.usesScan]).toEqual([key, false]);
+      const [free] = await store.purchases.forAccount(OWNER);
+      expect(free).toMatchObject({ source: "free", status: "paid" });
+      expect(free.caseId).toBeUndefined();
+      expect(free.usedAt).toBeUndefined();
+    }
+    // the free scan is still the account's: the next real answer uses it
+    useWaive({ [WA]: sheet(3) });
+    const c = await newScanCase();
+    expect((await runScan(store, c, answers(), { waive, cleared: cleared.list, env: PAY_TEST, now: () => T0 })).ok).toBe(true);
+    expect(await store.purchases.forAccount(OWNER)).toEqual([expect.objectContaining({ source: "free", caseId: c.id, usedAt: T0 })]);
+  });
+
+  it("A8 with payments on: Medicaid or QMB claims nothing and writes no row", async () => {
+    const c = await newScanCase();
+    const r = await runScan(store, c, answers({ programs: ["qmb"] }), { waive, cleared: cleared.list, env: PAY_TEST });
+    expect(r.ok && r.stored.answer.key).toBe("qmb");
+    expect(await store.purchases.forAccount(OWNER)).toEqual([]);
+  });
+
+  it("A13: deleting a case gives back its claimed, unused scan; a used one stays used", async () => {
+    const { deleteCase } = await import("@/lib/caseFlow");
+    const helper = { id: OWNER, role: "helper" as const };
+    const c = await newScanCase();
+    const claimed = await import("@/lib/server/scanEntitlement").then((m) => m.claimScanFor(store.purchases, OWNER, c.id, false, T0));
+    if (!claimed.ok) throw new Error("no scan");
+    await deleteCase(store, c.id, helper, T0);
+    expect((await store.purchases.get(claimed.scan.id))?.caseId).toBeUndefined();
+    const done = await newScanCase();
+    const r = await runScan(store, done, answers(), { waive, cleared: cleared.list, env: PAY_TEST, now: () => T0 });
+    expect(r.ok).toBe(true);
+    await deleteCase(store, done.id, helper, T0);
+    expect(await store.purchases.get(claimed.scan.id)).toMatchObject({ caseId: done.id, usedAt: T0 });
   });
 
   it("the sheet's programs reach the rules: SNAP on a presumptive list gives W3", async () => {
@@ -356,8 +435,10 @@ describe("the API, switch on", () => {
     expect(await bodyOf(await scanPost(post("/api/v1/scan", form({ ccn: "nope" }))))).toEqual({ status: 404, body: { error: "not_found" } });
   });
 
-  it("with PAYMENTS_SCAN on, the scan answers 409 and nothing changes", async () => {
-    process.env.PAYMENTS_SCAN = "test";
+  it("with PAYMENTS_SCAN on, the first case's scan is free and the next case's answers 409 with nothing changed", async () => {
+    Object.assign(process.env, PAY_TEST);
+    const c1 = await newScanCase();
+    expect(await bodyOf(await casePost(post(`/api/v1/cases/${c1.id}/scan`, form(QUESTIONS)), ctx(c1.id, "scan")))).toEqual({ status: 200, body: { next: `/case/${c1.id}/scan` } });
     const c = await newScanCase();
     expect(await bodyOf(await casePost(post(`/api/v1/cases/${c.id}/scan`, form(QUESTIONS)), ctx(c.id, "scan")))).toEqual({ status: 409, body: { error: "payment_needed" } });
     expect((await store.cases.get(c.id))!.state).toBe("created");

@@ -71,7 +71,8 @@ export async function startCheckout(form: FormData, requestUrl: string, deps: Pa
   const mode = paymentMode(kind as PurchaseKind, deps.env);
   if (!mode.on) return json({ error: "payments_off" }, 403);
   const ledger = store.purchases;
-  const mine = await ledger.forAccount(viewer.id);
+  // only this mode's rows: a test-mode row never counts toward, or stands in for, a live one (plan §2.5)
+  const mine = (await ledger.forAccount(viewer.id)).filter((p) => p.livemode === (mode.mode === "live"));
   if (kind === "case_review" && mine.some((p) => paidReview(p, caseId))) return json({ error: "already_paid" }, 409);
 
   const payments = getPayments(deps.env);

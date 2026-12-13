@@ -192,4 +192,17 @@ describe("/admin/payments", () => {
     const c = (await store.cases.get("case-a"))!;
     for (const hidden of ["case-a", "case-b", c.code, c.patientName, c.hospitalName]) expect(html).not.toContain(hidden);
   });
+
+  it("counts each mode apart: one account's test and live purchases are two rows, never added together", async () => {
+    await pending();
+    await pending();
+    const live = await pending({ livemode: true });
+    await store.purchases.move(live.id, "paid", { at: T0, amountCents: 99, paymentIntentId: "pi_live" });
+    session.admin = true;
+    const s = await adminPaymentsScreen();
+    const mine = s.accounts.filter((a) => a.accountId === OWNER).map((a) => [a.livemode, a.total, a.paid, a.pending]);
+    expect(mine.sort()).toEqual([[false, 2, 0, 2], [true, 1, 1, 0]]);
+    const html = renderToStaticMarkup(await AdminPaymentsPage());
+    for (const shown of ["Mode", "Test", "Live"]) expect(html).toContain(shown);
+  });
 });

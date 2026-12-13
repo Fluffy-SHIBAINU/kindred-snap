@@ -44,8 +44,20 @@ review per case, one scan per case), row level security on both with no policy (
 owner's yes: the dashboard SQL editor, or MCP `apply_migration` with name `purchases` and that file only. Never with
 `supabase db push` on the live project. Nothing reads or writes these tables until payments are switched on.
 
+## 0006: one free scan per mode (needs the owner's yes: an exception to the additive-only rule)
+
+`migrations/0006_free_per_mode.sql` replaces the unique index `purchases_one_free` (0004) with one of the same name on
+`(account_id, kind, livemode)`: one free row per account, kind and mode, so a test-mode free scan on a preview does not
+use up the account's live one. It removes no row, column or table, but it drops an index, which the additive-only rule
+does not allow: there is no additive way, because the old index would still refuse the second mode's free row. The new
+index is looser than the old, so building it cannot fail on rows already there. It is built under a temporary name
+before the old one is dropped, then renamed. It is not applied to any hosted project. Apply it on its own, only with
+the owner's yes: the dashboard SQL editor, or MCP `apply_migration` with name `free_per_mode` and that file only. Never
+with `supabase db push` on the live project. Until it is applied, the live ledger keeps one free row per account and
+kind, which is what live mode alone needs.
+
 `config.toml` exists only for CI's `store-contract-supabase` job, which runs `supabase start` on the runner and applies
-0001-0004 to a throwaway local database. It names no hosted project; do not `supabase link` this folder.
+every migration in `migrations/` to a throwaway local database. It names no hosted project; do not `supabase link` this folder.
 
 ## Environment
 

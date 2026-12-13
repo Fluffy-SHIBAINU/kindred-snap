@@ -38,8 +38,8 @@ export class PurchaseNotFound extends Error {
 
 /**
  * The `purchases` ledger (supabase/migrations/0004_purchases.sql). Every write is one conditional statement, and both
- * stores enforce the same unique rules: one row per Stripe session, one free row per account and kind, one paid Case
- * review per case, one scan per case. tests/purchases.contract.test.ts runs the same suite against both.
+ * stores enforce the same unique rules: one row per Stripe session, one free row per account, kind and mode
+ * (0006_free_per_mode.sql), one paid Case review per case, one scan per case. tests/purchases.contract.test.ts runs the same suite against both.
  */
 export type Purchases = {
   /** Writes the row unless its id or a unique rule already holds one: "ok", or "exists" with nothing written. */
@@ -54,12 +54,15 @@ export type Purchases = {
   /** Puts the Stripe session on a pending row that has none yet; false when the row is not such a row. */
   attachSession(id: string, sessionId: string, expiresAt: string): Promise<boolean>;
   /**
-   * Ties a usable scan to the case: the one the case already holds, else the account's free scan, else its oldest paid
-   * scan; each paid, tied to no case and not used. Null when there is none.
+   * Ties a usable scan to the case: the one the case already holds (of any mode and status: one scan per case is the
+   * database's rule, so the caller decides what a held row allows), else the account's free scan of this mode, else its
+   * oldest paid scan of this mode; each paid, tied to no case and not used. Null when there is none.
    */
-  claimScan(accountId: string, caseId: string): Promise<Purchase | null>;
+  claimScan(accountId: string, caseId: string, livemode: boolean): Promise<Purchase | null>;
   /** Gives a claimed scan back to the account, only while this case holds it and it is not used. */
   releaseScan(id: string, caseId: string): Promise<boolean>;
+  /** Marks a claimed scan used, once: only while this case holds it, it is paid and not used yet. A used scan is never released. */
+  useScan(id: string, caseId: string, at: string): Promise<boolean>;
   /**
    * The one status move (purchase_move). With an event, the event id is recorded in the same transaction, and an id
    * already recorded answers "seen". Throws PurchaseNotFound, recording nothing, when the purchase does not exist.
