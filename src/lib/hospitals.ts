@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fastScanE2e } from "@/lib/server/fastScanE2e";
 
 /** One hospital from the public CMS list (fixtures/hospital-list.json): every hospital, with or without a sheet. */
 export type Hospital = { ccn: string; name: string; city: string; state: string };
 
 let cache: Hospital[] | null = null;
 
-/** The hospital file, read once per instance. */
+/** The hospital file, read once per instance; the local Playwright server adds its fictional hospitals first (fastScanE2e). */
 export function hospitals(): Hospital[] {
-  cache ??= (JSON.parse(readFileSync(join(process.cwd(), "fixtures", "hospital-list.json"), "utf8")) as { hospitals: Hospital[] }).hospitals;
+  cache ??= [...(fastScanE2e()?.hospitals ?? []), ...(JSON.parse(readFileSync(join(process.cwd(), "fixtures", "hospital-list.json"), "utf8")) as { hospitals: Hospital[] }).hospitals];
   return cache;
 }
 

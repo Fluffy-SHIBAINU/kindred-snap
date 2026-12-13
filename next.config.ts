@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { contentSecurityPolicy } from "./src/lib/csp";
 
 const nextConfig: NextConfig = {
+  // Playwright runs a second `next dev` (FAST_SCAN on, port 3104); Next allows one dev server per build folder
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   // development prints each Server Function call with its arguments; the upload action takes a bill photo
   logging: { serverFunctions: false },
   // one policy on every route (docs/features/snap-incognito.md §9)
