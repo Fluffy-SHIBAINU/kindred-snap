@@ -41,7 +41,7 @@ async function check(page: Page, name: string) {
 async function big(...targets: Locator[]) {
   for (const t of targets) {
     const box = (await t.boundingBox())!;
-    expect(Math.min(box.height, box.width), await t.textContent()).toBeGreaterThanOrEqual(44);
+    expect(Math.min(box.height, box.width), (await t.textContent()) ?? "").toBeGreaterThanOrEqual(44);
   }
 }
 
