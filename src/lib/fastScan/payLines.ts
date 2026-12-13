@@ -1,6 +1,6 @@
 /**
  * The pay step's lines (the payments mocks 4a, 4b, 5a, 5b and 5c), word for word from the signed-off payments
- * STRINGS.md, each approved by Shawn on 2026-12-11 or already Snap's. tests/fastScanPayLines.test.ts holds them to that
+ * STRINGS.md, each approved on 2026-12-11 or already Snap's. tests/fastScanPayLines.test.ts holds them to that
  * list (A16). Lines the free form already shows ("Ready to Check", "Fast Scan", "Free", "Run Fast Scan", "Change my
  * answers", "We’re On It" and the feed) stay in RunFastScan.tsx, where the app's shared-words test reads them.
  */

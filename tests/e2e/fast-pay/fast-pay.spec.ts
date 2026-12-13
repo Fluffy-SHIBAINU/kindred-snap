@@ -106,11 +106,3 @@ test("not confirmed yet: 5c, which keeps asking by itself", async ({ page }) => 
   await expect(page.getByRole("status")).toHaveText("This takes a few seconds. This page moves on by itself.");
   await check(page, "24-5c-confirming");
 });
-
-test("the app's return hands back to the app for any address, and shows nothing", async ({ request }) => {
-  for (const q of ["session_id=cs_test_unknown&client=app", "purchase=nope&client=app", "client=app"]) {
-    const r = await request.get(`/pay/return?${q}`, { maxRedirects: 0 });
-    expect([303, 307, 308]).toContain(r.status());
-    expect(r.headers()["location"]).toBe("kindredsnap://paid");
-  }
-});

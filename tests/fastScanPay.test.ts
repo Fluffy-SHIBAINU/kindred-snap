@@ -7,6 +7,7 @@ import { FakePayments } from "@/lib/adapters/payments";
 import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
 import { FakeWaive, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
 import { loadCaseFixture } from "@/lib/fixtures";
+import { GET as appReturnGet } from "@/app/(caregiver)/pay/return/app/route";
 import { APP_RETURN, payReturnScreen } from "@/lib/server/payReturn";
 import { beforeRun, fastScanPagesOn, runScan, startScan, type ScanAnswers } from "@/lib/server/scan";
 import { payScreen, questionsScreen, readyScreen, scanScreen } from "@/lib/server/screens";
@@ -117,8 +118,9 @@ async function secondCase(): Promise<{ first: Case; c: Case }> {
 
 /** A Fast Scan checkout for the case, as the 4b button starts it: the pending row and its fake session. */
 async function startPaying(c: Case, extra: Record<string, string> = {}): Promise<Purchase> {
+  const before = new Set((await bought(c.id)).map((p) => p.id));
   expect((await checkout({ kind: "fast_scan", caseId: c.id, ...extra })).status).toBe(200);
-  return (await bought(c.id)).at(-1)!;
+  return (await bought(c.id)).find((p) => !before.has(p.id))!;
 }
 
 beforeEach(async () => {
@@ -279,6 +281,20 @@ describe("the pay screen (5a, 5b, 5c)", () => {
     expect((await store.purchases.get(p.id))?.status).toBe("pending");
   });
 
+  it("two checkouts on one case (the web's and the app's): paying the older one still shows 5a and runs the scan", async () => {
+    const { c } = await secondCase();
+    const web = await startPaying(c);
+    await startPaying(c, { client: "app" });
+    const rows = await bought(c.id);
+    expect(rows).toHaveLength(2);
+    const app = rows.find((r) => r.id !== web.id)!;
+    fake.pay(web.stripeCheckoutSessionId!, 99);
+    expect((await payScreen(c.id)).step).toBe("5a");
+    expect(await store.purchases.get(web.id)).toMatchObject({ status: "paid", caseId: c.id, usedAt: expect.any(String) });
+    expect((await store.purchases.get(app.id))?.status).toBe("pending");
+    expect((await store.cases.get(c.id))?.state).toBe("scanned");
+  });
+
   it("owner only; nothing bought goes to the case's own screen", async () => {
     const { first, c } = await secondCase();
     expect(await thrown(payScreen(c.id))).toContain(`/case/${c.id}/questions`);
@@ -342,9 +358,10 @@ describe("the API (A11)", () => {
 });
 
 describe("the app return (/pay/return?…&client=app, A12)", () => {
-  it("needs no sign-in: the proxy lets it through, and only that variant", async () => {
+  it("needs no sign-in: the proxy hands it to the route handler, keeping the query, and only that variant", async () => {
     const app = await proxy(new NextRequest("https://snap.kindred-ai.dev/pay/return?session_id=cs_test_fake_1&client=app"));
     expect(app.headers.get("location")).toBeNull();
+    expect(app.headers.get("x-middleware-rewrite")).toBe("https://snap.kindred-ai.dev/pay/return/app?session_id=cs_test_fake_1&client=app");
     const web = await proxy(new NextRequest("https://snap.kindred-ai.dev/pay/return?session_id=cs_test_fake_1"));
     expect(web.headers.get("location")).toContain("/sign-in");
   });
@@ -360,6 +377,20 @@ describe("the app return (/pay/return?…&client=app, A12)", () => {
     expect((await store.purchases.get(p.id))?.status).toBe("paid");
     // the scan runs when the app reloads the case (the pay screen), signed in
     expect((await store.cases.get(c.id))?.state).toBe("created");
+  });
+
+  it("the route handler answers a real 303 to the app (no streamed page), and marks a paid session paid", async () => {
+    const { c } = await secondCase();
+    const p = await startPaying(c, { client: "app" });
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    as(null);
+    for (const q of [`session_id=${p.stripeCheckoutSessionId}&client=app`, "session_id=cs_test_unknown&client=app", "purchase=nope&client=app", "client=app"]) {
+      const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?${q}`));
+      expect(r.status).toBe(303);
+      expect(r.headers.get("location")).toBe(APP_RETURN);
+      expect(await r.text()).toBe("");
+    }
+    expect((await store.purchases.get(p.id))?.status).toBe("paid");
   });
 
   it("the address grants nothing: unpaid, unknown, garbage or cancelled addresses all end the same way and write nothing", async () => {

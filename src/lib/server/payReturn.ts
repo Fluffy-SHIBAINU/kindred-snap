@@ -24,7 +24,7 @@ export const APP_RETURN = "kindredsnap://paid";
  * of the session; a cancel writes nothing. Every address, valid, unknown or garbage, ends the same way: the hand-back to
  * the app. The address grants nothing (A12): only a session Stripe itself reports paid moves a purchase.
  */
-async function appReturn(sessionId: string | null, env: Env, now: () => number): Promise<never> {
+export async function markAppReturn(sessionId: string | null, env: Env = process.env, now: () => number = Date.now): Promise<void> {
   if (sessionId) {
     try {
       const store = await getServerStore();
@@ -36,7 +36,15 @@ async function appReturn(sessionId: string | null, env: Env, now: () => number):
       console.error("pay return (app): not marked here:", (e as Error).message);
     }
   }
-  redirect(APP_RETURN);
+}
+
+/**
+ * The app variant's answer: a route handler (pay/return/app/route.ts, where the proxy rewrites it) so the hand-back is a
+ * real 303 with Location, not a streamed page's client-side redirect, which Safari may not follow to the app.
+ */
+export async function appReturnResponse(sessionId: string | null, env: Env = process.env, now: () => number = Date.now): Promise<Response> {
+  await markAppReturn(sessionId, env, now);
+  return new Response(null, { status: 303, headers: { location: APP_RETURN, "cache-control": "no-store" } });
 }
 
 /**
@@ -49,7 +57,11 @@ async function appReturn(sessionId: string | null, env: Env, now: () => number):
 export async function payReturnScreen(query: Query, env: Env = process.env, now: () => number = Date.now): Promise<PayReturn> {
   const sessionId = one(query.session_id);
   const purchaseId = one(query.purchase);
-  if (query.client === "app") return appReturn(sessionId, env, now);
+  if (query.client === "app") {
+    // the proxy sends this variant to the route handler; the page answers the same way if it is ever reached
+    await markAppReturn(sessionId, env, now);
+    redirect(APP_RETURN);
+  }
   const back = sessionId ? `/pay/return?session_id=${encodeURIComponent(sessionId)}` : `/pay/return?purchase=${encodeURIComponent(purchaseId ?? "")}`;
   const viewer = await requireViewer(back);
   if (!sessionId && !purchaseId) notFound();

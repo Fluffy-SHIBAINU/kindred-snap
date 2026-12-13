@@ -274,16 +274,18 @@ export async function pickerScreen(sp: SearchParams = {}) {
   return { screen: "picker" as const, query, hospitals: searchHospitals(query) };
 }
 
-/** The newest Fast Scan the account bought for this case, or null. */
-async function scanPurchaseFor(store: Store, c: Case): Promise<Purchase | null> {
-  const rows = (await store.purchases.forAccount(c.ownerId)).filter((p) => p.kind === "fast_scan" && p.source === "stripe" && p.intendedCaseId === c.id);
-  return rows.at(-1) ?? null;
+/** The Fast Scans the account bought for this case, oldest first (one case can hold a web and an app checkout). */
+async function scanPurchasesFor(store: Store, c: Case): Promise<Purchase[]> {
+  return (await store.purchases.forAccount(c.ownerId)).filter((p) => p.kind === "fast_scan" && p.source === "stripe" && p.intendedCaseId === c.id);
 }
+
+/** The one that counts: a paid scan still free for this case (unclaimed, or claimed by it), else the newest. */
+const scanPurchaseOf = (rows: Purchase[], c: Case): Purchase | null => rows.find((p) => p.status === "paid" && (!p.caseId || p.caseId === c.id)) ?? rows.at(-1) ?? null;
 
 /** A case with no answer yet and a paid scan bought for it, never run (the person paid and did not come back): its pay screen runs it. */
 async function toPaidScan(store: Store, c: Case): Promise<void> {
   if (c.state !== "created") return;
-  const p = await scanPurchaseFor(store, c);
+  const p = scanPurchaseOf(await scanPurchasesFor(store, c), c);
   if (p?.status === "paid" && !p.caseId && !p.usedAt) redirect(`/case/${c.id}/pay`);
 }
 
@@ -464,10 +466,11 @@ export async function resumeScreen(sp: SearchParams = {}) {
 
 /**
  * The payment return of a Fast Scan, by case (the payments mocks' 5a, 5b and 5c), for the web (after /pay/return) and
- * the iPhone app (after `kindredsnap://paid`, plan §1.6). Owner only. It reads the newest scan bought for the case:
- * - pending: Stripe's own record is read and the webhook's mark-paid move runs (whichever comes first wins). Stripe
- *   done but the payment not confirmed yet, or Stripe unreadable: "5c", and the page asks again by itself. Stripe's page
- *   left without paying (the session still open) or expired: "5b", nothing was charged;
+ * the iPhone app (after `kindredsnap://paid`, plan §1.6). Owner only. For each pending scan bought for the case, Stripe's
+ * own record is read and the webhook's mark-paid move runs (whichever comes first wins); then the one that counts is a
+ * paid one still free for the case, else the newest:
+ * - pending: Stripe done but a payment not confirmed yet, or Stripe unreadable: "5c", and the page asks again by itself.
+ *   Stripe's page left without paying (the session still open) or expired: "5b", nothing was charged;
  * - paid: "5a". A case with no answer yet runs its scan now from the answers it keeps, once (a case already answered
  *   runs nothing), and `next` is its answer;
  * - nothing bought, refunded or disputed: the case's own screen.
@@ -476,24 +479,27 @@ export async function payScreen(id: string) {
   fastScanOrNotFound();
   const { store, c } = await caseAccess(id, {}, { write: true });
   if (!isScanCase(c)) notFound();
-  let p = await scanPurchaseFor(store, c);
-  if (!p) redirect(hrefFor(c));
-  let session: string | null = null;
-  if (p.status === "pending" && p.stripeCheckoutSessionId) {
+  let rows = await scanPurchasesFor(store, c);
+  // a payment Stripe finished that is not confirmed yet, or a Stripe that cannot be read: keep asking (5c), never "nothing was charged"
+  let confirming = false;
+  for (const r of rows) {
+    if (r.status !== "pending" || !r.stripeCheckoutSessionId) continue;
     try {
-      const view = await getPayments().getSession(p.stripeCheckoutSessionId);
-      if (view && view.purchaseId === p.id) {
+      const view = await getPayments().getSession(r.stripeCheckoutSessionId);
+      if (view && view.purchaseId === r.id) {
         await markPaid(store.purchases, view, new Date().toISOString());
-        session = view.status;
+        if (view.status === "complete") confirming = true;
       }
     } catch (e) {
       console.error("pay screen: Stripe session not read:", (e as Error).message);
-      session = "unread";
+      confirming = true;
     }
-    p = (await store.purchases.get(p.id))!;
   }
+  rows = await scanPurchasesFor(store, c);
+  const p = scanPurchaseOf(rows, c);
+  if (!p) redirect(hrefFor(c));
   const base = { screen: "pay" as const, id, code: c.code, hospitalName: c.hospitalName, kind: "fast_scan" as const, amountCents: p.amountCents ?? null };
-  if (p.status === "pending") return { ...base, step: session === "complete" || session === "unread" ? ("5c" as const) : ("5b" as const), next: null };
+  if (p.status === "pending" || (p.status === "expired" && confirming)) return { ...base, step: confirming ? ("5c" as const) : ("5b" as const), next: null };
   if (p.status === "expired") return { ...base, step: "5b" as const, next: null };
   if (p.status !== "paid") redirect(hrefFor(c));
   let now = c;
