@@ -112,10 +112,13 @@ test("a paid scan given back by a non-answer: 4a with no price, “You already p
   // unused. A checkout that meets the unreachable turn is refused (cant_check) and /ready loads again: press once more.
   await toReady(page, "1", "Harbor Point Hospital");
   const pay = page.getByRole("button", { name: "Continue to payment" });
-  for (let i = 0; i < 4 && new URL(page.url()).pathname.endsWith("/ready"); i++) {
+  for (let i = 0; i < 4; i++) {
     await expect(pay).toBeEnabled();
+    const answered = page.waitForResponse((r) => r.url().endsWith("/api/v1/checkout"));
     await pay.click();
-    await page.waitForURL((u) => !u.pathname.endsWith("/ready"), { timeout: 10_000 }).catch(() => {});
+    if ((await answered).status() === 200) break;
+    // refused: the page loads /ready again, and its button is pressable once that page is in
+    await page.waitForLoadState("load");
   }
   await page.waitForURL(/\/case\/[^/]+\/scan$/);
   await expect(page.getByRole("heading", { level: 1, name: "We Can’t Check This Hospital Right Now" })).toBeVisible();

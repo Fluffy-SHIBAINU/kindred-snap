@@ -1427,6 +1427,7 @@ struct ReadyView: View {
 /// the feed has lit (as the web's PaidRunning: three steps and 300 ms); leaving the screen stops that.
 struct RunningView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.screenRoute) private var route
     let hospitalName: String
     let code: String
     var paidCents: Int? = nil
@@ -1467,7 +1468,8 @@ struct RunningView: View {
         .task(id: next) {
             guard let next else { return }
             try? await Task.sleep(for: .milliseconds(650 * 3 + 300))
-            if Task.isCancelled { return }
+            // only while 5a is the screen on top: a swipe back just before the move must not replace another screen
+            if Task.isCancelled || app.path.last != route { return }
             app.open(next, replace: true)
         }
     }
