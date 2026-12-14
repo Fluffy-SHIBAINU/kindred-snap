@@ -156,6 +156,9 @@ export async function startScan(store: Store, ownerId: string, ccn: string, deps
   return { ok: true, caseId: c.id, hospital };
 }
 
+/** The case's stored answer is a non-answer (it used no scan and gave its claimed one back): the case may be paid for again. */
+export const holdsNonAnswer = (c: Case) => c.state === "scanned" && c.eligibility?.scan?.answer.usesScan === false;
+
 export type ScanResult = { ok: true; c: Case; stored: StoredScan } | { ok: false; error: "payment_needed" | "not_a_scan_case" };
 
 const insuredOf = (a: InsuranceAnswer): boolean | null => (a === "yes" ? true : a === "no" ? false : null);
@@ -204,9 +207,9 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
   let sheet: Sheet | null = null;
   let version: number | null = null;
   let claimed: Purchase | null = null;
-  // payment_needed keeps the answers on a case that has none yet, so a payment can run the scan from them
+  // payment_needed keeps the answers on a case that has none yet, or only a non-answer, so a payment can run the scan from them
   const keep = async () => {
-    if (c.state === "created") await store.cases.put({ ...base, updatedAt: at });
+    if (c.state === "created" || holdsNonAnswer(c)) await store.cases.put({ ...base, updatedAt: at });
     return { ok: false as const, error: "payment_needed" as const };
   };
 

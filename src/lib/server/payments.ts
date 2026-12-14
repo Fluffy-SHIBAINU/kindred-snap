@@ -10,7 +10,7 @@ import type { Case, MoveResult, Purchase, PurchaseKind, PurchaseMove } from "@/l
 import { caseAccess, requireViewer } from "./access";
 import { json } from "./api";
 import { checkoutsPerHour, paymentMode } from "./paymentSwitch";
-import { beforeRun, canCheck } from "./scan";
+import { beforeRun, canCheck, holdsNonAnswer } from "./scan";
 import { getServerStore } from "./store";
 import { isWalkId } from "./walk";
 
@@ -57,12 +57,12 @@ const paidReview = (p: Purchase, caseId: string) => p.kind === "case_review" && 
 
 /**
  * Why a Fast Scan checkout is refused before Stripe is called, or null: a case that is not a Fast Scan case, one that
- * already has an answer (a re-run is free), one with no kept answers, a Medicaid or QMB case (6g, never charged), an
+ * already has an answer (a re-run is free; a stored non-answer used no scan, so that case may be paid for again), one with no kept answers, a Medicaid or QMB case (6g, never charged), an
  * account that holds a usable scan (nothing is owed), and a hospital Snap cannot check now (A6).
  */
 async function scanRefusal(store: Store, c: Case, env: Env): Promise<string | null> {
   if (!isScanCase(c) || !c.hospitalCcn) return "not_a_scan_case";
-  if (c.state !== "created") return "already_answered";
+  if (c.state !== "created" && !holdsNonAnswer(c)) return "already_answered";
   const i = c.income;
   if (!i?.homeState || !i.insurance) return "no_answers";
   if (i.programs?.includes("medicaid") || i.programs?.includes("qmb")) return "not_charged";

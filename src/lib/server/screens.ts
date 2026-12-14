@@ -16,7 +16,7 @@ import { getServerStore } from "@/lib/server/store";
 import { getPayments } from "@/lib/adapters/payments";
 import type { Store } from "@/lib/adapters/store/types";
 import { markPaid } from "@/lib/server/payments";
-import { beforeRun, runScan, settleScan } from "@/lib/server/scan";
+import { beforeRun, holdsNonAnswer, runScan, settleScan } from "@/lib/server/scan";
 import { parseWalkHints, walkSuffix } from "@/lib/server/walk";
 import { stateName } from "@/lib/states";
 import { formatDate } from "@/lib/templates/facts";
@@ -282,11 +282,16 @@ async function scanPurchasesFor(store: Store, c: Case): Promise<Purchase[]> {
 /** The one that counts: a paid scan still free for this case (unclaimed, or claimed by it), else the newest. */
 const scanPurchaseOf = (rows: Purchase[], c: Case): Purchase | null => rows.find((p) => p.status === "paid" && (!p.caseId || p.caseId === c.id)) ?? rows.at(-1) ?? null;
 
-/** A case with no answer yet and a paid scan bought for it, never run (the person paid and did not come back): its pay screen runs it. */
+/**
+ * A paid scan bought for this case that has not run on it: unclaimed and unused, and the case has no answer yet, or only
+ * a non-answer stored before the payment (that non-answer gave its scan back, so the case was paid for again).
+ */
+const paidScanWaits = (c: Case, p: Purchase | null) =>
+  p?.status === "paid" && !p.caseId && !p.usedAt && (c.state === "created" || (holdsNonAnswer(c) && c.eligibility!.scan!.at < (p.paidAt ?? "")));
+
+/** A paid scan bought for the case and never run (the person paid and did not come back): its pay screen runs it. */
 async function toPaidScan(store: Store, c: Case): Promise<void> {
-  if (c.state !== "created") return;
-  const p = scanPurchaseOf(await scanPurchasesFor(store, c), c);
-  if (p?.status === "paid" && !p.caseId && !p.usedAt) redirect(`/case/${c.id}/pay`);
+  if (paidScanWaits(c, scanPurchaseOf(await scanPurchasesFor(store, c), c))) redirect(`/case/${c.id}/pay`);
 }
 
 /**
@@ -504,7 +509,7 @@ export async function payScreen(id: string) {
   if (p.status !== "paid") redirect(hrefFor(c));
   let now = c;
   const i = c.income;
-  if (c.state === "created") {
+  if (c.state === "created" || paidScanWaits(c, p)) {
     if (!i?.homeState || !i.insurance) redirect(`/case/${id}/questions`);
     const answers = { householdSize: i.householdSize, annualCents: i.annualCents, homeState: i.homeState, insurance: i.insurance, programs: i.programs ?? [], balanceCents: c.balanceCents ?? null };
     const r = await runScan(store, c, answers);
