@@ -271,12 +271,19 @@ final class APIClientTests: XCTestCase {
             XCTAssertTrue(body.contains(part), part)
         }
         XCTAssertEqual(body.components(separatedBy: "Content-Disposition").count - 1, 3, "kind, caseId and client only: no card field, no amount")
-        // anything but an http(s) address the server answered is not opened
-        for bad in [#"{"url":"kindredsnap://paid"}"#, #"{"url":"javascript:alert(1)"}"#, #"{"url":""}"#, #"{}"#, "<html></html>"] {
+        // anything but an https address the server answered is not opened; plain http only to this machine, in Debug only
+        for bad in [#"{"url":"kindredsnap://paid"}"#, #"{"url":"javascript:alert(1)"}"#, #"{"url":""}"#, #"{}"#, "<html></html>", #"{"url":"http://checkout.stripe.com/c/pay/cs_test_fake_1"}"#, #"{"url":"https://"}"#] {
             StubProtocol.reply = (200, bad)
             let got = try await client().checkout(caseId: "c9")
             XCTAssertEqual(got, .refused(status: 200, code: nil), bad)
         }
+        #if DEBUG
+        XCTAssertTrue(APIClient.opensCheckout(URL(string: "http://127.0.0.1:3102/pay/return?session_id=cs_x&client=app")!), "the local seam, Debug only")
+        XCTAssertTrue(APIClient.opensCheckout(URL(string: "http://localhost:3000/pay/return")!))
+        #else
+        XCTAssertFalse(APIClient.opensCheckout(URL(string: "http://127.0.0.1:3102/pay/return")!))
+        #endif
+        XCTAssertFalse(APIClient.opensCheckout(URL(string: "http://example.com/pay")!))
     }
 
     func testEachCheckoutRefusalKeepsItsCode() async throws {
