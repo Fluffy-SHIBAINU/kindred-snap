@@ -6,7 +6,7 @@ import { addNoticeAndResume, retryMedicare } from "@/app/(caregiver)/case/[id]/w
 import { answerQuestions } from "@/app/(caregiver)/scan/actions";
 import { formOf, json, MAX_BODY_BYTES, refuseWrite, respond, signedOut } from "@/lib/server/api";
 import { fastScanOn } from "@/lib/server/flags";
-import { caseScreen, doneScreen, incomeScreen, questionsScreen, resolvedScreen, resultScreen, scanScreen, workingScreen, type SearchParams } from "@/lib/server/screens";
+import { caseScreen, doneScreen, incomeScreen, payScreen, questionsScreen, resolvedScreen, resultScreen, scanScreen, workingScreen, type SearchParams } from "@/lib/server/screens";
 import { parseWalkHints } from "@/lib/server/walk";
 
 /** income and notice run the whole investigation inside the request, as their pages do. */
@@ -26,6 +26,8 @@ const SCREENS: Record<string, (id: string, sp: SearchParams) => Promise<unknown>
   resolved: resolvedScreen,
   questions: questionsScreen,
   scan: scanScreen,
+  // the payment return of a Fast Scan (5a, 5b, 5c). A new name: an older app build that meets it goes Home (A11)
+  pay: payScreen,
 };
 
 /** POST /api/v1/cases/<id>/<action>: the web's own server action. Each starts with caseAccess(…, { write: true }). */
@@ -45,7 +47,7 @@ const ACTIONS: Record<string, (id: string, form: FormData, sp: SearchParams) => 
 };
 
 /** Fast Scan's names: with FAST_SCAN off they answer 404, as an unknown name does. */
-const FAST_SCAN_NAMES = new Set(["questions", "scan"]);
+const FAST_SCAN_NAMES = new Set(["questions", "scan", "pay"]);
 const offered = (name: string) => !FAST_SCAN_NAMES.has(name) || fastScanOn();
 
 /** The case named in the path, never one a form field names. */

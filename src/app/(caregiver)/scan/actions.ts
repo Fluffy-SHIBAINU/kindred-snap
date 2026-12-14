@@ -102,11 +102,13 @@ export async function saveAnswers(prev: QuestionsState, formData: FormData): Pro
 }
 
 /**
- * 4a's "Run Fast Scan" on the web: the scan from the answers the page carries (answerQuestions checks them again). The
- * web pages exist only while scans are free, so the pay step's answer cannot come back here; if it does, nothing ran.
+ * 4a's "Run Fast Scan" on the web: the scan from the answers the page carries (answerQuestions checks them again). 4a
+ * shows only when the case has a scan to run on; should it not (payment_needed), nothing ran and 4a shows again.
  */
 export async function runFromReady(formData: FormData): Promise<void> {
   if (!fastScanPagesOn()) notFound();
-  await caseAccess(String(formData.get("caseId") ?? ""), {}, { write: true });
-  if (await answerQuestions(formData)) notFound();
+  const id = String(formData.get("caseId") ?? "");
+  await caseAccess(id, {}, { write: true });
+  // payment_needed (the free scan went to another case meanwhile): 4a again, which now shows the form that applies
+  if (await answerQuestions(formData)) redirect(`/case/${id}/ready`);
 }

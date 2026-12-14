@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     ".next-fastscan/**", // the Fast Scan Playwright dev server's own build folder (NEXT_DIST_DIR in playwright.config.ts)
+    ".next-fastpay/**", // the same for the 3106 server with the pay step on
     "out/**",
     "build/**",
     "next-env.d.ts",

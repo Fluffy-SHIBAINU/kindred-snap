@@ -85,14 +85,15 @@ describe("/pay/return", () => {
     expect(await thrown(screen({ session_id: "cs_test_fake_1" }))).toContain("/sign-in?next=%2Fpay%2Freturn%3Fsession_id%3Dcs_test_fake_1");
   });
 
+  // a Fast Scan goes on to its case's pay screen (the tests below "a Fast Scan"); a Case review stays on this page
   it("paid: marks the purchase paid from Stripe's session and shows the amount from that session, with the way back to the case", async () => {
-    const p = await pending();
-    fake.pay(p.stripeCheckoutSessionId!, 99);
-    expect(await screen({ session_id: p.stripeCheckoutSessionId! })).toEqual({ state: "paid", amountCents: 99, caseHref: "/case/case-a" });
-    expect(await store.purchases.get(p.id)).toMatchObject({ status: "paid", amountCents: 99 });
+    const p = await pending({ kind: "case_review" });
+    fake.pay(p.stripeCheckoutSessionId!, 4999);
+    expect(await screen({ session_id: p.stripeCheckoutSessionId! })).toEqual({ state: "paid", amountCents: 4999, caseHref: "/case/case-a" });
+    expect(await store.purchases.get(p.id)).toMatchObject({ status: "paid", amountCents: 4999 });
     const html = renderToStaticMarkup(await PayReturnPage({ searchParams: Promise.resolve({ session_id: p.stripeCheckoutSessionId! }) }));
     expect(html).toContain("We’re On It");
-    expect(html.replace(/<[^>]+>/g, "")).toContain("Paid $0.99.");
+    expect(html.replace(/<[^>]+>/g, "")).toContain("Paid $49.99.");
     expect(html).toContain('href="/case/case-a"');
     expect(html).toContain("Back to my case");
   });
@@ -106,7 +107,7 @@ describe("/pay/return", () => {
   });
 
   it("not paid yet: Confirming Your Payment, the row stays pending, and the page keeps refreshing", async () => {
-    const p = await pending();
+    const p = await pending({ kind: "case_review" });
     expect(await screen({ session_id: p.stripeCheckoutSessionId! })).toEqual({ state: "confirming" });
     expect((await store.purchases.get(p.id))?.status).toBe("pending");
     const html = renderToStaticMarkup(await PayReturnPage({ searchParams: Promise.resolve({ session_id: p.stripeCheckoutSessionId! }) }));
@@ -116,8 +117,8 @@ describe("/pay/return", () => {
   });
 
   it("cancelled: Payment Cancelled, nothing was charged, Try again and Done for now; nothing is written", async () => {
-    const p = await pending();
-    expect(await screen({ purchase: p.id })).toEqual({ state: "cancelled", kind: "fast_scan", caseId: "case-a", caseHref: "/case/case-a" });
+    const p = await pending({ kind: "case_review" });
+    expect(await screen({ purchase: p.id })).toEqual({ state: "cancelled", kind: "case_review", caseId: "case-a", caseHref: "/case/case-a" });
     const html = renderToStaticMarkup(await PayReturnPage({ searchParams: Promise.resolve({ purchase: p.id }) }));
     for (const line of ["Payment Cancelled", "Nothing was charged.", "Try again", "Done for now"]) expect(html).toContain(line);
     expect((await store.purchases.get(p.id))?.status).toBe("pending");
@@ -143,7 +144,7 @@ describe("/pay/return", () => {
   });
 
   it("criterion 2 (ledger): three webhook deliveries and the return page at the same moment give exactly one paid row", async () => {
-    const p = await pending();
+    const p = await pending({ kind: "case_review" });
     fake.pay(p.stripeCheckoutSessionId!, 99, "pi_test_1");
     const event = {
       id: "evt_test_c2", object: "event", type: "checkout.session.completed", livemode: false, created: 1765414800,

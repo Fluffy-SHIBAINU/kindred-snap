@@ -13,7 +13,7 @@ import { newCaseCode, parseIncome } from "./cases";
 import { fastScanE2e } from "./fastScanE2e";
 import { fastScanOn } from "./flags";
 import { paymentMode } from "./paymentSwitch";
-import { claimScanFor } from "./scanEntitlement";
+import { claimScanFor, peekScan, settleHeldScan, type ScanPeek } from "./scanEntitlement";
 
 /**
  * Fast Scan on the server (plan §1.1, §1.3, §1.4): a case started from a hospital in the hospital file, the questions,
@@ -65,10 +65,45 @@ export function readAnswers(form: FormData): { ok: true; answers: ScanAnswers } 
 export const scansAreFree = (env: Env = process.env) => (env.PAYMENTS_SCAN ?? "off") === "off";
 
 /**
- * The web's Fast Scan pages and Home's entry: FAST_SCAN on and no pay step. While PAYMENTS_SCAN asks for one (PR 6, not
- * built), they behave as if FAST_SCAN were off. The API routes keep their own answer (409 payment_needed).
+ * The web's Fast Scan pages and Home's entry: FAST_SCAN on, and either no pay step (PAYMENTS_SCAN unset or off) or a pay
+ * step that can take a payment (paymentMode on). A switch that cannot take one (no price, key or webhook secret, or
+ * `test` on production) hides them, as if FAST_SCAN were off. The API routes keep their own answer (409 payment_needed).
  */
-export const fastScanPagesOn = (env: Env = process.env) => fastScanOn(env) && scansAreFree(env);
+export const fastScanPagesOn = (env: Env = process.env, cleared: readonly ClearedEntry[] = CLEARED) =>
+  fastScanOn(env) && (scansAreFree(env) || paymentMode("fast_scan", env, cleared).on);
+
+/**
+ * Which "before running" form the case's next scan shows (a key, never a sentence), read from the ledger without
+ * writing: "free" while PAYMENTS_SCAN is unset or off (4a, no first-scan line); with it on, the key peekScan gives
+ * ("free_first": 4a with "Your first scan is free."; "pay": 4b; "paid_unused", "rerun", "no_rerun"). A switch that cannot
+ * take a payment answers "pay": the scan answers payment_needed and checkout payments_off.
+ */
+export type BeforeRun = "free" | ScanPeek;
+
+export async function beforeRun(store: Store, c: Case, deps: ScanDeps = {}): Promise<BeforeRun> {
+  if (scansAreFree(deps.env)) return "free";
+  const mode = paymentMode("fast_scan", deps.env, clearedOf(deps));
+  if (!mode.on) return "pay";
+  return peekScan(store.purchases, c.ownerId, c.id, mode.mode === "live");
+}
+
+/** With payments on, a stored answer whose scan was left claimed and unused is settled now (see runScan). */
+export async function settleScan(store: Store, c: Case, deps: ScanDeps = {}): Promise<void> {
+  const stored = c.eligibility?.scan;
+  if (scansAreFree(deps.env) || c.state !== "scanned" || !stored) return;
+  await settleHeldScan(store.purchases, c.ownerId, c.id, stored.answer.usesScan, (deps.now ?? nowIso)());
+}
+
+/**
+ * Whether Snap may answer from this hospital now (the cleared list, Waive and a sheet the rules can read, as the scan
+ * checks them): checkout asks before Stripe is called (A6). A sheet with no income levels and no programs cannot be.
+ */
+export async function canCheck(ccn: string, deps: ScanDeps = {}): Promise<boolean> {
+  const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
+  if (!gate.ok) return false;
+  const sheet = sheetOf(gate.sheet);
+  return sheet != null && !answersAtPicker(sheet);
+}
 
 export type StartResult = { ok: true; caseId: string; hospital: Hospital } | { ok: false; hospital: Hospital | null; answer: Answer | null; reason: string };
 
@@ -169,6 +204,11 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
   let sheet: Sheet | null = null;
   let version: number | null = null;
   let claimed: Purchase | null = null;
+  // payment_needed keeps the answers on a case that has none yet, so a payment can run the scan from them
+  const keep = async () => {
+    if (c.state === "created") await store.cases.put({ ...base, updatedAt: at });
+    return { ok: false as const, error: "payment_needed" as const };
+  };
 
   if (answers.programs.includes("qmb") || answers.programs.includes("medicaid")) {
     // federal law answers first: no sheet, so the rules get an empty one and read only the programs
@@ -179,27 +219,33 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
     if (!scansAreFree(deps.env)) {
       // a switch that cannot take a payment (no price, a test key on production, …) gives no free scan either
       const mode = paymentMode("fast_scan", deps.env, clearedOf(deps));
-      if (!mode.on) return { ok: false, error: "payment_needed" };
+      if (!mode.on) return keep();
       const got = await claimScanFor(store.purchases, c.ownerId, c.id, mode.mode === "live", at);
-      if (!got.ok) return got;
+      if (!got.ok) return keep();
       claimed = got.scan;
     }
-    const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
-    if (!gate.ok) {
-      answer = refusalAnswer(gate.reason);
-      reason = gate.reason;
-    } else {
-      sheet = sheetOf(gate.sheet);
-      if (!sheet) {
-        // a sheet the rules cannot read is something Snap cannot use from Waive
-        answer = refusalAnswer("waive_error");
-        reason = "sheet_unreadable";
+    try {
+      const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
+      if (!gate.ok) {
+        answer = refusalAnswer(gate.reason);
+        reason = gate.reason;
       } else {
-        version = gate.sheet.version;
-        finding = scan(sheet, household);
-        answer = answerFor(finding, { insuredQuoteChecked: gate.insuredQuoteChecked });
-        reason = finding.outcome;
+        sheet = sheetOf(gate.sheet);
+        if (!sheet) {
+          // a sheet the rules cannot read is something Snap cannot use from Waive
+          answer = refusalAnswer("waive_error");
+          reason = "sheet_unreadable";
+        } else {
+          version = gate.sheet.version;
+          finding = scan(sheet, household);
+          answer = answerFor(finding, { insuredQuoteChecked: gate.insuredQuoteChecked });
+          reason = finding.outcome;
+        }
       }
+    } catch (e) {
+      // a failure in the middle of the run: the scan claimed for it goes back to the account (a used one stays used)
+      if (claimed) await store.purchases.releaseScan(claimed.id, c.id).catch(() => false);
+      throw e;
     }
   }
 
@@ -217,11 +263,23 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
 
   // the answer is stored first, so a used row never exists without its answer
   const next: Case = { ...transition(base, "scanned", at), eligibility };
-  await store.cases.put(next);
+  try {
+    await store.cases.put(next);
+  } catch (e) {
+    if (claimed) await store.purchases.releaseScan(claimed.id, c.id).catch(() => false);
+    throw e;
+  }
   if (claimed) {
-    // A5: an answer that uses nothing gives the claimed scan back; a used one stays used (both are no-ops on a re-run)
-    if (answer.usesScan) await store.purchases.useScan(claimed.id, c.id, at);
-    else await store.purchases.releaseScan(claimed.id, c.id);
+    // A5: an answer that uses nothing gives the claimed scan back; a used one stays used (both are no-ops on a re-run).
+    // The answer is already stored: a failure here is logged and settled on the next visit (settleScan), never thrown.
+    const scanId = claimed.id;
+    try {
+      const done = answer.usesScan ? await store.purchases.useScan(scanId, c.id, at) : await store.purchases.releaseScan(scanId, c.id);
+      const row = done ? null : await store.purchases.get(scanId);
+      if (row && row.caseId === c.id && !row.usedAt) console.error(`scan: scan ${scanId} left claimed and unused on case ${c.id}; the next visit settles it`);
+    } catch (e) {
+      console.error(`scan: scan ${scanId} not settled on case ${c.id}; the next visit settles it:`, (e as Error).message);
+    }
   } else if (answer.usesScan) {
     // A14: free while charging is off. Written used and tied to this case, so no later claim can take it; a re-run on the
     // same case meets the one-scan-per-case rule and writes nothing more.

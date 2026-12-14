@@ -5,6 +5,7 @@ import { POST as webhookPost } from "@/app/api/v1/stripe/webhook/route";
 import { FakePayments, StripePayments } from "@/lib/adapters/payments";
 import type { StripeLike } from "@/lib/adapters/payments/stripe";
 import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
+import { FakeWaive, syntheticSheet } from "@/lib/adapters/waive";
 import { loadCaseFixture } from "@/lib/fixtures";
 import { checkoutParams, markPaid, stripeWebhook } from "@/lib/server/payments";
 import { paymentMode } from "@/lib/server/paymentSwitch";
@@ -22,6 +23,14 @@ vi.mock("next/headers", () => ({
 const session = vi.hoisted(() => ({ viewer: null as { id: string; role: "helper" } | null }));
 vi.mock("@/lib/server/supabaseAuth", async (original) => ({ ...(await original<object>()), getViewer: async () => session.viewer }));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
+// The cleared list ships empty; checkout here reads this test's list (a fictional hospital number). sheetGate is not changed.
+const cleared = vi.hoisted(() => ({ list: [] as Array<{ ccn: string; version: number }> }));
+vi.mock("@/lib/cleared", async (original) => {
+  const real = await original<typeof import("@/lib/cleared")>();
+  return { ...real, get CLEARED() { return cleared.list; } };
+});
+/** A fictional hospital number for the synthetic sheet; no real hospital or policy. */
+const SCAN_CCN = "990001";
 
 const OWNER = "kindred:payer-a";
 const OTHER = "kindred:payer-b";
@@ -33,7 +42,7 @@ const ENV = {
   PAYMENTS_SCAN: "test", PAYMENTS_CASE: "test", STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_fake_for_tests",
   STRIPE_PRICE_FAST_SCAN: SCAN_PRICE, STRIPE_PRICE_CASE_REVIEW: CASE_PRICE,
 };
-const SWITCH_KEYS = [...Object.keys(ENV), "VERCEL_ENV", "STORE", "PAYMENTS_CHECKOUTS_PER_HOUR"];
+const SWITCH_KEYS = [...Object.keys(ENV), "VERCEL_ENV", "STORE", "PAYMENTS_CHECKOUTS_PER_HOUR", "FAST_SCAN"];
 
 let store: Store;
 let fake: FakePayments;
@@ -49,11 +58,12 @@ const deliver = (event: object) => {
   const { body, signature } = fake.sign(event);
   return webhookPost(new NextRequest(BASE + "/api/v1/stripe/webhook", { method: "POST", body, headers: { "stripe-signature": signature } }));
 };
-const rows = () => store.purchases.all();
+// the free rows seeded below are not part of what a test writes
+const rows = async () => (await store.purchases.all()).filter((r) => r.source !== "free");
 
 beforeEach(async () => {
   for (const k of SWITCH_KEYS) delete process.env[k];
-  Object.assign(process.env, ENV, { STAFF_BYPASS: "0", DEMO_CONTROLS: "0" });
+  Object.assign(process.env, ENV, { STAFF_BYPASS: "0", DEMO_CONTROLS: "0", FAST_SCAN: "on" });
   store = new MemoryStore();
   await seedDemo(store);
   const g = globalThis as typeof globalThis & { __snapStore?: Store; __snapSeeded?: Promise<void> };
@@ -62,12 +72,24 @@ beforeEach(async () => {
   fake = new FakePayments();
   globalThis.__snapPayments = fake;
   const fx = loadCaseFixture("main");
-  await store.cases.put({ ...fx.case, id: "case-a", code: "SNAP-PAYAAA", ownerId: OWNER, consent: null, income: null, steps: [] });
+  // case-a is a Fast Scan case with its answers kept, at a cleared hospital Waive serves, so a Fast Scan checkout may
+  // start on it (and on its copies); each account's free scan is already used, so a scan is paid for
+  await store.cases.put({
+    ...fx.case, id: "case-a", code: "SNAP-PAYAAA", ownerId: OWNER, consent: null, steps: [], state: "created", hospitalCcn: SCAN_CCN,
+    income: { annualCents: 3_756_000, householdSize: 1, source: "typed", homeState: "WA", insurance: "no", programs: [] },
+    eligibility: { fplPercent: null, status: "unknown", discountPercent: null, quote: null, sourceUrl: null, hospitalCcn: SCAN_CCN, basis: "waive" },
+  });
+  for (const who of [OWNER, OTHER]) await store.purchases.insertOnce({ id: `free-${who}`, accountId: who, kind: "fast_scan", source: "free", livemode: false, status: "paid", amountCents: 0, caseId: `used-${who}`, usedAt: T0, createdAt: T0 });
+  cleared.list = [{ ccn: SCAN_CCN, version: 3 }];
+  const sheet = syntheticSheet(SCAN_CCN, 3, "WA") as Record<string, unknown>;
+  sheet.eligibility = { free_care_max_fpl: { value: "200", quote: "Free care up to 200%." } };
+  (globalThis as { __snapWaive?: unknown }).__snapWaive = new FakeWaive({ [SCAN_CCN]: { body: sheet } });
   as(OWNER);
 });
 afterEach(() => {
   for (const k of SWITCH_KEYS) delete process.env[k];
   globalThis.__snapPayments = undefined;
+  delete (globalThis as { __snapWaive?: unknown }).__snapWaive;
 });
 
 describe("switches (criteria 11 and 13)", () => {
@@ -83,6 +105,7 @@ describe("switches (criteria 11 and 13)", () => {
   });
 
   it("criterion 13: live is refused without Supabase, without live keys and while the cleared list is empty", () => {
+    cleared.list = [];
     const live = { ...ENV, PAYMENTS_SCAN: "live", PAYMENTS_CASE: "live", STRIPE_SECRET_KEY: "sk_live_x", STORE: "supabase" };
     // the cleared list (src/lib/cleared.ts) ships empty: live is always refused until the owner clears a sheet
     expect(paymentMode("fast_scan", live)).toMatchObject({ on: false, reason: "live mode needs a cleared hospital" });
@@ -324,7 +347,8 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect((await deliver(event("checkout.session.async_payment_succeeded", completed(99)))).status).toBe(200);
     expect((await store.purchases.get(p.id))?.status).toBe("paid");
     await store.cases.put({ ...(await store.cases.get("case-a"))!, id: "case-x", code: "SNAP-PAYXXX" });
-    await checkout({ kind: "fast_scan", caseId: "case-x" });
+    // the paid scan above is unused, so a second Fast Scan checkout is refused (not_needed); a Case review still starts
+    await checkout({ kind: "case_review", caseId: "case-x" });
     const q = (await rows()).find((r) => r.intendedCaseId === "case-x")!;
     expect((await deliver(event("checkout.session.expired", { object: "checkout.session", id: q.stripeCheckoutSessionId, client_reference_id: q.id, payment_status: "unpaid", status: "expired", expires_at: 1765416660, livemode: false }))).status).toBe(200);
     expect((await store.purchases.get(q.id))?.status).toBe("expired");

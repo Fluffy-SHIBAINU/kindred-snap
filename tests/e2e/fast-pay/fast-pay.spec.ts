@@ -1,0 +1,108 @@
+// Signed in, on the 3106 dev server: FAST_SCAN on, the pay step on in test mode (PAYMENTS_SCAN=test, fake key strings)
+// and the local seam (src/lib/server/fastScanE2e.ts): fictional hospitals, synthetic sheets and fake payments that never
+// reach Stripe and draw no payment page. The seam's checkout goes straight to its return address; the household size
+// picks what happened there: 1 paid, 2 cancelled, 3 still confirming. One account runs these in order: its first scan is
+// free, and every later one is paid for. axe on each screen; with SNAP_SHOTS_DIR set, each is saved at 390 and 1280 wide.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+test.describe.configure({ mode: "serial", timeout: 120_000 }); // one account's ledger, in order; `next dev` compiles on first use
+
+const SHOTS = process.env.SNAP_SHOTS_DIR;
+
+async function check(page: Page, name: string) {
+  await page.waitForLoadState("networkidle");
+  await page.waitForFunction(() => document.title !== "");
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
+  );
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  const size = page.viewportSize()!;
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const height = await page.evaluate(() => Math.max(844, ...[...document.querySelectorAll("*")].map((el) => el.scrollHeight - el.clientHeight + 844)));
+    await page.setViewportSize({ width, height: Math.min(height, 4000) });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: join(SHOTS, `${name}-${width}.png`) });
+  }
+  await page.setViewportSize(size);
+}
+
+/** Riverbend, its questions with `household` people, then 4a or 4b. */
+async function toReady(page: Page, household: string) {
+  await page.goto("/scan");
+  await page.getByRole("searchbox", { name: "Search by hospital name or city" }).fill("Riverbend");
+  await page.getByRole("button", { name: /^Riverbend Community Hospital/ }).click();
+  await page.waitForURL(/\/questions/);
+  await page.getByLabel("People in the patient’s home").fill(household);
+  await page.getByLabel("The patient’s yearly household income, about").fill("37,560");
+  await page.getByLabel("The patient’s home state").selectOption({ label: "Washington" });
+  await page.getByRole("radio", { name: "No", exact: true }).check();
+  await page.getByRole("checkbox", { name: "None of these" }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL(/\/ready$/);
+}
+
+test("4a for the account's first scan: Free and “Your first scan is free.”, and no payment", async ({ page }) => {
+  await toReady(page, "1");
+  await expect(page.getByRole("heading", { level: 1, name: "Ready to Check" })).toBeVisible();
+  await expect(page.getByText("Free", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your first scan is free.")).toBeVisible();
+  await expect(page.getByText("$0.99")).toHaveCount(0);
+  await check(page, "20-4a-first-free");
+  await page.getByRole("button", { name: "Run Fast Scan" }).click();
+  await page.waitForURL(/\/case\/[^/]+\/scan$/);
+  await expect(page.getByRole("heading", { level: 1, name: "A Reduction Looks Likely" })).toBeVisible();
+});
+
+test("4b for a later scan, then paid: 5a with “Paid $0.99.” and the feed, then the answer", async ({ page }) => {
+  await toReady(page, "1");
+  await expect(page.getByRole("heading", { level: 1, name: "Ready to Check" })).toBeVisible();
+  await expect(page.getByText("$0.99")).toBeVisible();
+  await expect(page.getByText("You pay on the payment provider’s page, then come back here.")).toBeVisible();
+  await expect(page.getByText("Your first scan is free.")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Change my answers" })).toBeVisible();
+  await check(page, "21-4b-later-scan");
+
+  // hold the move to the answer so 5a stays on screen
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/case\/[^/]+\/scan(\?.*)?$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await page.waitForURL(/\/case\/[^/]+\/pay$/);
+  await expect(page.getByRole("heading", { level: 1, name: "We’re On It" })).toBeVisible();
+  await expect(page.getByText("Paid $0.99.")).toBeVisible();
+  await expect(page.getByText("Reading Riverbend Community Hospital’s policy")).toBeVisible();
+  await check(page, "22-5a-paid");
+  release();
+  await page.waitForURL(/\/case\/[^/]+\/scan$/);
+  await expect(page.getByRole("heading", { level: 1, name: "A Reduction Looks Likely" })).toBeVisible();
+});
+
+test("cancelled on the provider's page: 5b, nothing was charged", async ({ page }) => {
+  await toReady(page, "2");
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await page.waitForURL(/\/case\/[^/]+\/pay$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Payment Cancelled" })).toBeVisible();
+  await expect(page.getByText("Nothing was charged.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await check(page, "23-5b-cancelled");
+});
+
+test("not confirmed yet: 5c, which keeps asking by itself", async ({ page }) => {
+  await toReady(page, "3");
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await page.waitForURL(/\/case\/[^/]+\/pay$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Confirming Your Payment" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("This takes a few seconds. This page moves on by itself.");
+  await check(page, "24-5c-confirming");
+});

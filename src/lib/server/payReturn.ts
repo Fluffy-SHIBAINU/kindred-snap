@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getPayments, type SessionView } from "@/lib/adapters/payments";
 import type { PurchaseKind } from "@/lib/types";
 import { requireViewer } from "./access";
@@ -15,15 +15,53 @@ export type PayReturn =
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" && v ? v : null);
 
+/** Where the app variant always ends: the app reloads the case from the server, which decides 5a, 5b or 5c. */
+export const APP_RETURN = "kindredsnap://paid";
+
+/**
+ * The app variant (`client=app`, plan §1.6): Safari has no Kindred session, so no sign-in is asked and nothing of an
+ * account or a case is read out. After paying, the same mark-paid move as the webhook's runs from Stripe's own record
+ * of the session; a cancel writes nothing. Every address, valid, unknown or garbage, ends the same way: the hand-back to
+ * the app. The address grants nothing (A12): only a session Stripe itself reports paid moves a purchase.
+ */
+export async function markAppReturn(sessionId: string | null, env: Env = process.env, now: () => number = Date.now): Promise<void> {
+  if (sessionId) {
+    try {
+      const store = await getServerStore();
+      const view = await getPayments(env).getSession(sessionId);
+      const row = view?.purchaseId ? await store.purchases.get(view.purchaseId) : null;
+      if (view && row && row.stripeCheckoutSessionId === view.id) await markPaid(store.purchases, view, new Date(now()).toISOString());
+    } catch (e) {
+      // the webhook marks it anyway; the app's reload shows 5c until then
+      console.error("pay return (app): not marked here:", (e as Error).message);
+    }
+  }
+}
+
+/**
+ * The app variant's answer: a route handler (pay/return/app/route.ts, where the proxy rewrites it) so the hand-back is a
+ * real 303 with Location, not a streamed page's client-side redirect, which Safari may not follow to the app.
+ */
+export async function appReturnResponse(sessionId: string | null, env: Env = process.env, now: () => number = Date.now): Promise<Response> {
+  await markAppReturn(sessionId, env, now);
+  return new Response(null, { status: 303, headers: { location: APP_RETURN, "cache-control": "no-store" } });
+}
+
 /**
  * /pay/return, where Stripe sends the person back: `session_id` after paying, `purchase` after cancelling. Signed-in only.
  * The purchase must be the signed-in account's own, or the page is the not-found page: the address alone grants nothing.
  * After paying, the session is read from Stripe and the same mark-paid move as the webhook's runs, so whichever comes
- * first marks it and the other changes nothing. Stripe's customer fields are never read out. No scan runs from here yet.
+ * first marks it and the other changes nothing. Stripe's customer fields are never read out. A Fast Scan goes on to its
+ * case's pay screen (screens.ts payScreen), which runs the paid scan.
  */
 export async function payReturnScreen(query: Query, env: Env = process.env, now: () => number = Date.now): Promise<PayReturn> {
   const sessionId = one(query.session_id);
   const purchaseId = one(query.purchase);
+  if (query.client === "app") {
+    // the proxy sends this variant to the route handler; the page answers the same way if it is ever reached
+    await markAppReturn(sessionId, env, now);
+    redirect(APP_RETURN);
+  }
   const back = sessionId ? `/pay/return?session_id=${encodeURIComponent(sessionId)}` : `/pay/return?purchase=${encodeURIComponent(purchaseId ?? "")}`;
   const viewer = await requireViewer(back);
   if (!sessionId && !purchaseId) notFound();
@@ -36,9 +74,16 @@ export async function payReturnScreen(query: Query, env: Env = process.env, now:
     return c && c.ownerId === viewer.id && !c.deletedAt ? `/case/${c.id}` : null;
   };
 
+  // A Fast Scan goes on to its case's pay screen (5a, 5b or 5c), which reads the ledger and runs the paid scan
+  const toCase = async (row: { kind: PurchaseKind; intendedCaseId?: string }) => {
+    const href = row.kind === "fast_scan" ? await caseHref(row.intendedCaseId) : null;
+    if (href) redirect(`${href}/pay`);
+  };
+
   if (!sessionId) {
     const row = await ledger.get(purchaseId!);
     if (!row || row.accountId !== viewer.id) notFound();
+    await toCase(row);
     if (row.status === "pending" || row.status === "expired") return { state: "cancelled", kind: row.kind, caseId: row.intendedCaseId ?? null, caseHref: await caseHref(row.intendedCaseId) };
     return { state: "paid", amountCents: row.amountCents ?? null, caseHref: await caseHref(row.caseId ?? row.intendedCaseId) };
   }
@@ -56,6 +101,7 @@ export async function payReturnScreen(query: Query, env: Env = process.env, now:
   if (!view || !row || row.accountId !== viewer.id || row.stripeCheckoutSessionId !== view.id) notFound();
   await markPaid(ledger, view, new Date(now()).toISOString());
   const after = (await ledger.get(row.id))!;
+  await toCase(after);
   if (after.status === "expired" || view.status === "expired") return { state: "cancelled", kind: after.kind, caseId: after.intendedCaseId ?? null, caseHref: await caseHref(after.intendedCaseId) };
   if (after.status === "pending") return { state: "confirming" };
   return { state: "paid", amountCents: view.amountCents ?? after.amountCents ?? null, caseHref: await caseHref(after.caseId ?? after.intendedCaseId) };

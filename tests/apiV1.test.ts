@@ -12,7 +12,7 @@ import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
 import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
 import { loadCaseFixture } from "@/lib/fixtures";
 import { riverbendPolicy, runInvestigation } from "@/lib/pipeline";
-import { MAX_BODY_BYTES } from "@/lib/server/api";
+import { foreignOrigin, MAX_BODY_BYTES } from "@/lib/server/api";
 import { resultScreen } from "@/lib/server/screens";
 import type { Case } from "@/lib/types";
 
@@ -253,6 +253,14 @@ describe("origin", () => {
     as(OWNER);
     expect((await casePost(post("/api/v1/cases/case-ready/close", undefined, { origin: "https://snap.kindred-ai.dev" }), ctx("case-ready", "close"))).status).toBe(200);
   });
+
+  it("the Host the browser sent counts as this server (next dev names a 127.0.0.1 request localhost); another site's does not", () => {
+    const at = (origin: string, host: string) => new Request("http://localhost:3106/api/v1/checkout", { method: "POST", headers: { origin, host } });
+    expect(foreignOrigin(at("http://127.0.0.1:3106", "127.0.0.1:3106"))).toBe(false);
+    expect(foreignOrigin(at("https://evil.example", "127.0.0.1:3106"))).toBe(true);
+    expect(foreignOrigin(at("http://127.0.0.1:3107", "127.0.0.1:3106"))).toBe(true);
+    expect(foreignOrigin(at("https://127.0.0.1:3106", "127.0.0.1:3106"))).toBe(true);
+  });
 });
 
 describe("home", () => {
@@ -267,7 +275,7 @@ describe("home", () => {
     expect(body.preview.estimate.cents).toBeGreaterThan(0);
   });
 
-  it("says whether Home offers Fast Scan, by the web's own rule: FAST_SCAN exactly on, and PAYMENTS_SCAN unset or off", async () => {
+  it("says whether Home offers Fast Scan: FAST_SCAN exactly on, and PAYMENTS_SCAN unset or off (the app has no pay step yet)", async () => {
     const cases: Array<[string | undefined, string | undefined, boolean]> = [
       [undefined, undefined, false],
       ["", undefined, false],
@@ -279,6 +287,10 @@ describe("home", () => {
       ["on", "on", false],
       ["on", "test", false],
     ];
+    // a pay step that can take a payment shows Fast Scan on the web's Home, not yet in the app
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_not_a_real_key");
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_fake_for_tests");
+    vi.stubEnv("STRIPE_PRICE_FAST_SCAN", "price_fake_scan");
     for (const [fast, pay, want] of cases) {
       vi.stubEnv("FAST_SCAN", fast as string);
       vi.stubEnv("PAYMENTS_SCAN", pay as string);

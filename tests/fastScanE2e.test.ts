@@ -27,10 +27,12 @@ describe("the Fast Scan e2e seam", () => {
     expect((await import("@/lib/cleared")).CLEARED).toEqual([]);
   });
 
-  it("is set by one Playwright server only: `next dev` on 127.0.0.1, port 3104", () => {
+  it("is set by two Playwright servers only: `next dev` on 127.0.0.1, ports 3104 and 3106 (pay step on, fake key strings)", () => {
     const servers = [config.webServer].flat().filter((s) => s != null);
     const withIt = servers.filter((s) => s.env && "FAST_SCAN_E2E" in s.env);
-    expect(withIt.map((s) => s.command)).toEqual(["npx next dev -p 3104 -H 127.0.0.1"]);
+    expect(withIt.map((s) => s.command)).toEqual(["npx next dev -p 3104 -H 127.0.0.1", "npx next dev -p 3106 -H 127.0.0.1"]);
+    // no real key: the 3106 server's Stripe settings are placeholders the seam's fake payments never read
+    expect(withIt[1].env?.STRIPE_SECRET_KEY).toBe("sk_test_not_a_real_key");
   });
 
   it("no tracked file sets it outside the Playwright config: no env file, no Vercel or CI config", () => {

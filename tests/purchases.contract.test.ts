@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MemoryStore } from "@/lib/adapters/store/memory";
 import { SupabaseStore } from "@/lib/adapters/store/supabase";
 import { PurchaseNotFound, type Purchases } from "@/lib/adapters/store/types";
-import { claimScanFor, releaseHeldScan } from "@/lib/server/scanEntitlement";
+import { claimScanFor, peekScan, releaseHeldScan, settleHeldScan } from "@/lib/server/scanEntitlement";
 import type { Purchase } from "@/lib/types";
 
 /**
@@ -373,6 +373,69 @@ function contract(name: string, make: () => Purchases) {
         expect((await ledger.get(held.scan.id))?.caseId).toBeUndefined();
         expect(await ledger.get(used.id)).toMatchObject({ caseId: done, usedAt: AT });
         expect(await claimScanFor(ledger, who, caseId(), false, LATER)).toMatchObject({ ok: true, scan: { id: held.scan.id } });
+      });
+    });
+
+    describe("the before-running key (peekScan) and the settle on the next visit (PR 6a)", () => {
+      /** Each ledger state, its key, and what claimScanFor then does: the key never promises what the claim refuses. */
+      it("each key says what the claim then does, and reading it writes nothing", async () => {
+        const ledger = make();
+        const who = account();
+        const [c1, c2, c3, c4] = [caseId(), caseId(), caseId(), caseId()];
+        const check = async (c: string, key: string, claim: "free" | "stripe" | "held" | "refused") => {
+          const before = JSON.stringify(await ledger.forAccount(who));
+          expect(await peekScan(ledger, who, c, false)).toBe(key);
+          expect(JSON.stringify(await ledger.forAccount(who))).toBe(before);
+          const got = await claimScanFor(ledger, who, c, false, LATER);
+          if (claim === "refused") expect(got).toEqual({ ok: false, error: "payment_needed" });
+          else if (claim === "held") expect(got).toMatchObject({ ok: true, scan: { caseId: c, usedAt: expect.any(String) } });
+          else expect(got).toMatchObject({ ok: true, scan: { source: claim, caseId: c } });
+          return got;
+        };
+        const first = await check(c1, "free_first", "free");
+        if (first.ok) await ledger.useScan(first.scan.id, c1, LATER);
+        await check(c1, "rerun", "held");
+        await check(c2, "pay", "refused");
+        const paid = row({ accountId: who, status: "paid", amountCents: 99, intendedCaseId: c3 });
+        await ledger.insertOnce(paid);
+        await check(c3, "paid_unused", "stripe");
+        // a live scan does not stand in for this mode's: test mode still asks for payment
+        await ledger.insertOnce(row({ accountId: who, livemode: true, status: "paid", amountCents: 99 }));
+        await check(c4, "pay", "refused");
+        const used = (await ledger.get(paid.id))!;
+        await ledger.useScan(used.id, c3, LATER);
+        await ledger.move(used.id, "refunded", { at: LATER });
+        await check(c3, "no_rerun", "refused");
+      });
+
+      it("a refunded scan the case holds unused goes back, and the case takes another", async () => {
+        const ledger = make();
+        const who = account();
+        const c = caseId();
+        const p = row({ accountId: who, status: "paid", amountCents: 99, caseId: c });
+        await ledger.insertOnce(p);
+        await ledger.move(p.id, "refunded", { at: LATER });
+        const got = await claimScanFor(ledger, who, c, false, LATER);
+        expect(got).toMatchObject({ ok: true, scan: { source: "free", caseId: c } });
+        expect((await ledger.get(p.id))?.caseId).toBeUndefined();
+      });
+
+      it("settleHeldScan uses the scan an answer left claimed, or gives it back; a used one is left alone", async () => {
+        const ledger = make();
+        const who = account();
+        const [c1, c2] = [caseId(), caseId()];
+        const held = await claimScanFor(ledger, who, c1, false, AT);
+        if (!held.ok) throw new Error("no scan");
+        await settleHeldScan(ledger, who, c1, true, LATER);
+        expect(await ledger.get(held.scan.id)).toMatchObject({ caseId: c1, usedAt: LATER });
+        await settleHeldScan(ledger, who, c1, false, LATER);
+        expect(await ledger.get(held.scan.id)).toMatchObject({ caseId: c1, usedAt: LATER });
+        const paid = row({ accountId: who, status: "paid", amountCents: 99 });
+        await ledger.insertOnce(paid);
+        const second = await claimScanFor(ledger, who, c2, false, AT);
+        expect(second).toMatchObject({ ok: true, scan: { id: paid.id } });
+        await settleHeldScan(ledger, who, c2, false, LATER);
+        expect((await ledger.get(paid.id))?.caseId).toBeUndefined();
       });
     });
   });

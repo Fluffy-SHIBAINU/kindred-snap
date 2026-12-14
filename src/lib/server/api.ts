@@ -23,7 +23,12 @@ export const json = (body: unknown, status = 200) => Response.json(body, { statu
  */
 export function foreignOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  return origin != null && origin !== SNAP_ORIGIN && origin !== new URL(request.url).origin;
+  if (origin == null || origin === SNAP_ORIGIN) return false;
+  const url = new URL(request.url);
+  // `next dev -H 127.0.0.1` names the request localhost; the Host header the browser sent is the page's own (as Next's
+  // server actions compare it). Another site cannot make a browser send this server's Host with its own Origin.
+  const host = request.headers.get("host");
+  return origin !== url.origin && (host == null || origin !== `${url.protocol}//${host}`);
 }
 
 /** Over the body limit by its declared length. */

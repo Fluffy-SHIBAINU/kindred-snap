@@ -19,6 +19,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL(MISSING, request.url));
   }
   if (request.method !== "GET" && request.method !== "HEAD") return NextResponse.next();
+  // the app's payment return opens in Safari, which has no session: it asks for none and reads out nothing. A route
+  // handler answers it (a real 303 to the app; a streamed page would hand back with a client-side redirect)
+  if (path === "/pay/return" && request.nextUrl.searchParams.get("client") === "app") return NextResponse.rewrite(new URL(`/pay/return/app${request.nextUrl.search}`, request.url));
   if (await viewerFor(request.cookies.get(COOKIE)?.value, request.headers.get("host"))) return NextResponse.next();
   const next = request.nextUrl.pathname + request.nextUrl.search;
   return NextResponse.redirect(new URL(`/sign-in?next=${encodeURIComponent(next)}`, request.url), 303);
