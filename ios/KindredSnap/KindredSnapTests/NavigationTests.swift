@@ -100,6 +100,16 @@ final class NavigationTests: XCTestCase {
         XCTAssertNil(runner.message)
     }
 
+    /// 5a, 5b and 5c draw their own forms; a step this build does not know draws no payment claim ("Nothing was charged."
+    /// is 5b's alone) and reads the case's own screen again (`/case/<id>`, the server answers which screen).
+    func testAnUnknownPayStepMakesNoPaymentClaim() {
+        XCTAssertEqual(PayView.Shape("5a"), .paid)
+        XCTAssertEqual(PayView.Shape("5b"), .cancelled)
+        XCTAssertEqual(PayView.Shape("5c"), .confirming)
+        for step in ["5d", "", "5B", "refunded"] { XCTAssertEqual(PayView.Shape(step), .unknown, step) }
+        XCTAssertEqual(Route.parse("/case/c9"), .caseScreen(id: "c9", name: "case", query: ""))
+    }
+
     /// The hand-back (`kindredsnap://paid`, or the app active again while a payment page is open) reads the case's pay
     /// screen from the server. The address grants nothing: with no payment open it only reads the screens again.
     func testTheHandBackReadsThePayScreenAndGrantsNothing() {

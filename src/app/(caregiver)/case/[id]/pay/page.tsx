@@ -32,7 +32,11 @@ export default async function PayPage({ params }: Props) {
         <Poller next={null} poll />
         <div data-enter className="flex flex-col gap-4 px-6 pb-4">
           <h1>{PAY_LINES.confirmingTitle}</h1>
-          <p role="status">{PAY_LINES.confirmingBody}</p>
+          {/* one live region, both sentences, one per line */}
+          <div role="status" className="flex flex-col gap-4">
+            <p>{PAY_LINES.takesSeconds}</p>
+            <p>{PAY_LINES.movesOnItself}</p>
+          </div>
         </div>
         <ActionBar>
           <TalkToPerson code={r.code} />

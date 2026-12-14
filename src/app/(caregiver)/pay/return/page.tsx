@@ -29,7 +29,11 @@ export default async function PayReturnPage({ searchParams }: Props) {
         <Poller next={null} poll />
         <div data-enter className="flex flex-col gap-4 px-6 pb-4">
           <h1>Confirming Your Payment</h1>
-          <p role="status">This takes a few seconds. This page moves on by itself.</p>
+          {/* one live region, both sentences, one per line */}
+          <div role="status" className="flex flex-col gap-4">
+            <p>This takes a few seconds.</p>
+            <p>This page moves on by itself.</p>
+          </div>
         </div>
         <ActionBar>
           <TalkToPerson />

@@ -112,7 +112,8 @@ describe("/pay/return", () => {
     expect((await store.purchases.get(p.id))?.status).toBe("pending");
     const html = renderToStaticMarkup(await PayReturnPage({ searchParams: Promise.resolve({ session_id: p.stripeCheckoutSessionId! }) }));
     expect(html).toContain("Confirming Your Payment");
-    expect(html).toContain("This takes a few seconds. This page moves on by itself.");
+    // one live region, one sentence per line
+    expect(html).toContain('<div role="status" class="flex flex-col gap-4"><p>This takes a few seconds.</p><p>This page moves on by itself.</p></div>');
     expect(html).toContain("[polling]");
   });
 
