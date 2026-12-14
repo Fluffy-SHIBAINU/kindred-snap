@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { linesFor, type Blanks } from "@/lib/fastScan/lines";
+import { PAY_LINES } from "@/lib/fastScan/payLines";
 import { QUESTION_ERRORS } from "@/lib/server/screens";
 import { STATE_NAMES } from "@/lib/states";
 
@@ -46,6 +47,10 @@ describe("Fast Scan's shared words (A16)", () => {
       const whole = new RegExp(`(["'\`]|>\\s*)${escape(s.text)}(["'\`]|\\s*<)`);
       expect(readFileSync(join(process.cwd(), s.web), "utf8"), `${key} in ${s.web}`).toMatch(whole);
     }
+  });
+
+  it("every pay-step line (PAY_LINES) is in the file, under its own key, so the app's pay screens are held to it too", () => {
+    for (const [key, text] of Object.entries(PAY_LINES)) expect(file.strings[`pay.${key}`], key).toEqual({ text, web: "src/lib/fastScan/payLines.ts" });
   });
 
   it("the questions' error lines and the state names are the web's", () => {

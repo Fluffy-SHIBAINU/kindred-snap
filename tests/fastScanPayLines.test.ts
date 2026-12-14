@@ -11,6 +11,9 @@ describe("the pay step's lines are the approved ones (A16)", () => {
   it("word for word", () => {
     expect(PAY_LINES).toEqual({
       firstFree: "Your first scan is free.",
+      // approved word for word for Fast Scan PR 6b: two sentences, one per line
+      alreadyPaid: "You already paid for a scan.",
+      thisOneUsesIt: "This one uses it.",
       price: "$0.99",
       payOnProvider: "You pay on the payment provider’s page, then come back here.",
       continueToPayment: "Continue to payment",
@@ -28,7 +31,7 @@ describe("the pay step's lines are the approved ones (A16)", () => {
     const src = ["src/components/snap/RunFastScan.tsx", "src/components/snap/PayForScan.tsx", "src/components/snap/PayAgain.tsx", "src/app/(caregiver)/case/[id]/pay/page.tsx"]
       .map((f) => readFileSync(f, "utf8"))
       .join("\n");
-    for (const key of Object.keys(PAY_LINES)) expect(src, key).toContain(`PAY_LINES.${key}`);
+    for (const key of Object.keys(PAY_LINES)) expect(src, key).toMatch(new RegExp(`PAY_LINES\\.${key}\\b`));
   });
 
   it("every before-running key has its form, and every pay step its screen", () => {
@@ -36,7 +39,7 @@ describe("the pay step's lines are the approved ones (A16)", () => {
     const keys = peek.match(/export type ScanPeek = (.+);/)![1].match(/"(\w+)"/g)!.map((k) => k.slice(1, -1));
     expect(keys.sort()).toEqual(["free_first", "no_rerun", "paid_unused", "pay", "rerun"]);
     const ready = readFileSync("src/app/(caregiver)/case/[id]/ready/page.tsx", "utf8") + readFileSync("src/components/snap/RunFastScan.tsx", "utf8");
-    // "pay" draws 4b; "free_first" adds the first-scan line; "paid_unused" drops "Free"; "rerun" and "free" are the plain 4a;
+    // "pay" draws 4b; "free_first" adds the first-scan line; "paid_unused" drops "Free" and adds its two lines; "rerun" and "free" are the plain 4a;
     // "no_rerun" never reaches the page (the loader sends the case to its answer)
     for (const k of ["pay", "free_first", "paid_unused"]) expect(ready, k).toContain(`"${k}"`);
     expect(readFileSync("src/lib/server/screens.ts", "utf8")).toContain('before === "no_rerun"');

@@ -34,11 +34,11 @@ async function check(page: Page, name: string) {
   await page.setViewportSize(size);
 }
 
-/** Riverbend, its questions with `household` people, then 4a or 4b. */
-async function toReady(page: Page, household: string) {
+/** A hospital (Riverbend unless named), its questions with `household` people, then 4a or 4b. */
+async function toReady(page: Page, household: string, hospital = "Riverbend Community Hospital") {
   await page.goto("/scan");
-  await page.getByRole("searchbox", { name: "Search by hospital name or city" }).fill("Riverbend");
-  await page.getByRole("button", { name: /^Riverbend Community Hospital/ }).click();
+  await page.getByRole("searchbox", { name: "Search by hospital name or city" }).fill(hospital.split(" ")[0]);
+  await page.getByRole("button", { name: new RegExp(`^${hospital}`) }).click();
   await page.waitForURL(/\/questions/);
   await page.getByLabel("People in the patient’s home").fill(household);
   await page.getByLabel("The patient’s yearly household income, about").fill("37,560");
@@ -105,4 +105,34 @@ test("not confirmed yet: 5c, which keeps asking by itself", async ({ page }) => 
   await expect(page.getByRole("heading", { level: 1, name: "Confirming Your Payment" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("This takes a few seconds. This page moves on by itself.");
   await check(page, "24-5c-confirming");
+});
+
+test("a paid scan given back by a non-answer: 4a with no price, “You already paid for a scan.” and “This one uses it.”, and the button runs it", async ({ page }) => {
+  // Harbor Point: the seam's Waive answers its sheet and is unreachable in turn, so the paid scan meets 6f and goes back
+  // unused. A checkout that meets the unreachable turn is refused (cant_check) and /ready loads again: press once more.
+  await toReady(page, "1", "Harbor Point Hospital");
+  const pay = page.getByRole("button", { name: "Continue to payment" });
+  for (let i = 0; i < 4; i++) {
+    await expect(pay).toBeEnabled();
+    const answered = page.waitForResponse((r) => r.url().endsWith("/api/v1/checkout"));
+    await pay.click();
+    if ((await answered).status() === 200) break;
+    // refused: the page loads /ready again, and its button is pressable once that page is in
+    await page.waitForLoadState("load");
+  }
+  await page.waitForURL(/\/case\/[^/]+\/scan$/);
+  await expect(page.getByRole("heading", { level: 1, name: "We Can’t Check This Hospital Right Now" })).toBeVisible();
+
+  await toReady(page, "1");
+  await expect(page.getByRole("heading", { level: 1, name: "Ready to Check" })).toBeVisible();
+  await expect(page.getByText("You already paid for a scan.", { exact: true })).toBeVisible();
+  await expect(page.getByText("This one uses it.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Free", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("$0.99")).toHaveCount(0);
+  await expect(page.getByText("Your first scan is free.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue to payment" })).toHaveCount(0);
+  await check(page, "25-4a-paid-unused");
+  await page.getByRole("button", { name: "Run Fast Scan" }).click();
+  await page.waitForURL(/\/case\/[^/]+\/scan$/);
+  await expect(page.getByRole("heading", { level: 1, name: "A Reduction Looks Likely" })).toBeVisible();
 });

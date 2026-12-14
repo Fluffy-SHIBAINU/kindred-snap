@@ -7,6 +7,10 @@
 export const PAY_LINES = {
   /** 4a First scan */
   firstFree: "Your first scan is free.",
+  /** 4a with a paid scan unused: two sentences, one per line (approved word for word by Shawn for Fast Scan PR 6b) */
+  alreadyPaid: "You already paid for a scan.",
+  /** 4a with a paid scan unused, its second line */
+  thisOneUsesIt: "This one uses it.",
   /** 4b Later scan: "Fast Scan, $0.99", drawn as the card's name and its price */
   price: "$0.99",
   /** 4b Later scan */

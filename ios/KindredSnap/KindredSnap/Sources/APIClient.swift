@@ -10,7 +10,7 @@ enum APIError: Error, Equatable {
     case refused
     /// 413: the file is over the upload limit.
     case tooLarge
-    /// 409: the server will not run this now (a Fast Scan asks for a pay step the app does not have).
+    /// 409: the server will not run this now (a Fast Scan's payment_needed: the case has no scan to run on, so 4b).
     case conflict
     /// No network.
     case offline
@@ -24,6 +24,13 @@ enum APIError: Error, Equatable {
 enum Reply<T: Equatable>: Equatable {
     case value(T)
     case next(String)
+}
+
+/// What POST /api/v1/checkout answered: the payment provider's page, or a refusal (403 payments_off, 404, 409 with a
+/// Fast Scan's reason or try_again, 429 too_many_checkouts, 502 stripe_unavailable, 400 bad_request).
+enum Checkout: Equatable {
+    case open(URL)
+    case refused(status: Int, code: String?)
 }
 
 /// One upload: the file's bytes, its name and its media type.
@@ -124,6 +131,20 @@ final class APIClient {
         try await post("/api/v1/cases/\(Self.segment(id))/scan", fields: form.fields, upload: nil)
     }
 
+    /// POST /api/v1/checkout (kind=fast_scan, caseId, client=app): the address of the payment provider's page, which the
+    /// app opens in Safari, or the server's refusal with its code. The app never builds a payment address itself: only an
+    /// http(s) address the server answered is opened. 401 and no network throw, as every call does.
+    func checkout(caseId: String) async throws -> Checkout {
+        let fields = [("kind", "fast_scan"), ("caseId", caseId), ("client", "app")]
+        let boundary = "snap-\(UUID().uuidString)"
+        var request = URLRequest(url: url("/api/v1/checkout"))
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Self.multipart(fields: fields, upload: nil, boundary: boundary)
+        let (data, status) = try await send(request)
+        return try Self.checkout(data, status: status)
+    }
+
     func resumeByCode(_ code: String) async throws -> String? {
         try await post("/api/v1/resume", fields: ["code": code], upload: nil)
     }
@@ -220,6 +241,19 @@ final class APIClient {
         case 413: throw APIError.tooLarge
         default: throw APIError.failed
         }
+    }
+
+    /// A checkout's answer: 2xx with an http(s) `url` opens it; anything else is a refusal with the status and code.
+    static func checkout(_ data: Data, status: Int) throws -> Checkout {
+        if status == 401 { throw APIError.unauthenticated }
+        if (200..<300).contains(status) {
+            struct Body: Decodable { let url: String }
+            guard let raw = try? decoder.decode(Body.self, from: data).url, let u = URL(string: raw), ["https", "http"].contains(u.scheme?.lowercased() ?? ""), u.host != nil else {
+                return .refused(status: status, code: nil)
+            }
+            return .open(u)
+        }
+        return .refused(status: status, code: errorCode(data))
     }
 
     private struct Ok: Decodable, Equatable {}

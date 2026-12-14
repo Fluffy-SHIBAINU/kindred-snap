@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getPayments, type SessionView } from "@/lib/adapters/payments";
 import type { PurchaseKind } from "@/lib/types";
 import { requireViewer } from "./access";
+import { paymentMode } from "./paymentSwitch";
 import { markPaid } from "./payments";
 import { getServerStore } from "./store";
 
@@ -22,10 +23,12 @@ export const APP_RETURN = "kindredsnap://paid";
  * The app variant (`client=app`, plan §1.6): Safari has no Kindred session, so no sign-in is asked and nothing of an
  * account or a case is read out. After paying, the same mark-paid move as the webhook's runs from Stripe's own record
  * of the session; a cancel writes nothing. Every address, valid, unknown or garbage, ends the same way: the hand-back to
- * the app. The address grants nothing (A12): only a session Stripe itself reports paid moves a purchase.
+ * the app. The address grants nothing (A12): only a session Stripe itself reports paid moves a purchase. With no kind able
+ * to take a payment (paymentMode off for both), nobody could have paid through this deployment: neither Stripe nor the
+ * store is asked, and the hand-back is the same.
  */
 export async function markAppReturn(sessionId: string | null, env: Env = process.env, now: () => number = Date.now): Promise<void> {
-  if (sessionId) {
+  if (sessionId && (paymentMode("fast_scan", env).on || paymentMode("case_review", env).on)) {
     try {
       const store = await getServerStore();
       const view = await getPayments(env).getSession(sessionId);

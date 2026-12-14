@@ -24,16 +24,29 @@ final class RouteTests: XCTestCase {
         XCTAssertEqual(Route.parse("/case/c9/questions?error=state"), .caseScreen(id: "c9", name: "questions", query: "?error=state"))
         XCTAssertEqual(Route.parse("/case/c9/ready"), .caseScreen(id: "c9", name: "ready", query: ""))
         XCTAssertEqual(Route.parse("/case/c9/scan"), .caseScreen(id: "c9", name: "scan", query: ""))
-        for name in ["questions", "ready", "scan"] { XCTAssertTrue(Route.caseScreens.contains(name), name) }
+        XCTAssertEqual(Route.parse("/case/c9/pay"), .caseScreen(id: "c9", name: "pay", query: ""))
+        for name in ["questions", "ready", "pay", "scan"] {
+            XCTAssertTrue(Route.caseScreens.contains(name), name)
+            XCTAssertTrue(Route.caseScreen(id: "c9", name: name, query: "").isFastScan, name)
+        }
     }
 
     /// A11: a screen name this build does not know (a newer server's) goes Home, never a blank screen or a crash.
     func testAnUnknownScreenNameGoesHome() {
         XCTAssertEqual(Route.parse("/case/c9/review"), .home)
-        XCTAssertEqual(Route.parse("/case/c9/pay"), .home)
+        XCTAssertEqual(Route.parse("/case/c9/receipt"), .home)
         XCTAssertEqual(Route.parse("/case/c9/scan/extra"), .home)
+        XCTAssertEqual(Route.parse("/case/c9/pay/extra"), .home)
         XCTAssertEqual(Route.parse("/scan/c9"), .home)
         XCTAssertEqual(Route.parse("/pay/return?session_id=x"), .home)
+    }
+
+    /// The hand-back address from Safari names no screen and grants nothing (A12): parsed, it is Home.
+    func testThePaidAddressParsesAndGrantsNothing() {
+        XCTAssertEqual(Route.parse("kindredsnap://paid"), .home)
+        XCTAssertEqual(Route.parse("kindredsnap://paid?session_id=cs_test_fake_1"), .home)
+        XCTAssertEqual(Route.parse("kindredsnap://paid/case/c9/pay"), .home)
+        XCTAssertEqual(URL(string: "kindredsnap://paid")?.host, "paid", "the app's onOpenURL reads the host")
     }
 
     func testAnythingElseIsHome() {

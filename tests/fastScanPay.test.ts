@@ -55,7 +55,7 @@ const BASE = "http://localhost:3000";
 const T0 = "2026-12-12T00:00:00.000Z";
 /** PAYMENTS_SCAN=test with fake values: FakePayments stands in for Stripe, so nothing leaves the process. */
 const PAY_TEST = { PAYMENTS_SCAN: "test", STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_fake_for_tests", STRIPE_PRICE_FAST_SCAN: "price_fake_scan" };
-const KEYS = ["FAST_SCAN", "STAFF_BYPASS", "DEMO_CONTROLS", "KINDRED_AUTH_BYPASS", "VERCEL_ENV", ...Object.keys(PAY_TEST)];
+const KEYS = ["FAST_SCAN", "STAFF_BYPASS", "DEMO_CONTROLS", "KINDRED_AUTH_BYPASS", "VERCEL_ENV", "PAYMENTS_CASE", "STRIPE_PRICE_CASE_REVIEW", ...Object.keys(PAY_TEST)];
 
 let store: Store;
 let waive: FakeWaive;
@@ -401,6 +401,58 @@ describe("the app return (/pay/return?…&client=app, A12)", () => {
       const r = await thrown(payReturnScreen({ ...q, client: "app" }));
       expect(r).toContain(APP_RETURN);
       expect(r).not.toContain(c.id);
+    }
+    expect((await store.purchases.get(p.id))?.status).toBe("pending");
+  });
+
+  it("with payments on, the app return asks Stripe and the store (the switch-on path is unchanged)", async () => {
+    const { c } = await secondCase();
+    const p = await startPaying(c, { client: "app" });
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    const asked = vi.spyOn(fake, "getSession");
+    as(null);
+    const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?session_id=${p.stripeCheckoutSessionId}&client=app`));
+    expect([r.status, r.headers.get("location")]).toEqual([303, APP_RETURN]);
+    expect(asked).toHaveBeenCalledWith(p.stripeCheckoutSessionId);
+    expect((await store.purchases.get(p.id))?.status).toBe("paid");
+  });
+
+  it("with only Case review's payments on, the app return still asks Stripe and the store: the gate is no payment kind on", async () => {
+    const { c } = await secondCase();
+    const p = await startPaying(c, { client: "app" });
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    Object.assign(process.env, { PAYMENTS_SCAN: "off", PAYMENTS_CASE: "test", STRIPE_PRICE_CASE_REVIEW: "price_fake_case" });
+    const asked = vi.spyOn(fake, "getSession");
+    as(null);
+    const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?session_id=${p.stripeCheckoutSessionId}&client=app`));
+    expect([r.status, r.headers.get("location")]).toEqual([303, APP_RETURN]);
+    expect(asked).toHaveBeenCalledWith(p.stripeCheckoutSessionId);
+    expect((await store.purchases.get(p.id))?.status).toBe("paid");
+  });
+
+  it("with payments off, the same 303 to the app, and neither the payments adapter nor the store is called", async () => {
+    const { c } = await secondCase();
+    const p = await startPaying(c, { client: "app" });
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    const asked = vi.spyOn(fake, "getSession");
+    const g = globalThis as typeof globalThis & { __snapStore?: Store };
+    let storeReads = 0;
+    const kept = g.__snapStore;
+    Object.defineProperty(g, "__snapStore", { configurable: true, get: () => (storeReads++, kept), set: () => {} });
+    try {
+      for (const off of [undefined, "off"]) {
+        if (off) process.env.PAYMENTS_SCAN = off;
+        else delete process.env.PAYMENTS_SCAN;
+        as(null);
+        for (const q of [`session_id=${p.stripeCheckoutSessionId}&client=app`, "session_id=cs_test_unknown&client=app", "client=app"]) {
+          const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?${q}`));
+          expect([r.status, r.headers.get("location"), await r.text()]).toEqual([303, APP_RETURN, ""]);
+        }
+      }
+      expect(asked).not.toHaveBeenCalled();
+      expect(storeReads).toBe(0);
+    } finally {
+      Object.defineProperty(g, "__snapStore", { configurable: true, writable: true, value: kept });
     }
     expect((await store.purchases.get(p.id))?.status).toBe("pending");
   });

@@ -15,15 +15,16 @@ enum Route: Hashable {
     /// `/sign-in?…`: the session ended.
     case signIn
 
-    /// The case screens the app draws. Fast Scan's are the questions (mock 3), 4a before running (`ready`) and the answer
-    /// (`scan`, 6a to 6g). A name the app does not know goes Home, so an older build never breaks on a newer server (A11).
-    static let caseScreens: Set<String> = ["income", "working", "result", "done", "resolved", "questions", "ready", "scan"]
+    /// The case screens the app draws. Fast Scan's are the questions (mock 3), 4a or 4b before running (`ready`), the pay
+    /// screen after Stripe's page (`pay`, 5a to 5c) and the answer (`scan`, 6a to 6g). A name the app does not know goes
+    /// Home, so an older build never breaks on a newer server (A11).
+    static let caseScreens: Set<String> = ["income", "working", "result", "done", "resolved", "questions", "ready", "pay", "scan"]
 
-    /// One of Fast Scan's screens: the picker, or a case's questions, 4a or answer.
+    /// One of Fast Scan's screens: the picker, or a case's questions, 4a or 4b, pay screen or answer.
     var isFastScan: Bool {
         switch self {
         case .picker: true
-        case .caseScreen(_, let name, _): ["questions", "ready", "scan"].contains(name)
+        case .caseScreen(_, let name, _): ["questions", "ready", "pay", "scan"].contains(name)
         default: false
         }
     }
