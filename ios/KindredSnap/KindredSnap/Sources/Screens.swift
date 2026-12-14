@@ -1515,7 +1515,8 @@ struct PayView: View {
                         Text(FastScanText.takesSeconds).snapFont()
                         Text(FastScanText.movesOnItself).snapFont()
                     }
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(FastScanText.takesSeconds) \(FastScanText.movesOnItself)")
                     TalkToPerson(code: p.code)
                 }
             }
