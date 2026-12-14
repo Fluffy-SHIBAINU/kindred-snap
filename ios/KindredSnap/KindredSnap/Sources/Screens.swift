@@ -1452,7 +1452,8 @@ struct RunningView: View {
                 TalkToPerson(code: code)
             }
         } bar: {
-            if let next { ActionBar { Button(FastScanText.next) { app.open(next, replace: true) }.buttonStyle(.textAction) } }
+            // "Next" is a link on the web (a new screen); only the move by itself replaces 5a, as the web's router.replace
+            if let next { ActionBar { Button(FastScanText.next) { app.open(next) }.buttonStyle(.textAction) } }
         }
         .task {
             headingFocused = true
