@@ -1348,13 +1348,16 @@ struct ReadyView: View {
         return ScanForm(household: q.household, income: q.income, state: state, insurance: insurance, programs: Set(q.programs.isEmpty ? ["none"] : q.programs), balance: q.balance)
     }
 
-    /// The Fast Scan card: its name, and the price or "Free" (none when a paid scan is unused).
+    /// The Fast Scan card: its name, and the price or "Free" (none when a paid scan is unused). Side by side as on the
+    /// web; when the two do not fit on one line (the largest text sizes), the price goes under the name, so neither breaks.
     private func card(_ price: String?) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(FastScanText.readyProduct).h2()
-            Spacer()
-            if let price { Text(price).snapFont(.display, .xl, weight: 500).foregroundStyle(Palette.gold) }
+        let name = Text(FastScanText.readyProduct).h2()
+        let tag = price.map { Text($0).snapFont(.display, .xl, weight: 500).foregroundStyle(Palette.gold) }
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) { name; Spacer(); tag }
+            VStack(alignment: .leading, spacing: 4) { name; tag }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20).padding(.vertical, 16)
         .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
