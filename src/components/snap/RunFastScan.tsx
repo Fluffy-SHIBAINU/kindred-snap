@@ -14,7 +14,10 @@ import { SubmitButton } from "./SubmitButton";
 import { TalkToPerson } from "./TalkToPerson";
 import { TextAction } from "./TextAction";
 
-/** Which form of 4a (scan.ts beforeRun): "free_first" adds "Your first scan is free."; "paid_unused" shows no price. */
+/**
+ * Which form of 4a (scan.ts beforeRun): "free_first" adds "Your first scan is free."; "paid_unused" shows no price and
+ * says "You already paid for a scan." and "This one uses it.", one sentence per line.
+ */
 type Props = { hospitalName: string; code: string; changeHref: string; before?: string };
 
 /** How long each feed row stays active before the next lights, while the scan runs. */
@@ -23,8 +26,8 @@ const STEP_MS = 650;
 /**
  * Mock 4a: "Free", with "Your first scan is free." when the account's free scan is the one this run uses, and while the
  * scan runs, 5a in its free form: "We’re On It" and the progress feed, without "Paid $0.99.". An account that holds an
- * unused paid scan (one that went back after a non-answer) sees 4a with no price: it owes nothing, and no approved line
- * says so yet. Render inside the form that runs the scan:
+ * unused paid scan (one that went back after a non-answer) sees 4a with no price and the two paid-unused lines: it owes
+ * nothing, and the button runs the scan. Render inside the form that runs the scan:
  * the form's own pending state is the switch, so nothing is faked on the server. The feed's rows light in turn while the
  * answer is on its way; under Reduce Motion they change without moving (motion.css).
  */
@@ -44,6 +47,12 @@ function Ready({ hospitalName, code, changeHref, before }: Props) {
           {before !== "paid_unused" && <span className="font-display text-xl text-accent-deep">Free</span>}
         </div>
         {before === "free_first" && <p className="text-lg">{PAY_LINES.firstFree}</p>}
+        {before === "paid_unused" && (
+          <>
+            <p className="text-lg">{PAY_LINES.alreadyPaid}</p>
+            <p className="text-lg">{PAY_LINES.thisOneUsesIt}</p>
+          </>
+        )}
         <p className="text-lg">Snap reads {hospitalName}’s financial assistance policy and checks it against your answers.</p>
       </div>
       <ActionBar>

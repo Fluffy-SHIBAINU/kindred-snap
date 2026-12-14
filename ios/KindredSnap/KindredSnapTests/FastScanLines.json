@@ -1030,6 +1030,58 @@
     "answer.askCounselling": {
       "text": "The policy doesn’t say. Ask the hospital’s financial counselling office.",
       "web": "src/lib/fastScan/lines.ts"
+    },
+    "pay.firstFree": {
+      "text": "Your first scan is free.",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.alreadyPaid": {
+      "text": "You already paid for a scan.",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.thisOneUsesIt": {
+      "text": "This one uses it.",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.price": {
+      "text": "$0.99",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.payOnProvider": {
+      "text": "You pay on the payment provider’s page, then come back here.",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.continueToPayment": {
+      "text": "Continue to payment",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.paid": {
+      "text": "Paid",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.next": {
+      "text": "Next",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.cancelledTitle": {
+      "text": "Payment Cancelled",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.nothingCharged": {
+      "text": "Nothing was charged.",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.tryAgain": {
+      "text": "Try again",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.confirmingTitle": {
+      "text": "Confirming Your Payment",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.confirmingBody": {
+      "text": "This takes a few seconds. This page moves on by itself.",
+      "web": "src/lib/fastScan/payLines.ts"
     }
   },
   "questionErrors": {

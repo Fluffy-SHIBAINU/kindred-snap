@@ -404,6 +404,45 @@ describe("the app return (/pay/return?…&client=app, A12)", () => {
     }
     expect((await store.purchases.get(p.id))?.status).toBe("pending");
   });
+
+  it("with payments on, the app return asks Stripe and the store (the switch-on path is unchanged)", async () => {
+    const { c } = await secondCase();
+    const p = await startPaying(c, { client: "app" });
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    const asked = vi.spyOn(fake, "getSession");
+    as(null);
+    const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?session_id=${p.stripeCheckoutSessionId}&client=app`));
+    expect([r.status, r.headers.get("location")]).toEqual([303, APP_RETURN]);
+    expect(asked).toHaveBeenCalledWith(p.stripeCheckoutSessionId);
+    expect((await store.purchases.get(p.id))?.status).toBe("paid");
+  });
+
+  it("with payments off, the same 303 to the app, and neither the payments adapter nor the store is called", async () => {
+    const { c } = await secondCase();
+    const p = await startPaying(c, { client: "app" });
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    const asked = vi.spyOn(fake, "getSession");
+    const g = globalThis as typeof globalThis & { __snapStore?: Store };
+    let storeReads = 0;
+    const kept = g.__snapStore;
+    Object.defineProperty(g, "__snapStore", { configurable: true, get: () => (storeReads++, kept), set: () => {} });
+    try {
+      for (const off of [undefined, "off"]) {
+        if (off) process.env.PAYMENTS_SCAN = off;
+        else delete process.env.PAYMENTS_SCAN;
+        as(null);
+        for (const q of [`session_id=${p.stripeCheckoutSessionId}&client=app`, "session_id=cs_test_unknown&client=app", "client=app"]) {
+          const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?${q}`));
+          expect([r.status, r.headers.get("location"), await r.text()]).toEqual([303, APP_RETURN, ""]);
+        }
+      }
+      expect(asked).not.toHaveBeenCalled();
+      expect(storeReads).toBe(0);
+    } finally {
+      Object.defineProperty(g, "__snapStore", { configurable: true, writable: true, value: kept });
+    }
+    expect((await store.purchases.get(p.id))?.status).toBe("pending");
+  });
 });
 
 describe("ledger follow-ups from PR 5", () => {

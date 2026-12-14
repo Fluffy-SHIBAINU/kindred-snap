@@ -275,7 +275,7 @@ describe("home", () => {
     expect(body.preview.estimate.cents).toBeGreaterThan(0);
   });
 
-  it("says whether Home offers Fast Scan: FAST_SCAN exactly on, and PAYMENTS_SCAN unset or off (the app has no pay step yet)", async () => {
+  it("says whether Home offers Fast Scan: the web's rule (fastScanPagesOn), and with PAYMENTS_SCAN unset or off exactly main's", async () => {
     const cases: Array<[string | undefined, string | undefined, boolean]> = [
       [undefined, undefined, false],
       ["", undefined, false],
@@ -285,9 +285,9 @@ describe("home", () => {
       ["on", undefined, true],
       ["on", "off", true],
       ["on", "on", false],
-      ["on", "test", false],
+      ["on", "test", true],
     ];
-    // a pay step that can take a payment shows Fast Scan on the web's Home, not yet in the app
+    // the web's own rule (fastScanPagesOn, Fast Scan PR 6b): a pay step that can take a payment shows Fast Scan in the app too
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_not_a_real_key");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_fake_for_tests");
     vi.stubEnv("STRIPE_PRICE_FAST_SCAN", "price_fake_scan");
