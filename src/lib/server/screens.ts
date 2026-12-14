@@ -286,8 +286,10 @@ const scanPurchaseOf = (rows: Purchase[], c: Case): Purchase | null => rows.find
  * A paid scan bought for this case that has not run on it: unclaimed and unused, and the case has no answer yet, or only
  * a non-answer stored before the payment (that non-answer gave its scan back, so the case was paid for again).
  */
+// times compared parsed: the database answers its own timestamp form. Strictly before: a run in the payment's own
+// millisecond is the paid run, never one to run again.
 const paidScanWaits = (c: Case, p: Purchase | null) =>
-  p?.status === "paid" && !p.caseId && !p.usedAt && (c.state === "created" || (holdsNonAnswer(c) && c.eligibility!.scan!.at < (p.paidAt ?? "")));
+  p?.status === "paid" && !p.caseId && !p.usedAt && (c.state === "created" || (holdsNonAnswer(c) && Date.parse(c.eligibility!.scan!.at) < Date.parse(p.paidAt ?? "")));
 
 /** A paid scan bought for the case and never run (the person paid and did not come back): its pay screen runs it. */
 async function toPaidScan(store: Store, c: Case): Promise<void> {

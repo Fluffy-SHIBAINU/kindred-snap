@@ -405,6 +405,17 @@ describe("a case whose answer is a non-answer can pay for a new scan (PR 6c)", (
     expect(waive.asked.length).toBe(asked);
   });
 
+  it("paying and never coming back: the questions, Ready and the API go to the pay screen, which runs the scan", async () => {
+    const { a } = await deadEnd();
+    const p = await startPaying(a);
+    await store.purchases.move(p.id, "paid", { at: "2026-12-13T00:00:00+00:00", amountCents: 99 });
+    expect(await thrown(questionsScreen(a.id, {}))).toContain(`/case/${a.id}/pay`);
+    expect(await thrown(readyScreen(a.id))).toContain(`/case/${a.id}/pay`);
+    expect(await bodyOf(await caseGet(get(`/api/v1/cases/${a.id}/questions`), ctx(a.id, "questions")))).toEqual({ status: 200, body: { next: `/case/${a.id}/pay` } });
+    expect((await payScreen(a.id)).step).toBe("5a");
+    expect((await store.cases.get(a.id))?.eligibility?.scan?.answer.usesScan).toBe(true);
+  });
+
   it("a case with a real answer is still refused (already_answered); one whose re-run gave a non-answer holds its used scan (not_needed)", async () => {
     const { a, b } = await deadEnd();
     expect(await bodyOf(await checkout({ kind: "fast_scan", caseId: b.id }))).toEqual({ status: 409, body: { error: "already_answered" } });
