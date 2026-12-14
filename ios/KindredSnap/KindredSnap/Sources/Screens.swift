@@ -47,7 +47,8 @@ struct CaseScreen: View {
         case "resolved": Loader(load: { try await app.api.screen(id, name, query: query) }) { (d: ResolvedScreen, reload) in ResolvedView(r: d, query: query, reload: reload) }
         // Fast Scan. 4a has no loader of its own on the API: it reads the questions' loader, as the web's readyScreen reads the case
         case "questions": Loader(load: { try await app.api.screen(id, name, query: query) }) { (d: QuestionsScreen, _) in QuestionsView(q: d) }
-        case "ready": Loader(load: { try await app.api.screen(id, "questions") }) { (d: QuestionsScreen, _) in ReadyView(q: d) }
+        case "ready": Loader(load: { try await app.api.screen(id, "questions") }) { (d: QuestionsScreen, reload) in ReadyView(q: d, reload: reload) }
+        case "pay": Loader(load: { try await app.api.screen(id, name) }) { (d: PayScreen, reload) in PayView(p: d, reload: reload) }
         case "scan": Loader(load: { try await app.api.screen(id, name) }) { (d: ScanScreen, reload) in ScanAnswerView(s: d, reload: reload) }
         // "/case/<id>": the server answers which screen
         default: Loader(load: { try await app.api.screen(id, "case", query: query) as Reply<NeverScreen> }) { (_: NeverScreen, _) in EmptyView() }
@@ -735,8 +736,11 @@ enum ScanStep: Equatable {
     case open(String)
     /// An answer was wrong (`/case/<id>/questions?error=<key>`): its line goes next to its question on the live form.
     case rejected(String)
-    /// The switch went off between two taps (404, or 409 for a pay step the app does not have): Home, read again.
+    /// The switch went off between two taps (404): Home, read again.
     case gone
+    /// 409 payment_needed: the case has no scan to run on (the free one went to another case meanwhile). 4a again, read
+    /// from the server, which now shows the form that applies (4b), as the web's runFromReady redirects to /ready.
+    case payStep
     /// The session ended: sign in, then stay here.
     case signedOut
     /// Offline or anything else: a status line, and the person stays where they are.
@@ -753,7 +757,8 @@ enum ScanStep: Equatable {
 
     static func of(error: Error) -> ScanStep {
         switch error as? APIError {
-        case .notFound, .conflict: .gone
+        case .notFound: .gone
+        case .conflict: .payStep
         case .unauthenticated: .signedOut
         case .offline: .failed(Copy.offline)
         default: .failed(Copy.failed)
@@ -768,7 +773,7 @@ final class ScanRunner {
     var pending = false
     var message: String?
 
-    func run(_ app: AppModel, caseId: String, _ call: @escaping () async throws -> String?, rejected: @escaping (String) -> Void) {
+    func run(_ app: AppModel, caseId: String, _ call: @escaping () async throws -> String?, rejected: @escaping (String) -> Void, payStep: (() async -> Void)? = nil) {
         guard !pending else { return }
         pending = true
         message = nil
@@ -783,9 +788,81 @@ final class ScanRunner {
             case .open(let next): app.open(next)
             case .rejected(let key): rejected(key)
             case .gone: app.fastScanGone()
+            case .payStep: if let payStep { await payStep() } else { app.open("/case/\(caseId)/ready") }
             case .signedOut: app.noteSignedOut(); await app.signIn()
             case .failed(let m): message = m
             }
+        }
+    }
+}
+
+/// Starts a Fast Scan checkout (4b's "Continue to payment", 5b's "Try again") and opens the payment provider's page in
+/// Safari, never in the app. 4b first sends the answers with the scan, so the case keeps them for the paid scan, as the
+/// web's "Continue" keeps them: a 409 payment_needed is the expected answer, and a scan that runs after all (a free one
+/// came back) opens its answer. When no checkout can start, the screen is read again from the server (`fallback`), as
+/// the web's PayAgain goes back to /ready, and no line is added; with the switch gone, Home.
+@MainActor
+@Observable
+final class CheckoutRunner {
+    var pending = false
+    var message: String?
+
+    func start(_ app: AppModel, caseId: String, answers: ScanForm?, rejected: @escaping (String) -> Void = { _ in }, fallback: @escaping () async -> Void) {
+        guard !pending else { return }
+        pending = true
+        message = nil
+        let from = app.path.last
+        Task {
+            defer { pending = false }
+            let step = await Self.flow(app.api, caseId: caseId, answers: answers)
+            // swiped back while it ran: the answer belongs to a screen the reader has left
+            guard app.path.last == from else { return }
+            switch step {
+            case .pay(let url):
+                app.payingCase = caseId
+                _ = await UIApplication.shared.open(url)
+            case .scan(.open(let next)): app.open(next)
+            case .scan(.rejected(let key)): rejected(key)
+            case .scan(.gone), .gone: app.fastScanGone()
+            case .scan(.signedOut): app.noteSignedOut(); await app.signIn()
+            case .scan(.failed(let m)): message = m
+            case .scan(.payStep), .fallback: await fallback()
+            }
+        }
+    }
+
+    /// Where a checkout leads, without the screen (unit-tested).
+    enum Step: Equatable {
+        case pay(URL)
+        case scan(ScanStep)
+        case gone
+        case fallback
+    }
+
+    nonisolated static func flow(_ api: APIClient, caseId: String, answers: ScanForm?) async -> Step {
+        if let answers {
+            do {
+                let next = try await api.runScan(caseId, answers)
+                return .scan(ScanStep.of(next: next, caseId: caseId))
+            } catch APIError.conflict {
+                // payment_needed: the answers are kept on the case; on to the payment
+            } catch {
+                return .scan(ScanStep.of(error: error))
+            }
+        }
+        do {
+            return of(try await api.checkout(caseId: caseId))
+        } catch {
+            return .scan(ScanStep.of(error: error))
+        }
+    }
+
+    /// A checkout's answer: the page, Home for a switch that is off (403 payments_off, 404), else the screen again.
+    nonisolated static func of(_ answer: Checkout) -> Step {
+        switch answer {
+        case .open(let url): .pay(url)
+        case .refused(let status, _) where status == 403 || status == 404: .gone
+        case .refused: .fallback
         }
     }
 }
@@ -1206,24 +1283,57 @@ struct FlowLayout: Layout {
     }
 }
 
-// MARK: 4a Before running (free form), then 5a while it runs
+// MARK: 4a and 4b Before running, then 5a while it runs
 
-/// Mock 4a in its free form: "Free", without "Your first scan is free." (PR 5's). The answers are the ones typed (kept in
-/// memory), else the ones the case keeps; with neither, the questions, as the web's readyScreen redirects. "Run Fast Scan"
-/// sends them with the scan; while it runs the screen is 5a in its free form, without "Paid $0.99.".
+/// Which form of 4a, or 4b, the server's `before` key names (scan.ts beforeRun), as the web's ready page draws it.
+enum ReadyForm: Equatable {
+    /// "Free" (`free`, `rerun`, and anything this build does not know)
+    case free
+    /// "Free" and "Your first scan is free."
+    case firstFree
+    /// No price, and "You already paid for a scan." "This one uses it.": the button runs the scan
+    case paidUnused
+    /// 4b: "$0.99" and "Continue to payment"
+    case pay
+    /// A refunded or disputed scan allows no re-run: the stored answer, as the web's readyScreen redirects
+    case noRerun
+
+    static func of(_ before: String?) -> ReadyForm {
+        switch before {
+        case "free_first": .firstFree
+        case "paid_unused": .paidUnused
+        case "pay": .pay
+        case "no_rerun": .noRerun
+        default: .free
+        }
+    }
+}
+
+/// Mock 4a: "Free", with "Your first scan is free." when the account's free scan is the one this run uses; with no
+/// price and the two paid-unused lines when the account holds a paid scan not used yet; or 4b when the next scan is paid
+/// for. The answers are the ones typed (kept in memory), else the ones the case keeps; with neither, the questions, as
+/// the web's readyScreen redirects. "Run Fast Scan" sends them with the scan; while it runs the screen is 5a in its free
+/// form, without "Paid $0.99.". A 409 payment_needed reads the screen again: the server's `before` then says 4b.
 struct ReadyView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduce
     let q: QuestionsScreen
+    var reload: () async -> Void = {}
     @State private var runner = ScanRunner()
+    @State private var checkout = CheckoutRunner()
 
     var body: some View {
         Group {
             if let form = app.scanDrafts[q.id] ?? Self.kept(q) {
-                if runner.pending {
+                let shape = ReadyForm.of(q.before)
+                if shape == .noRerun {
+                    Color.clear.onAppear { app.open("/case/\(q.id)/scan", replace: true) }
+                } else if runner.pending {
                     RunningView(hospitalName: q.hospitalName, code: q.code).transition(Motion.appear(reduce: reduce))
+                } else if shape == .pay {
+                    payFor(form)
                 } else {
-                    ready(form)
+                    ready(form, shape)
                 }
             } else {
                 Color.clear.onAppear { app.open("/case/\(q.id)/questions", replace: true) }
@@ -1238,20 +1348,30 @@ struct ReadyView: View {
         return ScanForm(household: q.household, income: q.income, state: state, insurance: insurance, programs: Set(q.programs.isEmpty ? ["none"] : q.programs), balance: q.balance)
     }
 
-    private func ready(_ form: ScanForm) -> some View {
+    /// The Fast Scan card: its name, and the price or "Free" (none when a paid scan is unused).
+    private func card(_ price: String?) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(FastScanText.readyProduct).h2()
+            Spacer()
+            if let price { Text(price).snapFont(.display, .xl, weight: 500).foregroundStyle(Palette.gold) }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func ready(_ form: ScanForm, _ shape: ReadyForm) -> some View {
         Shell {
             pad {
                 FlowRow(step: 2)
                 Text(FastScanText.readyTitle).h1().padding(.vertical, 4)
-                HStack(alignment: .firstTextBaseline) {
-                    Text(FastScanText.readyProduct).h2()
-                    Spacer()
-                    Text(FastScanText.readyFree).snapFont(.display, .xl, weight: 500).foregroundStyle(Palette.gold)
+                card(shape == .paidUnused ? nil : FastScanText.readyFree)
+                if shape == .firstFree { Text(FastScanText.firstFree).snapFont(.body, .lg) }
+                if shape == .paidUnused {
+                    Text(FastScanText.alreadyPaid).snapFont(.body, .lg)
+                    Text(FastScanText.thisOneUsesIt).snapFont(.body, .lg)
                 }
-                .padding(.horizontal, 20).padding(.vertical, 16)
-                .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4))
-                .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
-                .accessibilityElement(children: .combine)
                 Text(FastScanText.readyBody(q.hospitalName)).snapFont(.body, .lg)
                 status(runner.message)
                 TalkToPerson(code: q.code)
@@ -1264,21 +1384,50 @@ struct ReadyView: View {
         }
     }
 
-    private func run(_ form: ScanForm) {
-        runner.run(app, caseId: q.id, { try await app.api.runScan(q.id, form) }) { key in
-            // a wrong answer goes back to the questions, where its line shows with what was typed
-            app.scanRejections[q.id] = key
-            let below = app.path.dropLast().last
-            if case .caseScreen(let id, "questions", _) = below, id == q.id { app.back() } else { app.open("/case/\(q.id)/questions", replace: true) }
+    /// Mock 4b: "$0.99", the line on paying on the provider's page, and "Continue to payment", which opens that page in Safari.
+    private func payFor(_ form: ScanForm) -> some View {
+        Shell {
+            pad {
+                FlowRow(step: 2)
+                Text(FastScanText.readyTitle).h1().padding(.vertical, 4)
+                card(FastScanText.price)
+                Text(FastScanText.payOnProvider).snapFont(.body, .lg)
+                status(checkout.message)
+                TalkToPerson(code: q.code)
+            }
+        } bar: {
+            ActionBar {
+                Button(FastScanText.continueToPayment) {
+                    checkout.start(app, caseId: q.id, answers: form, rejected: rejected, fallback: reload)
+                }
+                .buttonStyle(.primary).disabled(checkout.pending)
+                Button(FastScanText.readyChange) { app.open("/case/\(q.id)/questions") }.buttonStyle(.textAction)
+            }
         }
+    }
+
+    private func run(_ form: ScanForm) {
+        runner.run(app, caseId: q.id, { try await app.api.runScan(q.id, form) }, rejected: rejected, payStep: reload)
+    }
+
+    /// A wrong answer goes back to the questions, where its line shows with what was typed.
+    private func rejected(_ key: String) {
+        app.scanRejections[q.id] = key
+        let below = app.path.dropLast().last
+        if case .caseScreen(let id, "questions", _) = below, id == q.id { app.back() } else { app.open("/case/\(q.id)/questions", replace: true) }
     }
 }
 
-/// Mock 5a in its free form: "We're On It" and the progress feed while the scan runs. The rows light in turn while the
-/// answer is on its way (650 ms each, as the web's); under Reduce Motion they change without moving.
+/// Mock 5a: "We're On It" and the progress feed while the scan runs. The rows light in turn while the answer is on its
+/// way (650 ms each, as the web's); under Reduce Motion they change without moving. After a payment (the pay screen),
+/// "Paid $0.99." with the amount Stripe took, and "Next" to the answer, which the screen also goes to by itself once
+/// the feed has lit (as the web's PaidRunning: three steps and 300 ms); leaving the screen stops that.
 struct RunningView: View {
+    @Environment(AppModel.self) private var app
     let hospitalName: String
     let code: String
+    var paidCents: Int? = nil
+    var next: String? = nil
     @State private var active = 0
     @AccessibilityFocusState private var headingFocused: Bool
 
@@ -1288,6 +1437,7 @@ struct RunningView: View {
             pad {
                 FlowRow(step: 3)
                 Text(FastScanText.runningTitle).h1().padding(.vertical, 4).accessibilityFocused($headingFocused)
+                if let paidCents { RichText(rich: .text("\(FastScanText.paid) ") + .mono(Money.usd(paidCents)) + .text(".")) }
                 VStack(spacing: 8) {
                     ForEach(Array(titles.enumerated()), id: \.offset) { i, title in
                         StepRow(step: Step(key: String(i), title: title, status: i < active ? .done : i == active ? .active : .waiting, summary: ""))
@@ -1298,6 +1448,8 @@ struct RunningView: View {
                 Text(FastScanText.runningNote).small()
                 TalkToPerson(code: code)
             }
+        } bar: {
+            if let next { ActionBar { Button(FastScanText.next) { app.open(next, replace: true) }.buttonStyle(.textAction) } }
         }
         .task {
             headingFocused = true
@@ -1306,6 +1458,63 @@ struct RunningView: View {
                 if Task.isCancelled { return }
                 active += 1
                 AccessibilityNotification.Announcement(titles[active]).post()
+            }
+        }
+        .task(id: next) {
+            guard let next else { return }
+            try? await Task.sleep(for: .milliseconds(650 * 3 + 300))
+            if Task.isCancelled { return }
+            app.open(next, replace: true)
+        }
+    }
+}
+
+// MARK: 5a, 5b, 5c After the payment page
+
+/// The pay screen (GET /api/v1/cases/<id>/pay), read when the app is back from Safari: 5a paid, the scan ran (the feed,
+/// then the answer); 5b cancelled, nothing was charged ("Try again" opens a new payment page, "Done for now" goes Home);
+/// 5c still confirming, read again every 1.5 s while the screen shows (as the web's Poller), and never past leaving it.
+struct PayView: View {
+    @Environment(AppModel.self) private var app
+    let p: PayScreen
+    var reload: () async -> Void = {}
+    @State private var checkout = CheckoutRunner()
+
+    var body: some View {
+        switch p.step {
+        case "5a":
+            RunningView(hospitalName: p.hospitalName, code: p.code, paidCents: p.amountCents, next: p.next ?? "/case/\(p.id)/scan")
+        case "5c":
+            Shell {
+                pad {
+                    Text(FastScanText.confirmingTitle).h1()
+                    Text(FastScanText.confirmingBody).snapFont()
+                    TalkToPerson(code: p.code)
+                }
+            }
+            .task(id: p) {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(1500))
+                    if Task.isCancelled { return }
+                    await reload()
+                }
+            }
+        default:
+            Shell {
+                pad {
+                    Text(FastScanText.cancelledTitle).h1()
+                    Text(FastScanText.nothingCharged).snapFont()
+                    status(checkout.message)
+                    TalkToPerson(code: p.code)
+                }
+            } bar: {
+                ActionBar {
+                    Button(FastScanText.tryAgain) {
+                        checkout.start(app, caseId: p.id, answers: nil) { app.open("/case/\(p.id)/ready", replace: true) }
+                    }
+                    .buttonStyle(.primary).disabled(checkout.pending)
+                    Button(FastScanText.doneForNow) { app.goHome() }.buttonStyle(.textAction)
+                }
             }
         }
     }

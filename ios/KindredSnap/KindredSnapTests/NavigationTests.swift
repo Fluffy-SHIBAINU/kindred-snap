@@ -82,8 +82,60 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(ScanStep.of(next: "/case/c9", caseId: "c9"), .open("/case/c9"))
     }
 
+    /// 409 payment_needed from "Run Fast Scan" (the free scan went to another case meanwhile): 4a is read again, and the
+    /// server's `before` then draws 4b, as the web's runFromReady redirects to /ready. Nothing is pushed; Fast Scan stays.
+    func testPaymentNeededReadsFourAAgain() async {
+        let app = AppModel()
+        app.signedIn = true
+        app.fastScan = true
+        app.path = [picker, questions, ready]
+        var reloaded = 0
+        let runner = ScanRunner()
+        runner.run(app, caseId: "c9", { throw APIError.conflict }, rejected: { _ in }, payStep: { reloaded += 1 })
+        for _ in 0..<200 where runner.pending { try? await Task.sleep(for: .milliseconds(5)) }
+        try? await Task.sleep(for: .milliseconds(5))
+        XCTAssertEqual(reloaded, 1)
+        XCTAssertEqual(app.path, [picker, questions, ready])
+        XCTAssertTrue(app.fastScan)
+        XCTAssertNil(runner.message)
+    }
+
+    /// The hand-back (`kindredsnap://paid`, or the app active again while a payment page is open) reads the case's pay
+    /// screen from the server. The address grants nothing: with no payment open it only reads the screens again.
+    func testTheHandBackReadsThePayScreenAndGrantsNothing() {
+        XCTAssertEqual(Route.parse("kindredsnap://paid"), .home, "the address names no screen and no case")
+        let app = AppModel()
+        app.signedIn = true
+        app.fastScan = true
+        let generation = app.generation
+        app.paymentReturned()
+        XCTAssertEqual(app.path, [], "a cold start from the address: nothing opens")
+        XCTAssertEqual(app.generation, generation + 1)
+        let pay = Route.caseScreen(id: "c9", name: "pay", query: "")
+        app.path = [picker, questions, ready]
+        app.payingCase = "c9"
+        app.paymentReturned()
+        XCTAssertEqual(app.path, [picker, questions, pay], "4b is replaced by the pay screen, as the web's return replaces it")
+        XCTAssertNil(app.payingCase)
+        // the second signal of the same return (the app active again) only reads the screen again
+        let before = app.generation
+        app.paymentReturned()
+        XCTAssertEqual(app.path, [picker, questions, pay])
+        XCTAssertEqual(app.generation, before + 1)
+        // a return while the pay screen already shows (5b's "Try again") reads it again, without a second screen
+        app.payingCase = "c9"
+        app.paymentReturned()
+        XCTAssertEqual(app.path, [picker, questions, pay])
+        // with the switch off, the pay screen is not opened (as the web's pages 404)
+        app.fastScan = false
+        app.path = [questions, ready]
+        app.payingCase = "c9"
+        app.paymentReturned()
+        XCTAssertEqual(app.path, [], "Home")
+    }
+
     func testTheSwitchGoingOffBetweenTwoTapsLeavesAWorkingHome() async {
-        for error in [APIError.notFound, .conflict] {
+        for error in [APIError.notFound] {
             let app = AppModel()
             app.signedIn = true
             app.fastScan = true

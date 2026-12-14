@@ -7,15 +7,20 @@ final class StubProtocol: URLProtocol {
     nonisolated(unsafe) static var failure: URLError?
     nonisolated(unsafe) static var bytes: Data?
     nonisolated(unsafe) static var lastRequest: URLRequest?
+    /// Answers taken in turn before `reply` (one per request), and every path asked, in order.
+    nonisolated(unsafe) static var queue: [(Int, String)] = []
+    nonisolated(unsafe) static var paths: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.lastRequest = request
+        Self.paths.append(request.url!.path)
+        let reply = Self.queue.isEmpty ? Self.reply : Self.queue.removeFirst()
         if let failure = Self.failure { client?.urlProtocol(self, didFailWithError: failure); return }
-        let response = HTTPURLResponse(url: request.url!, statusCode: Self.reply.0, httpVersion: nil, headerFields: nil)!
+        let response = HTTPURLResponse(url: request.url!, statusCode: reply.0, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.bytes ?? Data(Self.reply.1.utf8))
+        client?.urlProtocol(self, didLoad: Self.bytes ?? Data(reply.1.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
@@ -35,6 +40,8 @@ final class APIClientTests: XCTestCase {
         StubProtocol.failure = nil
         StubProtocol.bytes = nil
         StubProtocol.lastRequest = nil
+        StubProtocol.queue = []
+        StubProtocol.paths = []
     }
 
     // MARK: decoding
@@ -247,6 +254,120 @@ final class APIClientTests: XCTestCase {
     func testANamedBandMayBeANumberOrTheSheetsOwnWords() throws {
         let b = try JSONDecoder().decode(ScanBlanks.Band.self, from: Data(#"{"min":400,"max":"600.5","terms":"Payment plans."}"#.utf8))
         XCTAssertEqual("\(b.min)-\(b.max)", "400-600.5")
+    }
+
+    // MARK: Fast Scan's pay step (PR 6b)
+
+    func testTheCheckoutAsksForTheAppsPaymentPageAndOpensOnlyTheServersAddress() async throws {
+        StubProtocol.reply = (200, #"{"url":"https://checkout.stripe.com/c/pay/cs_test_fake_1"}"#)
+        let answer = try await client().checkout(caseId: "c9")
+        XCTAssertEqual(answer, .open(URL(string: "https://checkout.stripe.com/c/pay/cs_test_fake_1")!))
+        let request = StubProtocol.lastRequest!
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/v1/checkout")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Cookie"), "kindred_session=tok", "the app's own session, as every call")
+        let body = String(decoding: request.httpBodyStreamData(), as: UTF8.self)
+        for part in ["name=\"kind\"\r\n\r\nfast_scan\r\n", "name=\"caseId\"\r\n\r\nc9\r\n", "name=\"client\"\r\n\r\napp\r\n"] {
+            XCTAssertTrue(body.contains(part), part)
+        }
+        XCTAssertEqual(body.components(separatedBy: "Content-Disposition").count - 1, 3, "kind, caseId and client only: no card field, no amount")
+        // anything but an http(s) address the server answered is not opened
+        for bad in [#"{"url":"kindredsnap://paid"}"#, #"{"url":"javascript:alert(1)"}"#, #"{"url":""}"#, #"{}"#, "<html></html>"] {
+            StubProtocol.reply = (200, bad)
+            let got = try await client().checkout(caseId: "c9")
+            XCTAssertEqual(got, .refused(status: 200, code: nil), bad)
+        }
+    }
+
+    func testEachCheckoutRefusalKeepsItsCode() async throws {
+        let table: [(Int, String)] = [
+            (400, "bad_request"), (403, "payments_off"), (404, "not_found"), (409, "already_answered"), (409, "no_answers"), (409, "not_charged"),
+            (409, "not_needed"), (409, "cant_check"), (409, "not_a_scan_case"), (409, "try_again"), (429, "too_many_checkouts"), (502, "stripe_unavailable"),
+        ]
+        for (status, code) in table {
+            StubProtocol.reply = (status, #"{"error":"\#(code)"}"#)
+            let got = try await client().checkout(caseId: "c9")
+            XCTAssertEqual(got, .refused(status: status, code: code), code)
+        }
+        StubProtocol.reply = (500, "<html>Internal Server Error</html>")
+        let html = try await client().checkout(caseId: "c9")
+        XCTAssertEqual(html, .refused(status: 500, code: nil))
+        StubProtocol.reply = (401, #"{"error":"unauthenticated"}"#)
+        await assertThrows(.unauthenticated) { _ = try await self.client().checkout(caseId: "c9") }
+        StubProtocol.failure = URLError(.notConnectedToInternet)
+        await assertThrows(.offline) { _ = try await self.client().checkout(caseId: "c9") }
+    }
+
+    /// Where each checkout answer leads, as the web's PayAgain: the page; Home when the switch is off; else 4a or 4b again.
+    func testWhereEachCheckoutAnswerLeads() {
+        let page = URL(string: "https://checkout.stripe.com/c/pay/cs_test_fake_1")!
+        XCTAssertEqual(CheckoutRunner.of(.open(page)), .pay(page))
+        XCTAssertEqual(CheckoutRunner.of(.refused(status: 403, code: "payments_off")), .gone)
+        XCTAssertEqual(CheckoutRunner.of(.refused(status: 404, code: "not_found")), .gone)
+        for (status, code) in [(400, "bad_request"), (409, "no_answers"), (409, "not_needed"), (409, "try_again"), (429, "too_many_checkouts"), (502, "stripe_unavailable"), (500, nil), (200, nil)] as [(Int, String?)] {
+            XCTAssertEqual(CheckoutRunner.of(.refused(status: status, code: code)), .fallback, "\(status) \(code ?? "-")")
+        }
+    }
+
+    /// 4b sends the answers with the scan first, so the case keeps them for the paid scan (payment_needed), then asks for the page.
+    func testFourBKeepsTheAnswersThenAsksForThePage() async {
+        StubProtocol.queue = [(409, #"{"error":"payment_needed"}"#), (200, #"{"url":"https://checkout.stripe.com/c/pay/cs_test_fake_2"}"#)]
+        let step = await CheckoutRunner.flow(client(), caseId: "c9", answers: ScanForm())
+        XCTAssertEqual(step, .pay(URL(string: "https://checkout.stripe.com/c/pay/cs_test_fake_2")!))
+        XCTAssertEqual(StubProtocol.paths, ["/api/v1/cases/c9/scan", "/api/v1/checkout"])
+        // a free scan came back meanwhile: it runs, and its answer opens; no page is asked for
+        StubProtocol.paths = []
+        StubProtocol.queue = [(200, #"{"next":"/case/c9/scan"}"#)]
+        let ran = await CheckoutRunner.flow(client(), caseId: "c9", answers: ScanForm())
+        XCTAssertEqual(ran, .scan(.open("/case/c9/scan")))
+        XCTAssertEqual(StubProtocol.paths, ["/api/v1/cases/c9/scan"])
+        // 5b's "Try again": the answers are already kept, so only the page is asked for
+        StubProtocol.paths = []
+        StubProtocol.queue = [(429, #"{"error":"too_many_checkouts"}"#)]
+        let again = await CheckoutRunner.flow(client(), caseId: "c9", answers: nil)
+        XCTAssertEqual(again, .fallback)
+        XCTAssertEqual(StubProtocol.paths, ["/api/v1/checkout"])
+    }
+
+    func testThePayScreenAndTheBeforeKeyDecode() async throws {
+        for (step, next) in [("5a", #""/case/c9/scan""#), ("5b", "null"), ("5c", "null")] {
+            StubProtocol.reply = (200, """
+            {"screen":"pay","id":"c9","code":"SNAP-AAAAAA","hospitalName":"Riverbend Community Hospital","kind":"fast_scan","amountCents":99,"step":"\(step)","next":\(next)}
+            """)
+            let reply: Reply<PayScreen> = try await client().screen("c9", "pay")
+            guard case .value(let p) = reply else { return XCTFail("expected the pay screen for \(step)") }
+            XCTAssertEqual(p.step, step)
+            XCTAssertEqual(p.amountCents, 99)
+            XCTAssertEqual(p.next, step == "5a" ? "/case/c9/scan" : nil)
+        }
+        // nothing bought, refunded or disputed: the case's own screen
+        StubProtocol.reply = (200, #"{"next":"/case/c9/questions"}"#)
+        let moved: Reply<PayScreen> = try await client().screen("c9", "pay")
+        XCTAssertEqual(moved, .next("/case/c9/questions"))
+        let questions = #"{"screen":"questions","id":"c9","code":"SNAP-AAAAAA","hospitalName":"Riverbend","household":"1","income":"","homeState":null,"insurance":null,"programs":[],"balance":"","errorKey":null,"error":null"#
+        for before in ["free", "free_first", "pay", "paid_unused", "rerun", "no_rerun"] {
+            StubProtocol.reply = (200, questions + #","before":"\#(before)"}"#)
+            let reply: Reply<QuestionsScreen> = try await client().screen("c9", "questions")
+            guard case .value(let q) = reply else { return XCTFail(before) }
+            XCTAssertEqual(q.before, before)
+        }
+        StubProtocol.reply = (200, questions + "}")
+        let older: Reply<QuestionsScreen> = try await client().screen("c9", "questions")
+        guard case .value(let q) = older else { return XCTFail("an older server") }
+        XCTAssertNil(q.before)
+    }
+
+    /// Each `before` key draws the web's form: free and rerun the plain 4a, free_first with its line, paid_unused with
+    /// no price and its two lines, pay the 4b, no_rerun the stored answer; a key this build does not know, the plain 4a.
+    func testEachBeforeFormIsTheWebs() {
+        XCTAssertEqual(ReadyForm.of("free"), .free)
+        XCTAssertEqual(ReadyForm.of("rerun"), .free)
+        XCTAssertEqual(ReadyForm.of(nil), .free)
+        XCTAssertEqual(ReadyForm.of("future_form"), .free)
+        XCTAssertEqual(ReadyForm.of("free_first"), .firstFree)
+        XCTAssertEqual(ReadyForm.of("paid_unused"), .paidUnused)
+        XCTAssertEqual(ReadyForm.of("pay"), .pay)
+        XCTAssertEqual(ReadyForm.of("no_rerun"), .noRerun)
     }
 
     // MARK: errors

@@ -239,6 +239,20 @@ struct QuestionsScreen: Decodable, Equatable {
     let balance: String
     let errorKey: String?
     let error: String?
+    /// The "before running" form the next scan shows (scan.ts beforeRun): free, free_first, pay, paid_unused, rerun or
+    /// no_rerun. An older server sends none: the free form.
+    var before: String? = nil
+}
+
+/// GET /api/v1/cases/<id>/pay (screens.ts payScreen), after Stripe's page: 5a paid (the scan ran; `next` is its answer),
+/// 5b cancelled, 5c still confirming.
+struct PayScreen: Decodable, Equatable {
+    let id: String
+    let code: String
+    let hospitalName: String
+    let amountCents: Int?
+    let step: String
+    let next: String?
 }
 
 /// A percent from the sheet as the server sends it: a number, or the sheet's own string.
