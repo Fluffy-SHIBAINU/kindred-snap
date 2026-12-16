@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { runFromReady } from "@/app/(caregiver)/scan/actions";
+import { DeleteScan } from "@/components/snap/DeleteScan";
 import { FastScanAnswer } from "@/components/snap/FastScanAnswer";
 import { FlowRow } from "@/components/snap/FlowSteps";
 import { FreshOnReturn } from "@/components/snap/FreshOnReturn";
@@ -32,12 +33,13 @@ export default async function ReadyPage({ params }: Props) {
         <div data-enter className="flex flex-col gap-3 px-6 pb-4">
           <FlowRow step={2} />
           <FastScanAnswer lines={pickerRefusal(r.cant.answer, r.hospitalName)} hospitalName={r.hospitalName} />
+          <DeleteScan id={id} photo={r.photo} />
         </div>
         <ScanAnswerBar id={id} code={r.code} answer={r.cant.answer.key} />
       </>
     );
   }
-  if (r.before === "pay") return <PayForScan id={id} code={r.code} />;
+  if (r.before === "pay") return <PayForScan id={id} code={r.code} extra={<DeleteScan id={id} photo={r.photo} />} />;
 
   return (
     <form action={runFromReady} className="contents">
@@ -51,7 +53,7 @@ export default async function ReadyPage({ params }: Props) {
         <input key={p} type="hidden" name="program" value={p} />
       ))}
       <input type="hidden" name="balance" value={a.balance} />
-      <RunFastScan hospitalName={r.hospitalName} code={r.code} changeHref={`/case/${id}/questions`} before={r.before} />
+      <RunFastScan hospitalName={r.hospitalName} code={r.code} changeHref={`/case/${id}/questions`} before={r.before} extra={<DeleteScan id={id} photo={r.photo} />} />
     </form>
   );
 }

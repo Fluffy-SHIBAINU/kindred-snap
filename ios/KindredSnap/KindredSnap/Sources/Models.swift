@@ -140,6 +140,8 @@ struct QuestionsScreen: Decodable, Equatable {
     var before: String? = nil
     /// Asked by 4b (cant=1): why the hospital cannot be checked now, the picker's answer (6f, W19, W18). None: 4b as before.
     var cant: CheckRefusal? = nil
+    /// The case keeps a photo of the bill ("Delete this scan" says it goes too). An older server sends none: no photo.
+    var photo: Bool? = nil
 }
 
 /// The server's reason a hospital cannot be checked now (scan.ts whyCantCheck), with its answer.
@@ -202,6 +204,8 @@ struct ScanScreen: Decodable, Equatable {
     let answer: ScanAnswer
     let blanks: ScanBlanks
     let evidence: [Evidence]
+    /// The case keeps a photo of the bill ("Delete this scan" says it goes too). An older server sends none: no photo.
+    var photo: Bool? = nil
 
     /// The policy's own words, each once, in order.
     var quotes: [String] {

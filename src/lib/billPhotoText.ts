@@ -10,7 +10,7 @@ export const PHOTO_TEXT = {
   consentRead:
     "Google's AI service, Gemini, reads the photo: the hospital's name and address, the amount owed, and the statement date. You check each one next.",
   consentKeep:
-    "If you start a scan, we keep the photo in your account until you delete your account. Google keeps it for a limited time to prevent misuse, not to improve its products.",
+    "If you start a scan, we keep the photo in your account until you delete the scan or your account. Google keeps it for a limited time to prevent misuse, not to improve its products.",
   consentAgree: "Agree and choose a photo",
   takePhoto: "Agree and take a photo",
   choosePhoto: "Agree and choose a photo",

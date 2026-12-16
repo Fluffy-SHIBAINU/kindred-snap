@@ -697,6 +697,7 @@ struct QuestionsView: View {
                     }
                     FieldView(label: FastScanText.balance, text: $form.balance, help: FastScanText.balanceHelp, numeric: true, decimal: true, error: err("balance")).id("balance")
                     status(runner.message)
+                    DeleteScanSection(id: q.id, photo: q.photo ?? false)
                     TalkToPerson(code: q.code)
                 }
                 .padding(.horizontal, 24).padding(.bottom, 16)
@@ -989,6 +990,7 @@ struct ReadyView: View {
                 }
                 Text(FastScanText.readyBody(q.hospitalName)).snapFont(.body, .lg)
                 status(runner.message)
+                DeleteScanSection(id: q.id, photo: q.photo ?? false)
                 TalkToPerson(code: q.code)
             }
         } bar: {
@@ -1011,6 +1013,7 @@ struct ReadyView: View {
                 card(purchases.price)
                 Text(purchases.priceFailed ? BuyText.unavailable : BuyText.payThroughApple).snapFont(.body, .lg)
                 status(buyer.message)
+                DeleteScanSection(id: q.id, photo: q.photo ?? false)
                 TalkToPerson(code: q.code)
             }
         } bar: {
@@ -1041,6 +1044,7 @@ struct ReadyView: View {
             pad {
                 FlowRow(step: 2)
                 FastScanAnswerView(lines: lines, hospitalName: q.hospitalName, quotes: [])
+                DeleteScanSection(id: q.id, photo: q.photo ?? false)
                 TalkToPerson(code: q.code)
             }
         } bar: {
@@ -1212,6 +1216,7 @@ struct ScanAnswerView: View {
                     FlowRow(step: 3)
                     FastScanAnswerView(lines: lines, hospitalName: s.hospitalName, quotes: s.quotes)
                         .modifier(HapticOnAppear(["likely", "possible", "qmb"].contains(s.answer.key) ? .success : .impact(weight: .light)))
+                    DeleteScanSection(id: s.id, photo: s.photo ?? false)
                     TalkToPerson(code: s.code)
                 }
             } bar: {

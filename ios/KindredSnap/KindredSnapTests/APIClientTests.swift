@@ -550,3 +550,67 @@ final class DeleteAccountTests: XCTestCase {
         XCTAssertNil(without.deleteText)
     }
 }
+
+/// "Delete this scan": Account with the server's message once the case is deleted; otherwise the case stays, to try again.
+@MainActor
+final class DeleteScanTests: XCTestCase {
+    private var keychain: Keychain!
+
+    override func setUp() {
+        StubProtocol.reply = (200, "{}")
+        StubProtocol.failure = nil
+        StubProtocol.bytes = nil
+        StubProtocol.lastRequest = nil
+        StubProtocol.queue = []
+        StubProtocol.paths = []
+        keychain = Keychain(service: "dev.kindred.snap.tests.\(UUID().uuidString)")
+        keychain.save(SessionGrant(token: "synthetic-token", expiresAt: Date().addingTimeInterval(3600)))
+    }
+
+    override func tearDown() { keychain.delete() }
+
+    private func app() -> AppModel {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let app = AppModel(baseURL: URL(string: "http://127.0.0.1:3102")!, keychain: keychain, configuration: config)
+        app.signedIn = true
+        app.fastScan = true
+        app.path = [.picker(fromBill: false, query: ""), .caseScreen(id: "case-1", name: "questions", query: ""), .caseScreen(id: "case-1", name: "scan", query: "")]
+        return app
+    }
+
+    func testDeletedOpensAccountAloneWithTheMessage() async {
+        StubProtocol.reply = (200, #"{"next":"/account?profile=scan_deleted"}"#)
+        let app = app()
+        let message = await app.deleteScan("case-1")
+        XCTAssertNil(message)
+        XCTAssertEqual(StubProtocol.lastRequest?.httpMethod, "POST")
+        XCTAssertEqual(StubProtocol.paths, ["/api/v1/cases/case-1/delete"])
+        XCTAssertEqual(app.path, [.account(query: "?profile=scan_deleted")])
+    }
+
+    func testNotDeletedStaysOnTheCaseToTryAgain() async {
+        StubProtocol.reply = (500, #"{"error":"delete_failed"}"#)
+        let app = app()
+        let before = app.path
+        let message = await app.deleteScan("case-1")
+        XCTAssertEqual(message, "Your scan was not deleted. Try again.")
+        XCTAssertEqual(app.path, before)
+        XCTAssertTrue(app.signedIn)
+    }
+
+    func testOfflineSaysSo() async {
+        StubProtocol.failure = URLError(.notConnectedToInternet)
+        let app = app()
+        let message = await app.deleteScan("case-1")
+        XCTAssertEqual(message, Copy.offline)
+    }
+
+    func testTheScreensCarryThePhotoAndAnOlderServerDoesNot() throws {
+        let base = #""screen":"questions","id":"c","code":"SNAP-AAAAAA","hospitalName":"Synthetic Test Hospital","household":"","income":"","homeState":null,"insurance":null,"programs":[],"balance":"","errorKey":null,"error":null"#
+        let with = try APIClient.decoder.decode(QuestionsScreen.self, from: Data("{\(base),\"photo\":true}".utf8))
+        XCTAssertEqual(with.photo, true)
+        let without = try APIClient.decoder.decode(QuestionsScreen.self, from: Data("{\(base)}".utf8))
+        XCTAssertNil(without.photo)
+    }
+}

@@ -3,6 +3,7 @@
 import { notFound, redirect } from "next/navigation";
 import { isoDate } from "@/lib/adapters/extract/billHeader";
 import { isScanCase } from "@/lib/case/route";
+import { putLive } from "@/lib/caseFlow";
 import { caseAccess, requireViewer } from "@/lib/server/access";
 import { checkPhoto, keepPhoto, readPhoto, type PhotoRead, type ReadFailure } from "@/lib/server/billPhoto";
 import { parseIncome, refreshBack } from "@/lib/server/cases";
@@ -139,12 +140,13 @@ export async function saveAnswers(prev: QuestionsState, formData: FormData): Pro
     redirect(`/case/${id}/scan`);
   }
   const at = new Date().toISOString();
-  await store.cases.put({
+  const kept = await putLive(store, {
     ...c,
     income: { annualCents: a.annualCents, householdSize: a.householdSize, source: "typed", homeState: a.homeState, insurance: a.insurance, programs: a.programs },
     balanceCents: a.balanceCents ?? undefined,
     updatedAt: at,
   });
+  if (!kept) notFound();
   refreshBack();
   redirect(`/case/${id}/ready`);
 }

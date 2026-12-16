@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { CaseView } from "@/components/snap/CaseTile";
+import { DeleteScan } from "@/components/snap/DeleteScan";
 import { FastScanAnswer } from "@/components/snap/FastScanAnswer";
 import { FlowRow } from "@/components/snap/FlowSteps";
 import { FreshOnReturn } from "@/components/snap/FreshOnReturn";
@@ -33,6 +34,7 @@ export default async function ScanAnswerPage({ params }: Props) {
         <FreshOnReturn />
         <FlowRow step={3} />
         <FastScanAnswer lines={lines} hospitalName={r.hospitalName} quotes={quotes} />
+        <DeleteScan id={id} photo={r.photo} />
       </CaseView>
       <ScanAnswerBar id={id} code={r.code} answer={key} />
     </>
