@@ -17,6 +17,8 @@ export const PAY_LINES = {
   payOnProvider: "You pay on the payment provider’s page, then come back here.",
   /** 4b Later scan */
   continueToPayment: "Continue to payment",
+  /** 4b when the payment page did not open: under the button, then "Nothing was charged." (approved by Shawn, 2026-12-16; not in the mocks' STRINGS.md) */
+  notOpened: "The payment page did not open.",
   /** 5a Paid, scan runs: "Paid $0.99." with the amount Stripe took */
   paid: "Paid",
   /** 5a Paid, scan runs */
