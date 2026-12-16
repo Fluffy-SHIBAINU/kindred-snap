@@ -1,7 +1,7 @@
 import XCTest
 
-/// The signed-out and offline states. Run with the app built against a server that answers 401 except Home and the
-/// practice bill (SNAP_BASE_URL), or against no server at all; STATE (TEST_RUNNER_STATE) names which. Skipped otherwise.
+/// The signed-out and offline states. Run with the app built against a server that answers 401 except Home
+/// (SNAP_BASE_URL), or against no server at all; STATE (TEST_RUNNER_STATE) names which. Skipped otherwise.
 final class StatesUITests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -18,17 +18,16 @@ final class StatesUITests: XCTestCase {
         app.launchEnvironment["SNAP_OPEN"] = "/account"
         app.launch()
         try closeSignIn(shot: "10-signedout")
-        let snap = app.buttons["Snap a bill"].firstMatch
-        XCTAssertTrue(snap.waitForExistence(timeout: 30))
-        // Home's entry points ask for sign-in first, and stay on Home when it is closed
-        snap.tap()
+        // Home: Fast Scan's entry when the server's switch is on, else its closed line and no button (never a dead one)
+        let entry = app.buttons["Check a hospital bill"].firstMatch
+        let closed = app.staticTexts["Hospital bill checks are not open yet."].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 30) || closed.exists)
+        shot("10b-home-signedout")
+        guard entry.exists else { return }
+        // the entry asks for sign-in first, and stays on Home when it is closed
+        entry.tap()
         try closeSignIn(shot: nil)
-        XCTAssertTrue(snap.waitForExistence(timeout: 10))
-        // the practice bill download is public: no sign-in, the file goes to the share sheet
-        app.buttons["Download a practice bill"].firstMatch.tap()
-        XCTAssertNil(prompt(3), "the practice bill asks for no sign-in")
-        XCTAssertTrue(app.descendants(matching: .any)["kindred-snap-practice-bill"].firstMatch.waitForExistence(timeout: 15))
-        shot("10b-practice-bill")
+        XCTAssertTrue(entry.waitForExistence(timeout: 10))
     }
 
     /// The system's "Wants to Use … to Sign In" prompt, in whichever process shows it.

@@ -46,26 +46,10 @@ final class APIClientTests: XCTestCase {
 
     // MARK: decoding
 
-    func testWorkingScreenDecodesEvenWithNext() async throws {
-        StubProtocol.reply = (200, """
-        {"screen":"working","id":"c1","code":"SNAP-AAAAAA","state":"reading_bill","variant":"working",
-         "steps":[{"key":"bill","title":"Reading the bill","status":"active","summary":""}],
-         "current":{"key":"bill","title":"Reading the bill","status":"active","summary":""},
-         "next":"/case/c1/result","poll":true,"readingBill":true,"hospitalName":"Riverbend","balanceCents":46600,
-         "due":{"balanceCents":46600,"dueShort":"Nov 30","daysLeftText":"21 days left"},"error":null,"review":[],
-         "caseHref":"/case/c1","resultHref":null}
-        """)
-        let reply: Reply<WorkingScreen> = try await client().screen("c1", "working")
-        guard case .value(let w) = reply else { return XCTFail("expected the screen, got \(reply)") }
-        XCTAssertEqual(w.next, "/case/c1/result")
-        XCTAssertEqual(w.steps.first?.status, .active)
-        XCTAssertEqual(w.due?.balanceCents, 46600)
-    }
-
     func testNextAnswerIsARedirect() async throws {
-        StubProtocol.reply = (200, #"{"next":"/case/c1/income"}"#)
-        let reply: Reply<IncomeScreen> = try await client().screen("c1", "income")
-        XCTAssertEqual(reply, .next("/case/c1/income"))
+        StubProtocol.reply = (200, #"{"next":"/case/c1/scan"}"#)
+        let reply: Reply<QuestionsScreen> = try await client().screen("c1", "questions")
+        XCTAssertEqual(reply, .next("/case/c1/scan"))
     }
 
     func testActionNextAndOk() async throws {
@@ -78,17 +62,24 @@ final class APIClientTests: XCTestCase {
         XCTAssertNil(none)
     }
 
-    func testHomeDecodes() async throws {
-        StubProtocol.reply = (200, """
-        {"signedIn":true,"demoOnly":true,"preview":{"firstName":"Dorothy","hospital":"Riverbend","percent":75,
-        "billLine":{"n":3,"code":"Q9967","description":"Contrast","serviceDate":"2026-09-14","chargeCents":24000,"source":{"documentId":"d","page":1,"line":3}},
-        "msnLine":{"n":3,"code":"Q9967","service":"Q9967 Contrast (2026-09-14)","youMayBeBilledCents":0,"note":"x"},
-        "owesCents":46600,"allowedCents":22600,"estimate":{"cents":40950,"parts":[]},"correctedCents":22600,
-        "statementDate":"2026-10-20","dueDate":"2026-11-30","policyMatched":true}}
-        """)
+    /// The home reply's contract, shared with the web: tests/apiV1.test.ts holds the server to HomeReply.json, and this
+    /// holds the app to the same file, so neither side can drift alone.
+    static func homeReply() throws -> String {
+        try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("HomeReply.json"), encoding: .utf8)
+    }
+
+    func testHomeDecodesTheSharedReply() async throws {
+        StubProtocol.reply = (200, try Self.homeReply())
         let home = try await client().home()
-        XCTAssertTrue(home.signedIn)
-        XCTAssertEqual(home.preview.estimate.cents, 40950)
+        XCTAssertFalse(home.signedIn)
+        XCTAssertTrue(home.fastScan)
+        XCTAssertEqual(home.home.entry, FastScanText.homeEntry, "W28, the same words as the questions' flow")
+        XCTAssertEqual(home.home.steps.count, 3)
+        XCTAssertFalse(home.home.closed.isEmpty)
+        // nothing on Home is from a case, and no practice word reaches the app
+        let words = try NSRegularExpression(pattern: "demo|practice|preview|sample|synthetic|simulat", options: .caseInsensitive)
+        let raw = try Self.homeReply()
+        XCTAssertEqual(words.numberOfMatches(in: raw, range: NSRange(raw.startIndex..., in: raw)), 0)
     }
 
     func testSessionGrantAndInvalidCode() async throws {
@@ -124,17 +115,15 @@ final class APIClientTests: XCTestCase {
 
     // MARK: Fast Scan (synthetic fixtures: fictional hospitals and households)
 
-    func testHomeCarriesTheSwitchAndAnOlderServerMeansOff() async throws {
-        let preview = #""preview":{"firstName":"Dorothy","hospital":"Riverbend","percent":75,"billLine":{"n":3,"code":"Q9967","description":"Contrast","chargeCents":24000,"source":{"page":1}},"msnLine":{"n":3,"code":"Q9967","service":"Q9967 Contrast","youMayBeBilledCents":0,"note":null},"owesCents":46600,"allowedCents":22600,"estimate":{"cents":40950},"correctedCents":22600,"statementDate":"2026-10-20","dueDate":"2026-11-30","policyMatched":true}"#
-        StubProtocol.reply = (200, #"{"signedIn":false,"demoOnly":true,"fastScan":true,"# + preview + "}")
+    func testHomeCarriesTheSwitch() async throws {
+        let reply = try Self.homeReply()
+        StubProtocol.reply = (200, reply)
         let on = try await client().home()
-        XCTAssertEqual(on.fastScan, true)
-        StubProtocol.reply = (200, #"{"signedIn":false,"demoOnly":true,"fastScan":false,"# + preview + "}")
+        XCTAssertTrue(on.fastScan)
+        StubProtocol.reply = (200, reply.replacingOccurrences(of: #""fastScan": true"#, with: #""fastScan": false"#))
         let off = try await client().home()
-        XCTAssertEqual(off.fastScan, false)
-        StubProtocol.reply = (200, #"{"signedIn":false,"demoOnly":true,"# + preview + "}")
-        let older = try await client().home()
-        XCTAssertNil(older.fastScan)
+        XCTAssertFalse(off.fastScan)
+        XCTAssertEqual(off.home, on.home)
     }
 
     func testPickerSearch() async throws {
@@ -403,7 +392,7 @@ final class APIClientTests: XCTestCase {
 
     func testTooLargeIsRefusedBeforeSending() async {
         let big = Upload(data: Data(count: APIClient.maxBodyBytes + 1), filename: "a.pdf", mimeType: "application/pdf")
-        await assertThrows(.tooLarge) { _ = try await self.client().createCase(big) }
+        await assertThrows(.tooLarge) { _ = try await self.client().act("c1", "notice", upload: big) }
         XCTAssertNil(StubProtocol.lastRequest)
     }
 
@@ -415,17 +404,6 @@ final class APIClientTests: XCTestCase {
         token = nil
         _ = try? await client().home()
         XCTAssertNil(StubProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"))
-    }
-
-    func testPracticeBillIsAPNGSentWithoutASession() async throws {
-        token = nil
-        StubProtocol.bytes = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3])
-        let url = try await client().practiceBill()
-        XCTAssertEqual(url.lastPathComponent, "kindred-snap-practice-bill.png")
-        XCTAssertEqual(try Data(contentsOf: url), StubProtocol.bytes)
-        XCTAssertNil(StubProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"))
-        StubProtocol.bytes = Data("%PDF-1.7".utf8)
-        do { _ = try await client().practiceBill(); XCTFail("a PDF is not the practice bill") } catch { XCTAssertEqual(error as? APIError, .failed) }
     }
 
     func testCaseIdIsOneSegment() {

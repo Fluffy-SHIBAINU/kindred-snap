@@ -4,14 +4,18 @@ import XCTest
 final class RouteTests: XCTestCase {
     func testPaths() {
         XCTAssertEqual(Route.parse("/"), .home)
-        XCTAssertEqual(Route.parse("/snap"), .snap(unreadable: nil))
-        XCTAssertEqual(Route.parse("/snap?unreadable=Too%20dark"), .snap(unreadable: "Too dark"))
+        // the bill flow (the practice flow, simulated) has no screen in the app: Home
+        XCTAssertEqual(Route.parse("/snap"), .home)
+        XCTAssertEqual(Route.parse("/snap?unreadable=Too%20dark"), .home)
+        for name in ["income", "working", "result", "done", "resolved"] {
+            XCTAssertEqual(Route.parse("/case/c1/\(name)"), .home, name)
+            XCTAssertFalse(Route.caseScreens.contains(name), name)
+        }
         XCTAssertEqual(Route.parse("/resume?notfound=1"), .resume(query: "?notfound=1"))
         XCTAssertEqual(Route.parse("/account"), .account(query: ""))
         XCTAssertEqual(Route.parse("/account?profile=saved"), .account(query: "?profile=saved"))
         XCTAssertEqual(Route.parse("/case/c1"), .caseScreen(id: "c1", name: "case", query: ""))
-        XCTAssertEqual(Route.parse("/case/walk-AB12CD/done?income=3756000&hh=1&sent=1"),
-                       .caseScreen(id: "walk-AB12CD", name: "done", query: "?income=3756000&hh=1&sent=1"))
+        XCTAssertEqual(Route.parse("/case/c9/scan?a=1&b=2"), .caseScreen(id: "c9", name: "scan", query: "?a=1&b=2"))
         XCTAssertEqual(Route.parse("/sign-in?next=%2Fsnap"), .signIn)
     }
 
@@ -85,11 +89,9 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(k.token())
     }
 
-    func testMoneyAndDates() {
+    func testMoney() {
         XCTAssertEqual(Money.usd(40950), "$409.50")
         XCTAssertEqual(Money.usd(123456789), "$1,234,567.89")
         XCTAssertEqual(Money.usd(0), "$0.00")
-        XCTAssertEqual(Dates.short("2026-10-20"), "Oct 20")
-        XCTAssertEqual(HomeView.withoutDate("Q9967 Contrast material (2026-09-14)"), "Q9967 Contrast material")
     }
 }

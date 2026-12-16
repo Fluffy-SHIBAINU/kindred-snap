@@ -17,7 +17,6 @@ enum AppConfig {
 final class AppModel {
     var path: [Route] = []
     var signedIn = false
-    var demoOnly = true
     /// The server's Fast Scan switch (home `fastScan`). Off, the app shows no Fast Scan entry anywhere.
     var fastScan = false
     /// Fast Scan answers as typed, by case id, kept in memory only: the web keeps them on the case at "Continue", the API

@@ -277,6 +277,15 @@ describe("home", () => {
     expect(body.home.steps).toHaveLength(3);
   });
 
+  it("is exactly the reply the app's tests decode (ios/KindredSnap/KindredSnapTests/HomeReply.json), signed out with Fast Scan on", async () => {
+    vi.stubEnv("FAST_SCAN", "on");
+    vi.stubEnv("PAYMENTS_SCAN", "off");
+    as(null);
+    const fixture = JSON.parse(readFileSync(join(process.cwd(), "ios/KindredSnap/KindredSnapTests/HomeReply.json"), "utf8"));
+    expect((await bodyOf(await homeGet())).body).toEqual(fixture);
+    vi.unstubAllEnvs();
+  });
+
   it("says whether Home offers Fast Scan: the web's rule (fastScanPagesOn), and with PAYMENTS_SCAN unset or off exactly main's", async () => {
     const cases: Array<[string | undefined, string | undefined, boolean]> = [
       [undefined, undefined, false],

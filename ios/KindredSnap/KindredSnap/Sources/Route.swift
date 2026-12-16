@@ -4,7 +4,6 @@ import Foundation
 /// it came: it carries the walk hints a cold server instance needs to rebuild the case, and goes back on every call.
 enum Route: Hashable {
     case home
-    case snap(unreadable: String?)
     case account(query: String)
     case resume(query: String)
     /// `/scan`: Fast Scan's hospital picker (mock 2). `fromBill` is `?from=bill`, a real bill case the investigation lock
@@ -15,10 +14,11 @@ enum Route: Hashable {
     /// `/sign-in?…`: the session ended.
     case signIn
 
-    /// The case screens the app draws. Fast Scan's are the questions (mock 3), 4a or 4b before running (`ready`), the pay
+    /// The case screens the app draws, all Fast Scan's: the questions (mock 3), 4a or 4b before running (`ready`), the pay
     /// screen after Stripe's page (`pay`, 5a to 5c) and the answer (`scan`, 6a to 6g). A name the app does not know goes
-    /// Home, so an older build never breaks on a newer server (A11).
-    static let caseScreens: Set<String> = ["income", "working", "result", "done", "resolved", "questions", "ready", "pay", "scan"]
+    /// Home, so an older build never breaks on a newer server (A11). The bill flow's screens (/snap, income, working,
+    /// result, done, resolved) are the practice flow, simulated: the app draws none of them, so they go Home too.
+    static let caseScreens: Set<String> = ["questions", "ready", "pay", "scan"]
 
     /// One of Fast Scan's screens: the picker, or a case's questions, 4a or 4b, pay screen or answer.
     var isFastScan: Bool {
@@ -35,8 +35,6 @@ enum Route: Hashable {
         let parts = c.path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
         switch parts.first {
         case nil: return .home
-        case "snap":
-            return .snap(unreadable: c.queryItems?.first(where: { $0.name == "unreadable" })?.value)
         case "account": return .account(query: query)
         case "resume": return .resume(query: query)
         case "scan" where parts.count == 1:
