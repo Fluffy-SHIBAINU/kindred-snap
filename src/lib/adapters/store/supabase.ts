@@ -119,6 +119,35 @@ function purchasesOn(db: SupabaseLike): Purchases {
     },
     attachSession: async (id, sessionId, expiresAt) =>
       (await changed(db.from("purchases").update({ stripe_checkout_session_id: sessionId, expires_at: expiresAt }).eq("id", id).eq("status", "pending").is("stripe_checkout_session_id", null).select("*"))).length > 0,
+    byAppleTransaction: (transactionId) => first({ appleTransactionId: transactionId }),
+    attachAppleTransaction: async (id, transactionId, livemode) => {
+      try {
+        const q = db.from("purchases").update({ apple_transaction_id: transactionId, livemode }).eq("id", id).eq("status", "pending").is("apple_transaction_id", null).select("*");
+        return (await changed(q)).length > 0 ? "ok" : "not_pending";
+      } catch (e) {
+        // purchases_one_apple_transaction: another row holds this transaction
+        if (sqlstate(e) === "23505") return "taken";
+        throw e;
+      }
+    },
+    holdScan: async (id, caseId) => {
+      try {
+        return (await changed(db.from("purchases").update({ case_id: caseId }).eq("id", id).eq("kind", "fast_scan").eq("status", "paid").is("case_id", null).is("used_at", null).select("*"))).length > 0;
+      } catch (e) {
+        // purchases_one_scan: the case already holds a scan
+        if (sqlstate(e) === "23505") return false;
+        throw e;
+      }
+    },
+    noticeSeen: async (id) => ((await run<Row[]>("apple_notices", db.from("apple_notices").select("id").eq("id", id))) ?? []).length > 0,
+    recordNotice: async (id, type) => {
+      try {
+        await run("apple_notices", db.from("apple_notices").insert({ id, type }).select("id"));
+      } catch (e) {
+        // already recorded
+        if (sqlstate(e) !== "23505") throw e;
+      }
+    },
     claimScan: async (accountId, caseId, livemode) => {
       const held = () => first({ accountId, kind: "fast_scan", caseId });
       const already = await held();

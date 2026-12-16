@@ -27,6 +27,7 @@ class MemCollection<T extends object> implements Collection<T> {
 function clash(a: Purchase, b: Purchase): boolean {
   if (a.id === b.id) return true;
   if (a.stripeCheckoutSessionId && a.stripeCheckoutSessionId === b.stripeCheckoutSessionId) return true;
+  if (a.appleTransactionId && a.appleTransactionId === b.appleTransactionId) return true;
   if (a.source === "free" && b.source === "free" && a.accountId === b.accountId && a.kind === b.kind && a.livemode === b.livemode) return true;
   if (!a.caseId || a.caseId !== b.caseId || a.kind !== b.kind) return false;
   const paidReview = (p: Purchase) => p.status === "paid" || p.status === "disputed";
@@ -40,6 +41,7 @@ function clash(a: Purchase, b: Purchase): boolean {
 class MemPurchases implements Purchases {
   private rows = new Map<string, Purchase>();
   private events = new Set<string>();
+  private notices = new Set<string>();
   private order = (a: Purchase, b: Purchase) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1);
   private find(pred: (p: Purchase) => boolean): Purchase | null {
     const hit = [...this.rows.values()].filter(pred).sort(this.order)[0];
@@ -67,6 +69,23 @@ class MemPurchases implements Purchases {
     if (!row || row.status !== "pending" || row.stripeCheckoutSessionId) return false;
     return this.write({ ...row, stripeCheckoutSessionId: sessionId, expiresAt });
   }
+
+  async byAppleTransaction(transactionId: string) { return this.find((p) => p.appleTransactionId === transactionId); }
+
+  async attachAppleTransaction(id: string, transactionId: string, livemode: boolean): Promise<"ok" | "taken" | "not_pending"> {
+    const row = this.rows.get(id);
+    if (!row || row.status !== "pending" || row.appleTransactionId) return "not_pending";
+    return this.write({ ...row, appleTransactionId: transactionId, livemode }) ? "ok" : "taken";
+  }
+
+  async holdScan(id: string, caseId: string): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (!row || row.kind !== "fast_scan" || row.status !== "paid" || row.caseId || row.usedAt) return false;
+    return this.write({ ...row, caseId });
+  }
+
+  async noticeSeen(id: string) { return this.notices.has(id); }
+  async recordNotice(id: string) { this.notices.add(id); }
 
   async claimScan(accountId: string, caseId: string, livemode: boolean): Promise<Purchase | null> {
     const held = this.find((p) => p.kind === "fast_scan" && p.accountId === accountId && p.caseId === caseId);

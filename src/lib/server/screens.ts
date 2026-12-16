@@ -275,8 +275,13 @@ export async function pickerScreen(sp: SearchParams = {}) {
 }
 
 /** The Fast Scans the account bought for this case, oldest first (one case can hold a web and an app checkout). */
+/**
+ * The scans bought for this case: Stripe's (the web), and Apple's (the iPhone app) once Apple's transaction is recorded.
+ * An Apple row still pending is a purchase started and not (yet) paid: no payment page to wait for, so it is not listed.
+ */
 async function scanPurchasesFor(store: Store, c: Case): Promise<Purchase[]> {
-  return (await store.purchases.forAccount(c.ownerId)).filter((p) => p.kind === "fast_scan" && p.source === "stripe" && p.intendedCaseId === c.id);
+  const bought = (p: Purchase) => p.source === "stripe" || (p.source === "apple" && p.status !== "pending");
+  return (await store.purchases.forAccount(c.ownerId)).filter((p) => p.kind === "fast_scan" && bought(p) && p.intendedCaseId === c.id);
 }
 
 /** The one that counts: a paid scan still free for this case (unclaimed, or claimed by it), else the newest. */
@@ -288,8 +293,9 @@ const scanPurchaseOf = (rows: Purchase[], c: Case): Purchase | null => rows.find
  */
 // times compared parsed: the database answers its own timestamp form. Strictly before: a run in the payment's own
 // millisecond is the paid run, never one to run again.
+// An Apple Sandbox scan is tied to its case when it is paid (applePay.ts), so "not run" is: tied to no case, or to this one, and unused.
 const paidScanWaits = (c: Case, p: Purchase | null) =>
-  p?.status === "paid" && !p.caseId && !p.usedAt && (c.state === "created" || (holdsNonAnswer(c) && Date.parse(c.eligibility!.scan!.at) < Date.parse(p.paidAt ?? "")));
+  p?.status === "paid" && (!p.caseId || p.caseId === c.id) && !p.usedAt && (c.state === "created" || (holdsNonAnswer(c) && Date.parse(c.eligibility!.scan!.at) < Date.parse(p.paidAt ?? "")));
 
 /** A paid scan bought for the case and never run (the person paid and did not come back): its pay screen runs it. */
 async function toPaidScan(store: Store, c: Case): Promise<void> {
@@ -473,7 +479,7 @@ export async function resumeScreen(sp: SearchParams = {}) {
 
 /**
  * The payment return of a Fast Scan, by case (the payments mocks' 5a, 5b and 5c), for the web (after /pay/return) and
- * the iPhone app (after `kindredsnap://paid`, plan §1.6). Owner only. For each pending scan bought for the case, Stripe's
+ * the iPhone app (after the server recorded its Apple transaction). Owner only. For each pending scan bought for the case, Stripe's
  * own record is read and the webhook's mark-paid move runs (whichever comes first wins); then the one that counts is a
  * paid one still free for the case, else the newest:
  * - pending: Stripe done but a payment not confirmed yet, or Stripe unreadable: "5c", and the page asks again by itself.

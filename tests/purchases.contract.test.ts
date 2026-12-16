@@ -208,6 +208,69 @@ function contract(name: string, make: () => Purchases) {
       });
     });
 
+    describe("Apple purchases (0008)", () => {
+      it("one row per Apple transaction: attached once, on a pending row only; another row with it is 'taken'", async () => {
+        const ledger = make();
+        const who = account();
+        const a = row({ accountId: who, source: "apple", livemode: true });
+        const b = row({ accountId: account(), source: "apple", livemode: true });
+        await ledger.insertOnce(a);
+        await ledger.insertOnce(b);
+        const tx = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+        expect(await ledger.attachAppleTransaction(a.id, tx, false)).toBe("ok");
+        expect(await ledger.get(a.id)).toMatchObject({ appleTransactionId: tx, livemode: false });
+        expect(await ledger.attachAppleTransaction(a.id, `${tx}9`, false)).toBe("not_pending");
+        expect(await ledger.attachAppleTransaction(b.id, tx, true)).toBe("taken");
+        expect((await ledger.byAppleTransaction(tx))?.id).toBe(a.id);
+        expect(await ledger.byAppleTransaction(`${tx}0`)).toBeNull();
+        expect(await ledger.insertOnce(row({ accountId: who, source: "apple", appleTransactionId: tx }))).toBe("exists");
+      });
+
+      it("holdScan ties a paid, unused scan to a case once; never when the case holds one", async () => {
+        const ledger = make();
+        const who = account();
+        const [c1, c2] = [caseId(), caseId()];
+        const a = row({ accountId: who, source: "apple", status: "paid" });
+        const b = row({ accountId: who, source: "apple", status: "paid" });
+        const pending = row({ accountId: who, source: "apple" });
+        for (const p of [a, b, pending]) await ledger.insertOnce(p);
+        expect(await ledger.holdScan(pending.id, c2)).toBe(false);
+        expect(await ledger.holdScan(a.id, c1)).toBe(true);
+        expect(await ledger.holdScan(a.id, c2)).toBe(false);
+        expect(await ledger.holdScan(b.id, c1)).toBe(false);
+        expect((await ledger.get(a.id))?.caseId).toBe(c1);
+        expect((await ledger.get(b.id))?.caseId).toBeUndefined();
+      });
+
+      it("a notice id is recorded once", async () => {
+        const ledger = make();
+        const id = `notice-${randomUUID()}`;
+        expect(await ledger.noticeSeen(id)).toBe(false);
+        await ledger.recordNotice(id, "REFUND");
+        await ledger.recordNotice(id, "REFUND");
+        expect(await ledger.noticeSeen(id)).toBe(true);
+      });
+
+      it("a Sandbox scan tied to its case runs there in live mode, writes no test free row, and is never taken by another case", async () => {
+        const ledger = make();
+        const who = account();
+        const [mine, other] = [caseId(), caseId()];
+        const sandbox = row({ accountId: who, source: "apple", livemode: false, status: "paid" });
+        await ledger.insertOnce(sandbox);
+        expect(await ledger.holdScan(sandbox.id, mine)).toBe(true);
+        expect(await peekScan(ledger, who, mine, true)).toBe("paid_unused");
+        const got = await claimScanFor(ledger, who, mine, true, LATER);
+        expect(got).toMatchObject({ ok: true, scan: { id: sandbox.id } });
+        // the live free scan is the account's own, untouched; no test-mode free row was written
+        const free = (await ledger.forAccount(who)).filter((p) => p.source === "free");
+        expect(free.map((p) => p.livemode)).toEqual([true]);
+        expect(await claimScanFor(ledger, who, other, true, LATER)).toMatchObject({ ok: true, scan: { source: "free", livemode: true } });
+        // released after a non-answer, it goes back to the account and live mode never claims it again
+        expect(await ledger.releaseScan(sandbox.id, mine)).toBe(true);
+        expect(await claimScanFor(ledger, who, caseId(), true, LATER)).toEqual({ ok: false, error: "payment_needed" });
+      });
+    });
+
     describe("claim and release a scan", () => {
       it("claims the free scan first, keeps the claim for the same case, and releases it back", async () => {
         const ledger = make();

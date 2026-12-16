@@ -39,7 +39,7 @@ const PUBLIC: Record<string, string> = {
   "src/app/app/signed-out/route.ts#GET": "sends the app's sign-out sheet to its fixed callback; reads and writes nothing",
   "src/app/api/v1/stripe/webhook/route.ts#POST": "Stripe's webhook: no session; the Stripe signature over the raw body is checked first, and a bad one gets 400 with nothing written",
   "src/app/app/signed-in/route.ts#GET": "issues a one-time sign-in code for the request's own verified session; no case is read",
-  "src/app/(caregiver)/pay/return/app/route.ts#GET": "the app's payment return (Safari has no session): marks paid only what Stripe's own record reports paid, reads out nothing, and always answers 303 to kindredsnap://paid (A12); with payments off it calls neither Stripe nor the store",
+  "src/app/api/v1/apple/notifications/route.ts#POST": "App Store Server Notifications: no session; Apple's signature in the payload is verified first (Apple's library), and one that does not verify gets 400 with nothing written",
 };
 
 /**
