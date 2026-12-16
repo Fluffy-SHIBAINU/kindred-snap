@@ -36,9 +36,9 @@ final class AppModel {
     let api: APIClient
     @ObservationIgnored private lazy var auth = Auth(api: api, keychain: keychain)
 
-    init(baseURL: URL = AppConfig.baseURL, keychain: Keychain = Keychain()) {
+    init(baseURL: URL = AppConfig.baseURL, keychain: Keychain = Keychain(), configuration: URLSessionConfiguration = .ephemeral) {
         self.keychain = keychain
-        api = APIClient(baseURL: baseURL, token: { keychain.token() })
+        api = APIClient(baseURL: baseURL, token: { keychain.token() }, configuration: configuration)
     }
 
     func goHome() { path = [] }
@@ -121,6 +121,32 @@ final class AppModel {
 
     func signOut() async {
         await auth.signOut()
+        signedOutHere()
+    }
+
+    /// "Delete my account": the server deletes the session's own account; then the app signs out as Sign out does (the
+    /// Keychain first, then the Issuer's logout, as the web's delete ends at the Issuer's sign-out) and is at its
+    /// signed-out start. Nil when it is done, else the line to show, with the session kept so the next tap can finish
+    /// it. A session that already ended marks the app signed out, so Sign in shows. `atIssuer: false` is for unit
+    /// tests, which cannot open the logout sheet.
+    func deleteAccount(atIssuer: Bool = true) async -> String? {
+        do {
+            try await api.deleteAccount()
+        } catch APIError.unauthenticated {
+            // the session ended: nothing was deleted; the header now offers Sign in, and after it the next tap deletes
+            noteSignedOut()
+            return Copy.deleteFailed
+        } catch APIError.offline {
+            return Copy.offline
+        } catch {
+            return Copy.deleteFailed
+        }
+        if atIssuer { await auth.signOut() } else { keychain.delete() }
+        signedOutHere()
+        return nil
+    }
+
+    private func signedOutHere() {
         signedIn = false
         scanDrafts = [:]
         scanRejections = [:]
@@ -136,5 +162,7 @@ enum Copy {
     static let failed = "Something went wrong. Try again."
     static let tooLarge = "This file is too large. Take a photo of the page instead."
     static let signInFailed = "Sign-in didn't finish. Try again."
+    /// The web's PROFILE_MESSAGES.delete_failed (src/lib/server/screens.ts), proposed 2026-12-16.
+    static let deleteFailed = "Your account was not deleted. Try again."
     static let loading = "Loading"
 }

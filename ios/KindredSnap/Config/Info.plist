@@ -33,11 +33,15 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+#if SNAP_LOCAL_NETWORKING
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+#endif
 	<key>NSCameraUsageDescription</key>
 	<string>Kindred Snap uses the camera to photograph a hospital bill or a Medicare notice.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

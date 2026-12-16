@@ -81,6 +81,12 @@ final class APIClient {
         try await post("/api/v1/profile", fields: ["name": name], upload: nil)
     }
 
+    /// POST /api/v1/account/delete: deletes the session's own account. Returns on 2xx; any other answer throws, and
+    /// nothing was deleted that the next try does not finish.
+    func deleteAccount() async throws {
+        _ = try await postData("/api/v1/account/delete", fields: [], upload: nil)
+    }
+
     func resume(query: String = "") async throws -> Reply<ResumeScreen> { try Self.decodeReply(try await get("/api/v1/resume\(query)")) }
 
     /// POST /api/v1/cases: a bill photo or file, or the practice bill.

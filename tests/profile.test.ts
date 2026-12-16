@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveProfile } from "@/app/(caregiver)/account/actions";
+import { deleteAccountAction, saveProfile } from "@/app/(caregiver)/account/actions";
 import AccountPage from "@/app/(caregiver)/account/page";
+import { POST as deletePost } from "@/app/api/v1/account/delete/route";
 import { GET as accountGet } from "@/app/api/v1/account/route";
 import { POST as createPost } from "@/app/api/v1/cases/route";
 import { GET as homeGet } from "@/app/api/v1/home/route";
@@ -11,6 +12,8 @@ import { GET as signInGet } from "@/app/sign-in/route";
 import { MemoryStore, seedDemo, SupabaseStore, type Store } from "@/lib/adapters/store";
 import type { SupabaseLike } from "@/lib/adapters/store/supabase";
 import { cleanName, NAME_MAX, noteAccount, resetAccountTouches, TOUCH_INTERVAL_MS } from "@/lib/server/accounts";
+import { DELETE_ACCOUNT_TEXT } from "@/lib/server/deleteAccount";
+import { SIGN_OUT_URL } from "@/lib/signIn";
 
 /**
  * The accounts row and the Profile section of Account (web page, server action, /api/v1/profile). The session runs
@@ -135,7 +138,7 @@ describe("recording the account", () => {
 describe("the account write failing", () => {
   const failing = () => {
     const err = () => Promise.reject(new Error("relation accounts does not exist: profile-a@example.test"));
-    store.accounts = { get: err, touch: err, saveName: err, newest: err };
+    store.accounts = { get: err, touch: err, saveName: err, newest: err, remove: err };
   };
 
   it("does not break sign-in, Home, Account or starting a case, and logs no email", async () => {
@@ -147,7 +150,7 @@ describe("the account write failing", () => {
     expect(signIn.headers.get("location")).toBe(`${BASE}/account`);
     expect((await bodyOf(await homeGet())).body.signedIn).toBe(true);
     expect((await accountGet()).status).toBe(200);
-    expect((await bodyOf(await profileGet(get("/api/v1/profile")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", name: null, message: null });
+    expect((await bodyOf(await profileGet(get("/api/v1/profile")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", name: null, message: null, deleteText: DELETE_ACCOUNT_TEXT });
     expect(await page()).toContain("profile-a@example.test");
     const started = await bodyOf(await createPost(post("/api/v1/cases", form({ demo: "main" }))));
     expect(started.body.next).toMatch(/^\/case\/walk-\w+\/income$/);
@@ -172,7 +175,7 @@ describe("profile: one's own row only", () => {
     expect(await redirectOf(() => saveProfile(form({ name: "  Ann Lee " })))).toBe("/account?profile=saved");
     as(null);
     as("token-a");
-    expect((await bodyOf(await profileGet(get("/api/v1/profile?profile=saved")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", name: "Ann Lee", message: "Saved." });
+    expect((await bodyOf(await profileGet(get("/api/v1/profile?profile=saved")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", name: "Ann Lee", message: "Saved.", deleteText: DELETE_ACCOUNT_TEXT });
     const html = await page("saved");
     expect(html).toContain('value="Ann Lee"');
     expect(html).toContain("Saved.");
@@ -216,7 +219,7 @@ describe("profile: one's own row only", () => {
     as("token-b");
     // B reads only B's own profile, whatever the query names
     for (const q of ["", `?id=${A}`, `?account=${A}`, "?email=profile-a@example.test"]) {
-      expect((await bodyOf(await profileGet(get(`/api/v1/profile${q}`)))).body).toEqual({ screen: "profile", email: "profile-b@example.test", name: null, message: null });
+      expect((await bodyOf(await profileGet(get(`/api/v1/profile${q}`)))).body).toEqual({ screen: "profile", email: "profile-b@example.test", name: null, message: null, deleteText: DELETE_ACCOUNT_TEXT });
     }
     const html = await page();
     expect(html).not.toContain("Ann");
@@ -241,5 +244,73 @@ describe("profile: one's own row only", () => {
     const r = await profilePost(new NextRequest(BASE + "/api/v1/profile", { method: "POST", body: form({ name: "X" }), headers: { origin: "https://evil.example" } }));
     expect(await bodyOf(r)).toEqual({ status: 403, body: { error: "origin" } });
     expect((await store.accounts.get(A))?.name ?? null).toBeNull();
+  });
+});
+
+describe("deleting the account (web action and /api/v1/account/delete)", () => {
+  /** A's account row, a name and one case of A's own, and B's row; A's row was recorded by a request, as in use. */
+  async function twoAccounts() {
+    as("token-b");
+    await store.accounts.saveName(B, "profile-b@example.test", "Bee", "2026-12-01T00:00:00.000Z");
+    as("token-a");
+    await accountGet();
+    await flush();
+    await store.accounts.saveName(A, "profile-a@example.test", "Ann", "2026-12-01T00:00:00.000Z");
+    const mine = (await store.cases.list())[0];
+    await store.cases.put({ ...mine, id: "case-of-a", code: "SNAP-AAAAAA", ownerId: A });
+    await store.cases.put({ ...mine, id: "case-of-b", code: "SNAP-BBBBBB", ownerId: B });
+    // the hour is forgotten, so a session read that records the account would write the row again now
+    resetAccountTouches();
+  }
+
+  it("the app's call deletes only the session's own account, and nothing writes the row back afterwards", async () => {
+    await twoAccounts();
+    // a body naming the other account is not read: the account is the session's
+    const r = await deletePost(post(`/api/v1/account/delete?id=${encodeURIComponent(B)}`, form({ id: B })));
+    expect(await bodyOf(r)).toEqual({ status: 200, body: { ok: true } });
+    await flush();
+    expect(await store.accounts.get(A)).toBeNull();
+    expect(await store.cases.get("case-of-a")).toBeNull();
+    expect(await store.accounts.get(B)).toMatchObject({ name: "Bee" });
+    expect(await store.cases.get("case-of-b")).toMatchObject({ ownerId: B });
+    // again: nothing left, still ok
+    expect(await bodyOf(await deletePost(post("/api/v1/account/delete")))).toEqual({ status: 200, body: { ok: true } });
+  });
+
+  it("the web action deletes the account and goes to the Issuer's sign-out", async () => {
+    await twoAccounts();
+    expect(await redirectOf(() => deleteAccountAction())).toBe(SIGN_OUT_URL);
+    await flush();
+    expect(await store.accounts.get(A)).toBeNull();
+    expect(await store.cases.get("case-of-a")).toBeNull();
+    expect(await store.accounts.get(B)).not.toBeNull();
+  });
+
+  it("a failed delete keeps the person signed in with a message (web) or a 500 (app), and logs no email", async () => {
+    await twoAccounts();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    store.accounts.remove = () => Promise.reject(new Error("synthetic failure for profile-a@example.test"));
+    expect(await redirectOf(() => deleteAccountAction())).toBe("/account?profile=delete_failed");
+    expect(await bodyOf(await deletePost(post("/api/v1/account/delete")))).toEqual({ status: 500, body: { error: "failed" } });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("@");
+    expect(await page("delete_failed")).toContain("Your account was not deleted. Try again.");
+  });
+
+  it("signed out: 401 and sign-in; another site's Origin: 403; nothing is deleted", async () => {
+    await twoAccounts();
+    const r = await deletePost(new NextRequest(BASE + "/api/v1/account/delete", { method: "POST", headers: { origin: "https://evil.example" } }));
+    expect(await bodyOf(r)).toEqual({ status: 403, body: { error: "origin" } });
+    as(null);
+    expect(await bodyOf(await deletePost(post("/api/v1/account/delete")))).toEqual({ status: 401, body: { error: "unauthenticated" } });
+    expect(await redirectOf(() => deleteAccountAction())).toBe("/sign-in?next=%2Faccount");
+    expect(await store.accounts.get(A)).not.toBeNull();
+  });
+
+  it("Account shows the delete step with what goes and what stays", async () => {
+    as("token-a");
+    const html = await page();
+    expect(html).toContain("Delete my account");
+    expect(html).toContain(DELETE_ACCOUNT_TEXT.replace(/,/g, ","));
+    expect(html).toContain("It cannot be undone.");
   });
 });

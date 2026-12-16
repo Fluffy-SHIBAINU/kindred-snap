@@ -469,3 +469,78 @@ extension URLRequest {
         return data
     }
 }
+
+/// "Delete my account": the session goes from the Keychain only after the server said the account is deleted.
+@MainActor
+final class DeleteAccountTests: XCTestCase {
+    private var keychain: Keychain!
+
+    override func setUp() {
+        StubProtocol.reply = (200, "{}")
+        StubProtocol.failure = nil
+        StubProtocol.bytes = nil
+        StubProtocol.lastRequest = nil
+        StubProtocol.queue = []
+        StubProtocol.paths = []
+        keychain = Keychain(service: "dev.kindred.snap.tests.\(UUID().uuidString)")
+        keychain.save(SessionGrant(token: "synthetic-token", expiresAt: Date().addingTimeInterval(3600)))
+    }
+
+    override func tearDown() { keychain.delete() }
+
+    private func app() -> AppModel {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let app = AppModel(baseURL: URL(string: "http://127.0.0.1:3102")!, keychain: keychain, configuration: config)
+        app.signedIn = true
+        app.path = [.account(query: "")]
+        return app
+    }
+
+    func testDeletedForgetsTheSessionAndGoesToTheSignedOutStart() async {
+        StubProtocol.reply = (200, #"{"ok":true}"#)
+        let app = app()
+        let message = await app.deleteAccount(atIssuer: false)
+        XCTAssertNil(message)
+        XCTAssertEqual(StubProtocol.lastRequest?.httpMethod, "POST")
+        XCTAssertEqual(StubProtocol.paths, ["/api/v1/account/delete"])
+        XCTAssertEqual(StubProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"), "kindred_session=synthetic-token")
+        XCTAssertNil(keychain.token())
+        XCTAssertFalse(app.signedIn)
+        XCTAssertEqual(app.path, [])
+    }
+
+    func testAFailedDeleteKeepsTheSessionToTryAgain() async {
+        StubProtocol.reply = (500, #"{"error":"failed"}"#)
+        let app = app()
+        let message = await app.deleteAccount(atIssuer: false)
+        XCTAssertEqual(message, "Your account was not deleted. Try again.")
+        XCTAssertEqual(keychain.token(), "synthetic-token")
+        XCTAssertTrue(app.signedIn)
+        XCTAssertEqual(app.path, [.account(query: "")])
+    }
+
+    func testOfflineKeepsTheSession() async {
+        StubProtocol.failure = URLError(.notConnectedToInternet)
+        let app = app()
+        let message = await app.deleteAccount(atIssuer: false)
+        XCTAssertEqual(message, Copy.offline)
+        XCTAssertEqual(keychain.token(), "synthetic-token")
+    }
+
+    func testAnEndedSessionIsNotReportedAsAFailedDelete() async {
+        StubProtocol.reply = (401, #"{"error":"unauthenticated"}"#)
+        let app = app()
+        let message = await app.deleteAccount(atIssuer: false)
+        XCTAssertEqual(message, "Your account was not deleted. Try again.")
+        XCTAssertFalse(app.signedIn)
+        XCTAssertEqual(app.path, [.account(query: "")])
+    }
+
+    func testTheProfileCarriesTheDeleteStepAndAnOlderServerDoesNot() throws {
+        let with = try APIClient.decoder.decode(ProfileScreen.self, from: Data(#"{"screen":"profile","email":"a@example.test","name":null,"message":null,"deleteText":"This deletes your account."}"#.utf8))
+        XCTAssertEqual(with.deleteText, "This deletes your account.")
+        let without = try APIClient.decoder.decode(ProfileScreen.self, from: Data(#"{"screen":"profile","email":"a@example.test","name":null,"message":null}"#.utf8))
+        XCTAssertNil(without.deleteText)
+    }
+}
