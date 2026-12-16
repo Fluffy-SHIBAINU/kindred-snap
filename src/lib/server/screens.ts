@@ -11,12 +11,13 @@ import { estimateOpportunity } from "@/lib/savings";
 import { caseAccess, ownCases, requireViewer } from "@/lib/server/access";
 import { NAME_MAX } from "@/lib/server/accounts";
 import { daysLeft, daysLeftText, firstName, hrefFor, shortDate } from "@/lib/server/cases";
-import { fastScanOn } from "@/lib/server/flags";
+import { fastScanOn, practiceCasesOn } from "@/lib/server/flags";
 import { getServerStore } from "@/lib/server/store";
 import { getPayments } from "@/lib/adapters/payments";
 import type { Store } from "@/lib/adapters/store/types";
 import { markPaid } from "@/lib/server/payments";
-import { beforeRun, holdsNonAnswer, runScan, settleScan } from "@/lib/server/scan";
+import { beforeRun, fastScanPagesOn, holdsNonAnswer, runScan, settleScan } from "@/lib/server/scan";
+import { HOME } from "@/lib/home";
 import { parseWalkHints, walkSuffix } from "@/lib/server/walk";
 import { stateName } from "@/lib/states";
 import { formatDate } from "@/lib/templates/facts";
@@ -435,11 +436,20 @@ export function caseTile(c: Case) {
 }
 export type CaseTileData = ReturnType<typeof caseTile>;
 
-/** Account: the signed-in account's newest case. Signed out: sign-in (the API answers 401). */
+/**
+ * Where a new case starts, by Home's rule: Fast Scan's picker (W28) when its pages are on, else the practice flow's
+ * /snap while PRACTICE_CASES is on, else nowhere (null: the screen shows no button).
+ */
+export function startEntry(): { href: string; label: string } | null {
+  if (fastScanPagesOn()) return { href: "/scan", label: HOME.entry };
+  return practiceCasesOn() ? { href: "/snap", label: "Snap a bill" } : null;
+}
+
+/** Account: the signed-in account's newest case, and where a new one starts. Signed out: sign-in (the API answers 401). */
 export async function accountScreen() {
   const viewer = await requireViewer("/account");
   const [latest] = await ownCases(await getServerStore(), viewer);
-  return { screen: "account" as const, latest: latest ? caseTile(latest) : null };
+  return { screen: "account" as const, latest: latest ? caseTile(latest) : null, start: startEntry() };
 }
 
 export const PROFILE_MESSAGES: Record<string, string> = {
@@ -468,7 +478,7 @@ export async function profileScreen(sp: SearchParams = {}) {
 export async function resumeScreen(sp: SearchParams = {}) {
   const viewer = await requireViewer("/resume");
   const cases = await ownCases(await getServerStore(), viewer);
-  return { screen: "resume" as const, notFound: sp.notfound != null, cases: cases.map(caseTile) };
+  return { screen: "resume" as const, notFound: sp.notfound != null, cases: cases.map(caseTile), start: startEntry() };
 }
 
 /**

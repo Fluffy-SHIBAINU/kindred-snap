@@ -22,6 +22,7 @@ import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
 import { loadCaseFixture } from "@/lib/fixtures";
 import { HOME } from "@/lib/home";
 import { caseAccess, ownCases } from "@/lib/server/access";
+import { startEntry } from "@/lib/server/screens";
 import { requireStaff } from "@/lib/server/auth";
 import { practiceCasesOn } from "@/lib/server/flags";
 import type { Case } from "@/lib/types";
@@ -178,6 +179,16 @@ describe("PRACTICE_CASES off: the API refuses with 404 not_found", () => {
     expect(body.cases.map((c: { code: string }) => c.code)).toEqual(["SNAP-BBBBBB"]);
     expect((await ownCases(store, session.viewer!)).map((c) => c.id)).toEqual(["case-scan"]);
     expect(await store.cases.get("case-bill")).toEqual(before);
+  });
+});
+
+describe("where a new case starts (Account and Find Your Case)", () => {
+  it("is Fast Scan's picker, never /snap, while the setting is off; nowhere with FAST_SCAN off too; /snap only with it on", () => {
+    expect(startEntry()).toEqual({ href: "/scan", label: HOME.entry });
+    vi.stubEnv("FAST_SCAN", "");
+    expect(startEntry()).toBeNull();
+    vi.stubEnv("PRACTICE_CASES", "on");
+    expect(startEntry()).toEqual({ href: "/snap", label: "Snap a bill" });
   });
 });
 
