@@ -315,6 +315,66 @@ describe("a hospital that can no longer be checked, between the ready screen and
   });
 });
 
+describe("the iPhone app's 4b asks the questions screen why the hospital cannot be checked (cant=1, PR 6f)", () => {
+  const ask = (id: string) => questionsScreen(id, { cant: "1" });
+  async function refusalAt(ccn: string) {
+    const r = await startScan(store, OWNER, ccn, { waive, cleared: cleared.list, now: () => T0 });
+    return r.ok ? null : { answer: r.answer, reason: r.reason };
+  }
+
+  it("each reason: the picker's answer (6f, W19, W18), and nothing stored, no row, no Stripe", async () => {
+    const stops: Array<[() => void, string]> = [
+      [() => (cleared.list = []), "not_cleared"],
+      [() => serveWaive({ [WA]: "unreachable" }), "waive_unreachable"],
+      [() => {
+        const none = sheet() as { body: { eligibility: unknown } };
+        none.body.eligibility = {};
+        serveWaive({ [WA]: none });
+      }, "no_income_rules"],
+    ];
+    await secondCase();
+    for (const [stop, reason] of stops) {
+      cleared.list = [{ ccn: WA, version: 3 }];
+      serveWaive({ [WA]: sheet() });
+      // a later case: the free scan is used, so it keeps its answers and asks for payment
+      const c = await newScanCase();
+      expect(await runScan(store, c, answers())).toEqual({ ok: false, error: "payment_needed" });
+      const before = { c: await store.cases.get(c.id), rows: await scans() };
+      stop();
+      const q = await ask(c.id);
+      expect(q.before).toBe("pay");
+      expect(q.cant).toMatchObject({ reason });
+      expect(q.cant).toEqual(await refusalAt(WA));
+      expect(await store.cases.get(c.id)).toEqual(before.c);
+      expect(await scans()).toEqual(before.rows);
+    }
+    expect(fake.requests).toEqual([]);
+  });
+
+  it("a hospital that can be checked: null; not asked for: no field and no Waive read", async () => {
+    const { c } = await secondCase();
+    expect((await ask(c.id)).cant).toBeNull();
+    const asked = waive.asked.length;
+    expect(await questionsScreen(c.id, {})).not.toHaveProperty("cant");
+    expect(waive.asked.length).toBe(asked);
+  });
+
+  it("free, paid-unused and re-run cases: null, and Waive is not read", async () => {
+    const free = await newScanCase();
+    cleared.list = [];
+    let asked = waive.asked.length;
+    expect(await ask(free.id)).toMatchObject({ before: "free_first", cant: null });
+    expect(waive.asked.length).toBe(asked);
+    cleared.list = [{ ccn: WA, version: 3 }];
+    const { first, c } = await secondCase();
+    await store.purchases.insertOnce({ id: "p-held", accountId: OWNER, kind: "fast_scan", source: "stripe", livemode: false, status: "paid", amountCents: 99, intendedCaseId: "elsewhere", createdAt: T0 });
+    cleared.list = [];
+    asked = waive.asked.length;
+    for (const [id, key] of [[first.id, "rerun"], [c.id, "paid_unused"]]) expect(await ask(id)).toMatchObject({ before: key, cant: null });
+    expect(waive.asked.length).toBe(asked);
+  });
+});
+
 describe("the pay screen (5a, 5b, 5c)", () => {
   it("5a: paid, the scan runs once from the kept answers and uses the paid scan; its answer is next", async () => {
     const { c } = await secondCase();
