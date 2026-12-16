@@ -20,7 +20,10 @@ export async function deleteCaseAction(id: string): Promise<{ error: "delete_fai
   const viewer = await requireViewer(`/case/${id}`);
   const was = await (await getServerStore()).cases.get(id);
   // a Fast Scan case has no fixture; its tombstone no longer says it was a scan (deleteCaseData blanks `eligibility`)
-  if (was?.deletedAt && was.ownerId === viewer.id && !was.fixtureKey) redirect(SCAN_DELETED_HREF);
+  if (was?.deletedAt && was.ownerId === viewer.id && !was.fixtureKey) {
+    refreshBack();
+    redirect(SCAN_DELETED_HREF);
+  }
   const { store, c, actor } = await caseAccess(id, {}, { write: true });
   const scan = isScanCase(c);
   if (!scan) {
