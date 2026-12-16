@@ -138,6 +138,46 @@ final class PurchasesTests: XCTestCase {
         XCTAssertEqual(store.finished, [7])
     }
 
+    func testASecondTapAfterAFailedSendSendsItAgainAndRunsThePaidScanWithoutASecondPurchase() async {
+        store.next = .purchased(paid)
+        StubProtocol.queue = [(409, #"{"error":"payment_needed"}"#), start, (500, "<html>Internal Server Error</html>")]
+        let first = await purchases.buy(caseId: "c9", answers: ScanForm())
+        XCTAssertEqual(first, .say(BuyText.notConfirmed))
+        // the server is back: the unfinished one is recorded first, then the answers run the paid scan
+        StubProtocol.paths = []
+        StubProtocol.queue = [(200, #"{"state":"recorded","caseId":"c9"}"#), (200, #"{"next":"/case/c9/scan"}"#)]
+        let second = await purchases.buy(caseId: "c9", answers: ScanForm())
+        XCTAssertEqual(second, .scan(.open("/case/c9/scan")))
+        XCTAssertEqual(StubProtocol.paths, ["/api/v1/apple/transaction", "/api/v1/cases/c9/scan"])
+        XCTAssertEqual(store.tokens.count, 1, "Apple's sheet opened once")
+        XCTAssertEqual(store.finished, [7])
+    }
+
+    func testASecondTapWhileTheSendStillFailsOpensNoSecondPurchase() async {
+        store.next = .purchased(paid)
+        StubProtocol.queue = [(409, #"{"error":"payment_needed"}"#), start, (500, "<html>Internal Server Error</html>")]
+        _ = await purchases.buy(caseId: "c9", answers: ScanForm())
+        StubProtocol.paths = []
+        StubProtocol.queue = [(500, "<html>Internal Server Error</html>"), (409, #"{"error":"payment_needed"}"#)]
+        let second = await purchases.buy(caseId: "c9", answers: ScanForm())
+        XCTAssertEqual(second, .say(BuyText.notConfirmed))
+        XCTAssertEqual(StubProtocol.paths, ["/api/v1/apple/transaction", "/api/v1/cases/c9/scan"], "no purchase is started")
+        XCTAssertEqual(store.tokens.count, 1, "Apple's sheet did not open again")
+        XCTAssertTrue(store.finished.isEmpty)
+    }
+
+    func testAnotherAccountsUnfinishedPurchaseDoesNotBlockThisOne() async {
+        let theirs = SignedPurchase(id: 9, jws: "eyJ.other.account")
+        store.deliver(theirs)
+        store.next = .purchased(paid)
+        StubProtocol.queue = [(409, #"{"error":"other_account"}"#), (409, #"{"error":"payment_needed"}"#), start, (200, #"{"state":"recorded","caseId":"c9"}"#)]
+        let step = await purchases.buy(caseId: "c9", answers: ScanForm())
+        XCTAssertEqual(step, .paid(caseId: "c9"))
+        XCTAssertEqual(store.tokens.count, 1)
+        XCTAssertEqual(store.finished, [7])
+        XCTAssertEqual(store.waiting, [theirs], "theirs is never finished here")
+    }
+
     func testARefundStoreKitDeliversIsSentAndFinishedOnceTheServerSaysRevoked() async {
         let notRecorded = expectation(description: "a refund records no new payment")
         notRecorded.isInverted = true

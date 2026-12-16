@@ -17,8 +17,25 @@ final class AppleStoreTests: XCTestCase {
         session.clearTransactions()
         session.disableDialogs = true
         session.askToBuyEnabled = false
-        // the local store answers nothing on a cold simulator's first request: one load first
-        _ = try? await Product.products(for: [FastScanProduct.id])
+        // the local store answers nothing on a new simulator's first requests: wait until it lists the product
+        var listed = false
+        for _ in 0..<40 {
+            if let p = try? await Product.products(for: [FastScanProduct.id]), !p.isEmpty { listed = true; break }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        // shortcut: a skip, not a failure, when this simulator's local store never starts; PurchasesTests covers the logic
+        if !listed { throw XCTSkip("StoreKit's local test store did not answer on this simulator") }
+    }
+
+    /// A new simulator's local store fails its first purchases while it starts: tried again, up to ten times.
+    private func buy(_ token: UUID = UUID()) async -> BuyOutcome {
+        var outcome = BuyOutcome.failed
+        for _ in 0..<10 {
+            outcome = await store.buy(FastScanProduct.id, token: token)
+            if outcome != .failed { break }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        return outcome
     }
 
     override func tearDown() async throws {
@@ -36,7 +53,7 @@ final class AppleStoreTests: XCTestCase {
 
     func testABuyIsSignedAndStaysUnfinishedUntilFinished() async throws {
         let token = UUID()
-        guard case .purchased(let s) = await store.buy(FastScanProduct.id, token: token) else { return XCTFail("not purchased") }
+        guard case .purchased(let s) = await buy(token) else { return XCTFail("not purchased") }
         XCTAssertEqual(s.jws.split(separator: ".").count, 3, "Apple's signed form, a JWS")
         let left = await store.unfinished()
         XCTAssertEqual(left.map(\.id), [s.id])
@@ -49,7 +66,7 @@ final class AppleStoreTests: XCTestCase {
 
     func testAskToBuyIsPending() async {
         session.askToBuyEnabled = true
-        let outcome = await store.buy(FastScanProduct.id, token: UUID())
+        let outcome = await buy()
         XCTAssertEqual(outcome, .pending)
         let left = await store.unfinished()
         XCTAssertTrue(left.isEmpty, "nothing to send before it is approved")
@@ -59,7 +76,7 @@ final class AppleStoreTests: XCTestCase {
     /// and the server answers revoked. (The local session does not deliver refunds through `updates`; the fake App Store
     /// test covers that path.)
     func testARefundedUnfinishedPurchaseIsStillSentAgain() async throws {
-        guard case .purchased(let s) = await store.buy(FastScanProduct.id, token: UUID()) else { return XCTFail("not purchased") }
+        guard case .purchased(let s) = await buy() else { return XCTFail("not purchased") }
         try session.refundTransaction(identifier: UInt(s.id))
         let left = await store.unfinished()
         XCTAssertEqual(left.map(\.id), [s.id])

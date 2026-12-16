@@ -12,6 +12,7 @@ import { POST as appleTransactionPost } from "@/app/api/v1/apple/transaction/rou
 import { POST as appleNoticePost } from "@/app/api/v1/apple/notifications/route";
 import { APPLE_BUNDLE_ID, APPLE_FAST_SCAN_PRODUCT, APPLE_ROOT_CA_G3, AppStoreVerifier, BadAppleSignature, FakeApple, type AppleTransaction } from "@/lib/adapters/apple";
 import { recordAppleTransaction } from "@/lib/server/applePay";
+import { VerificationException, VerificationStatus } from "@apple/app-store-server-library";
 import { appleMode } from "@/lib/server/paymentSwitch";
 import { payReturnScreen } from "@/lib/server/payReturn";
 import { claimScanFor, peekScan } from "@/lib/server/scanEntitlement";
@@ -599,6 +600,30 @@ describe("the iPhone app's Apple purchase: recording the transaction (POST /api/
     expect((await appleRecord(jws)).status).toBe(401);
     expect((await store.purchases.get(purchaseId))?.status).toBe("pending");
   });
+
+  it("a record cut short after the transaction was attached: sent again, the row is paid and the case runs its scan", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    const jws = apple.sign({ appAccountToken: purchaseId, transactionId: "2000000851" });
+    const move = store.purchases.move.bind(store.purchases);
+    vi.spyOn(store.purchases, "move").mockImplementationOnce(async () => { throw new Error("server stopped"); });
+    await expect(recordAppleTransaction(form({ signedTransaction: jws }), { env: process.env, now: () => Date.parse(T0), store })).rejects.toThrow("server stopped");
+    expect(await store.purchases.get(purchaseId)).toMatchObject({ status: "pending", appleTransactionId: "2000000851" });
+    vi.mocked(store.purchases.move).mockImplementation(move);
+    expect(await appleRecord(jws)).toEqual({ status: 200, body: { state: "recorded", caseId: c.id } });
+    expect(await store.purchases.get(purchaseId)).toMatchObject({ status: "paid", amountCents: 99, caseId: c.id });
+    expect(await payScreen(c.id)).toMatchObject({ step: "5a", next: `/case/${c.id}/scan` });
+  });
+
+  it("a refunded row sent again stays refunded", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    const jws = apple.sign({ appAccountToken: purchaseId, transactionId: "2000000852" });
+    expect((await appleRecord(jws)).status).toBe(200);
+    await store.purchases.move(purchaseId, "refunded", { at: T0 });
+    expect((await appleRecord(jws)).status).toBe(200);
+    expect((await store.purchases.get(purchaseId))?.status).toBe("refunded");
+  });
 });
 
 describe("Apple's environments and the switch (appleMode)", () => {
@@ -636,6 +661,19 @@ describe("Apple's environments and the switch (appleMode)", () => {
     expect((await record(real, "Production")).status).toBe(200);
     expect(await store.purchases.get(real)).toMatchObject({ status: "paid", livemode: true });
     expect((await store.purchases.get(real))?.caseId).toBeUndefined();
+    // a Sandbox record whose hold was cut short: sent again, it is held to its case and runs there on live
+    const four = await newScanCase();
+    const cut = await pending(four);
+    const hold = store.purchases.holdScan.bind(store.purchases);
+    vi.spyOn(store.purchases, "holdScan").mockImplementationOnce(async () => { throw new Error("server stopped"); });
+    const cutJws = apple.sign({ appAccountToken: cut, environment: "Sandbox", transactionId: "2000000853" });
+    await expect(recordAppleTransaction(form({ signedTransaction: cutJws }), deps)).rejects.toThrow("server stopped");
+    expect((await store.purchases.get(cut))?.caseId).toBeUndefined();
+    expect(await peekScan(store.purchases, OWNER, four.id, true)).not.toBe("paid_unused");
+    vi.mocked(store.purchases.holdScan).mockImplementation(hold);
+    expect((await recordAppleTransaction(form({ signedTransaction: cutJws }), deps)).status).toBe(200);
+    expect(await store.purchases.get(cut)).toMatchObject({ status: "paid", livemode: false, caseId: four.id });
+    expect(await peekScan(store.purchases, OWNER, four.id, true)).toBe("paid_unused");
     // without APPLE_SANDBOX_ON_LIVE a Sandbox transaction is refused on a live server
     const other = await pending(two);
     expect((await recordAppleTransaction(form({ signedTransaction: apple.sign({ appAccountToken: other }) }), { ...deps, env: LIVE })).status).toBe(400);
@@ -687,6 +725,20 @@ describe("App Store Server Notifications (POST /api/v1/apple/notifications)", ()
     await expect(real.transaction(forged("Sandbox"), ["Sandbox"])).rejects.toBeInstanceOf(BadAppleSignature);
     // Production with no app id is not tried at all
     await expect(real.transaction(forged("Production"), ["Production"])).rejects.toBeInstanceOf(BadAppleSignature);
+  });
+
+  it("with Production and Sandbox both tried, a Sandbox notice (no appAppleId) is not stopped by the Production check; another app's is refused", async () => {
+    const notice = { notificationUUID: "n-sb", notificationType: "REFUND", data: { signedTransactionInfo: "tx" } };
+    const appId = () => { throw new VerificationException(VerificationStatus.INVALID_APP_IDENTIFIER); };
+    // the library compares the app before the environment; a Production verifier also compares appAppleId
+    const sandboxNotice = new AppStoreVerifier(1234567890, (env) => ({
+      verifyAndDecodeNotification: async () => (env === "Production" ? appId() : notice),
+      verifyAndDecodeTransaction: async () => appId(),
+    }) as never);
+    expect(await sandboxNotice.notification("signed", ["Production", "Sandbox"])).toMatchObject({ id: "n-sb", type: "REFUND", signedTransaction: "tx" });
+    const otherApp = new AppStoreVerifier(1234567890, () => ({ verifyAndDecodeNotification: async () => appId(), verifyAndDecodeTransaction: async () => appId() }) as never);
+    await expect(otherApp.notification("signed", ["Production", "Sandbox"])).rejects.toBeInstanceOf(BadAppleSignature);
+    await expect(otherApp.transaction("signed", ["Production", "Sandbox"])).rejects.toBeInstanceOf(BadAppleSignature);
   });
 
   it("Apple Root CA - G3 is the certificate Apple publishes (SHA-256 fingerprint)", async () => {

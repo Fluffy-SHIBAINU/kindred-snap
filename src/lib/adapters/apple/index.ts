@@ -67,29 +67,37 @@ const transactionOf = (t: Awaited<ReturnType<SignedDataVerifier["verifyAndDecode
  * when its list holds Sandbox. Production also needs the app's Apple id (APPLE_APP_APPLE_ID); without it Production is
  * not tried.
  */
-export class AppStoreVerifier implements AppleVerifier {
-  private verifiers = new Map<AppleEnvironment, SignedDataVerifier>();
-  constructor(private appAppleId: number | undefined) {}
+type Verifies = Pick<SignedDataVerifier, "verifyAndDecodeTransaction" | "verifyAndDecodeNotification">;
 
-  private verifier(env: AppleEnvironment): SignedDataVerifier | null {
+const libraryVerifier = (env: AppleEnvironment, appAppleId: number | undefined): Verifies =>
+  new SignedDataVerifier([Buffer.from(APPLE_ROOT_CA_G3, "base64")], true, env === "Production" ? Environment.PRODUCTION : Environment.SANDBOX, APPLE_BUNDLE_ID, env === "Production" ? appAppleId : undefined);
+
+export class AppStoreVerifier implements AppleVerifier {
+  private verifiers = new Map<AppleEnvironment, Verifies>();
+  /** `make` is the library's verifier; tests pass stand-ins to check the environment loop. */
+  constructor(private appAppleId: number | undefined, private make: (env: AppleEnvironment, appAppleId: number | undefined) => Verifies = libraryVerifier) {}
+
+  private verifier(env: AppleEnvironment): Verifies | null {
     if (env === "Production" && !this.appAppleId) return null;
     let v = this.verifiers.get(env);
     if (!v) {
-      const environment = env === "Production" ? Environment.PRODUCTION : Environment.SANDBOX;
-      v = new SignedDataVerifier([Buffer.from(APPLE_ROOT_CA_G3, "base64")], true, environment, APPLE_BUNDLE_ID, env === "Production" ? this.appAppleId : undefined);
+      v = this.make(env, this.appAppleId);
       this.verifiers.set(env, v);
     }
     return v;
   }
 
-  private async first<T>(environments: readonly AppleEnvironment[], check: (v: SignedDataVerifier) => Promise<T>): Promise<T> {
+  private async first<T>(environments: readonly AppleEnvironment[], check: (v: Verifies) => Promise<T>): Promise<T> {
     for (const env of environments) {
       const v = this.verifier(env);
       if (!v) continue;
       try {
         return await check(v);
       } catch (e) {
-        if (e instanceof VerificationException && e.status === VerificationStatus.INVALID_ENVIRONMENT) continue;
+        // The library checks the app before the environment, and a Production verifier also compares appAppleId, which
+        // a Sandbox notice does not carry: both mean "try the next environment". Each verifier checks the bundle id
+        // itself, so another app's data fails in every one and is refused below.
+        if (e instanceof VerificationException && (e.status === VerificationStatus.INVALID_ENVIRONMENT || e.status === VerificationStatus.INVALID_APP_IDENTIFIER)) continue;
         if (e instanceof VerificationException && e.status === VerificationStatus.RETRYABLE_VERIFICATION_FAILURE) throw new AppleUnavailable("Apple's revocation check did not answer");
         throw new BadAppleSignature(e instanceof VerificationException ? `verification status ${e.status}` : (e as Error).message);
       }

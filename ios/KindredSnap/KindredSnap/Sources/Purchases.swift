@@ -157,11 +157,22 @@ final class Purchases {
     /// Every unfinished transaction, sent again (at launch once signed in, and after sign-in). Answers how many the server recorded.
     @discardableResult
     func resendUnfinished() async -> Int {
-        var recorded = 0
+        await sendUnfinished().recorded.count
+    }
+
+    /// What sending every unfinished transaction came to: the cases of those recorded, whether one of this account was
+    /// kept (not recorded yet), and whether the session ended. Another account's is left alone and blocks nothing.
+    private func sendUnfinished() async -> (recorded: [String?], kept: Bool, signedOut: Bool) {
+        var out: (recorded: [String?], kept: Bool, signedOut: Bool) = ([], false, false)
         for s in await store.unfinished() {
-            if case .recorded = await send(s) { recorded += 1 }
+            switch await send(s) {
+            case .recorded(let caseId): out.recorded.append(caseId)
+            case .kept: out.kept = true
+            case .signedOut: out.signedOut = true
+            case .revoked, .otherAccount: break
+            }
         }
-        return recorded
+        return out
     }
 
     /// Listens to StoreKit's updates from launch. `signedIn` says whether to send now (else after sign-in);
@@ -192,9 +203,16 @@ final class Purchases {
         case signedOut
     }
 
-    /// 4b: the answers first (kept on the case for the paid scan: 409 payment_needed is the expected answer, and a scan
-    /// that runs after all opens its answer), then the server's checks and token, then Apple's sheet, then the server.
+    /// 4b: first any unfinished purchase is sent again, so a payment Apple took but the server has not recorded is never
+    /// bought twice: once recorded, the answers' call runs the paid scan; still not recorded, Apple's sheet does not open.
+    /// Then the answers (kept on the case for the paid scan: 409 payment_needed is the expected answer, and a scan that
+    /// runs after all opens its answer), then the server's checks and token, then Apple's sheet, then the server.
     func buy(caseId: String, answers: ScanForm?) async -> Step {
+        let earlier = await sendUnfinished()
+        if earlier.signedOut { return .signedOut }
+        if answers == nil, !earlier.recorded.isEmpty {
+            return earlier.recorded.contains(caseId) ? .paid(caseId: caseId) : .fallback
+        }
         if let answers {
             do {
                 return .scan(ScanStep.of(next: try await api.runScan(caseId, answers), caseId: caseId))
@@ -204,6 +222,7 @@ final class Purchases {
                 return .scan(ScanStep.of(error: error))
             }
         }
+        if earlier.kept { return .say(BuyText.notConfirmed) }
         let start: PurchaseStart
         do {
             start = try await api.startPurchase(caseId: caseId)

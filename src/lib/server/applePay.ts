@@ -64,7 +64,8 @@ const done = (state: "recorded" | "revoked", caseId: string | undefined) => json
  * POST /api/v1/apple/transaction (form: signedTransaction, Apple's JWS from StoreKit). Signed-in only; the switch on
  * (403 payments_off). Then:
  * - not verified (signature chain to Apple's root, bundle id, product, an environment the switch takes): 400 bad_transaction;
- * - a transaction already recorded: for the same account, answered again (it pays once); for another, 409 other_account;
+ * - a transaction already recorded: for the same account, its paid move and Sandbox hold run again (a no-op once done;
+ *   finishes a record a crash cut short) and it is answered again (it pays once); for another, 409 other_account;
  * - its appAccountToken must be a pending `apple` row of this account (409 unknown_purchase, 409 other_account);
  * - revoked by Apple: nothing is given ("revoked"; the app finishes it);
  * - else the transaction id goes on the row (one row per transaction, the database's rule), and the row takes Stripe's
@@ -83,12 +84,24 @@ export async function recordAppleTransaction(form: FormData, deps: PaymentDeps &
 
   const ledger = (deps.store ?? (await getServerStore())).purchases;
   const at = new Date(deps.now()).toISOString();
+  const live = t.environment === "Production";
+  // Both steps are conditional (paid from pending only; hold only a paid, unheld, unused scan), so running them again on
+  // a row a crash left half done finishes it, and on a finished or refunded row changes nothing.
+  const settle = async (row: Purchase) => {
+    const usd = t.currency === "USD" && t.priceMilli != null;
+    await ledger.move(row.id, "paid", { at, amountCents: usd ? Math.round(t.priceMilli! / 10) : undefined, currency: t.currency?.toLowerCase() });
+    if (!live && row.intendedCaseId) await ledger.holdScan(row.id, row.intendedCaseId);
+    return done("recorded", row.intendedCaseId);
+  };
   const already = async (): Promise<Response | null> => {
     const seen = await ledger.byAppleTransaction(t.transactionId);
     if (!seen) return null;
     if (seen.accountId !== viewer.id) return json({ error: "other_account" }, 409);
-    if (t.revoked) await ledger.move(seen.id, "refunded", { at });
-    return done(t.revoked ? "revoked" : "recorded", seen.intendedCaseId);
+    if (t.revoked) {
+      await ledger.move(seen.id, "refunded", { at });
+      return done("revoked", seen.intendedCaseId);
+    }
+    return settle(seen);
   };
   const again = await already();
   if (again) return again;
@@ -104,16 +117,12 @@ export async function recordAppleTransaction(form: FormData, deps: PaymentDeps &
     row = { ...token, id: randomUUID(), status: "pending", appleTransactionId: undefined, caseId: undefined, usedAt: undefined, paidAt: undefined, amountCents: undefined, currency: undefined, createdAt: at };
     if ((await ledger.insertOnce(row)) !== "ok") return json({ error: "try_again" }, 409);
   }
-  const live = t.environment === "Production";
   const attached = await ledger.attachAppleTransaction(row.id, t.transactionId, live);
   // the same transaction recorded by a request at the same moment, or for another account
   if (attached === "taken") return (await already()) ?? json({ error: "try_again" }, 409);
   if (attached === "not_pending") return json({ error: "try_again" }, 409);
 
-  const usd = t.currency === "USD" && t.priceMilli != null;
-  await ledger.move(row.id, "paid", { at, amountCents: usd ? Math.round(t.priceMilli! / 10) : undefined, currency: t.currency?.toLowerCase() });
-  if (!live && row.intendedCaseId) await ledger.holdScan(row.id, row.intendedCaseId);
-  return done("recorded", row.intendedCaseId);
+  return settle(row);
 }
 
 /** The environments a notification may come from: Sandbox always, Production once the app's Apple id is set. Independent of the switch, so a refund is recorded even with it off. */
