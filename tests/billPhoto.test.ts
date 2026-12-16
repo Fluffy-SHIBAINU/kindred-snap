@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as deletePost } from "@/app/api/v1/account/delete/route";
+import { GET as caseGet } from "@/app/api/v1/cases/[id]/[name]/route";
 import { GET as photoGet } from "@/app/api/v1/cases/[id]/photo/route";
 import { GET as homeGet } from "@/app/api/v1/home/route";
 import { POST as readPost } from "@/app/api/v1/scan/photo/route";
@@ -328,6 +329,9 @@ describe("starting from the confirmed photo (POST /api/v1/scan with a photo)", (
     const id = String(body.next).split("/")[2]!;
     const c = (await store.cases.get(id))!;
     expect(c).toMatchObject({ ownerId: OWNER, hospitalCcn: "990001", balanceCents: 46_600, state: "created" });
+    // the questions screen (web and app) opens with the confirmed amount in its balance question
+    const q = await bodyOf(await caseGet(new NextRequest(`${BASE}/api/v1/cases/${id}/questions`), { params: Promise.resolve({ id, name: "questions" }) }));
+    expect(q.body).toMatchObject({ screen: "questions", balance: "466" });
     const [doc] = await store.documentsFor(id);
     expect(doc).toMatchObject({ kind: "bill", fileName: "", storagePath: `cases/${id}/${doc!.id}.jpg` });
     expect(doc!.fields.map((f) => [f.key, f.value])).toEqual([["statement_date", "2026-11-30"]]);

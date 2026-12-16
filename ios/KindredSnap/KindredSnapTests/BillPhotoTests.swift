@@ -132,4 +132,11 @@ final class BillPhotoTests: XCTestCase {
         let text = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String)
         XCTAssertTrue(text.contains("bill"))
     }
+
+    /// After a photo start the server's questions screen carries the confirmed amount; the app's form opens with it.
+    func testTheQuestionsFormOpensWithTheAmountFromThePhoto() throws {
+        let json = #"{"id":"c1","code":"SNAP-AAAAAA","hospitalName":"Synthetic Test Hospital","household":"1","income":"","homeState":null,"insurance":null,"programs":[],"balance":"466","errorKey":null,"error":null}"#
+        let q = try JSONDecoder().decode(QuestionsScreen.self, from: Data(json.utf8))
+        XCTAssertEqual(QuestionsView.form(from: q).balance, "466")
+    }
 }
