@@ -10,10 +10,11 @@ test("Home shows, with Sign in", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2F");
 });
 
-test("Home shows its money as an estimate: no Confirmed label and no letter date (rule 4)", async ({ page }) => {
+test("Home shows no money at all: no figure from a case, no Confirmed label and no letter date (rules 3 and 4)", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Estimated", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/Confirmed/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(page.getByText(/\$\d/)).toHaveCount(0);
+  await expect(page.getByText(/Estimated|Confirmed/)).toHaveCount(0);
   await expect(page.getByText(/letter dated/)).toHaveCount(0);
 });
 
@@ -56,6 +57,6 @@ test("an old snap_visitor cookie opens nothing", async ({ request }) => {
 test("Fast Scan is off on the production build: /scan is 404 and Home has no entry to it", async ({ page, request }) => {
   expect((await request.get("/scan", { maxRedirects: 0 })).status()).toBe(404);
   await page.goto("/");
-  await expect(page.getByText("Check a hospital bill")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Check a hospital bill" })).toHaveCount(0);
   await expect(page.locator('a[href="/scan"]')).toHaveCount(0);
 });
