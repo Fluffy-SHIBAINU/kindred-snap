@@ -38,7 +38,8 @@ final class FastScanUITests: XCTestCase {
         // the menu's list fills as it scrolls
         let washington = app.buttons["Washington"].firstMatch
         XCTAssertTrue(app.collectionViews.firstMatch.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !washington.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        // the menu's list is longer at the largest text sizes
+        for _ in 0..<20 where !washington.isHittable { app.collectionViews.firstMatch.swipeUp() }
         washington.tap()
         app.buttons["No"].firstMatch.tap()
         app.buttons[program].firstMatch.tap()
