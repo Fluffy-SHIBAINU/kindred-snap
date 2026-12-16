@@ -2,9 +2,8 @@
 -- BILL_PHOTO_READS_PER_ACCOUNT per account and BILL_PHOTO_READS_PER_DAY in all. A read counts when it is sent to Google.
 -- Additive: one table, one function. Nothing from a bill is kept here: the account id, the day and a count.
 --
--- Not applied to the live project. Apply this file on its own (dashboard SQL editor, or MCP apply_migration with name
--- `photo_reads`), never with `supabase db push` on the live project, and only with the owner's yes. Number 0007 is held
--- by another branch; this file does not depend on it.
+-- Applied to the live project on 2026-12-16, on its own (not with `supabase db push`), with the owner's yes. Number 0007
+-- is held by another branch; this file does not depend on it.
 create table if not exists photo_reads (day date not null, account_id text not null, reads int not null default 0 check (reads >= 0), primary key (day, account_id));
 
 -- Server only: no policy, so a browser session reads nothing.
