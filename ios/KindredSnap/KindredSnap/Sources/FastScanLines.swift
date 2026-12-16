@@ -49,7 +49,8 @@ enum FastScanText {
     static let notAGuarantee = "This is not a guarantee. The hospital decides."
     static let askCounselling = "The policy doesn\u{2019}t say. Ask the hospital\u{2019}s financial counselling office."
     // The pay step (4a, 4b, 5a, 5b, 5c): PAY_LINES in src/lib/fastScan/payLines.ts, word for word. The web's price and
-    // its line on the payment provider's page are not here: the app shows Apple's price and BuyText.payThroughApple.
+    // its lines about the payment provider's page are not here (webOnly in FastScanLines.json): the app shows Apple's
+    // price and BuyText.payThroughApple, and opens no payment page.
     static let firstFree = "Your first scan is free."
     static let alreadyPaid = "You already paid for a scan."
     static let thisOneUsesIt = "This one uses it."

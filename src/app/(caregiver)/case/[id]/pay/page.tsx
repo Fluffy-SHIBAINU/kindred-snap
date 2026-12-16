@@ -52,7 +52,7 @@ export default async function PayPage({ params }: Props) {
         <p>{PAY_LINES.nothingCharged}</p>
       </div>
       <ActionBar>
-        <PayAgain kind="fast_scan" caseId={id} fallback={`/case/${id}/ready`} />
+        <PayAgain kind="fast_scan" caseId={id} fallback={`/case/${id}/ready`} notOpened="carry" />
         <TextAction href="/">Done for now</TextAction>
         <TalkToPerson code={r.code} />
       </ActionBar>

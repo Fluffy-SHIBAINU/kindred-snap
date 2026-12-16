@@ -257,6 +257,23 @@ describe("POST /api/v1/checkout for a Fast Scan", () => {
   });
 });
 
+describe("cant_check between the ready screen and the checkout (PR 6d, checked and reported, not changed)", () => {
+  it("the checkout answers 409 cant_check, and /ready draws 4b again (before: pay), not 6f: the button reads it again with no line", async () => {
+    const { c } = await secondCase();
+    expect((await readyScreen(c.id)).before).toBe("pay");
+    // the hospital stops being checkable (no longer on the cleared list, or Waive unreachable) after 4b was drawn
+    for (const stop of [() => (cleared.list = []), () => serveWaive({ [WA]: "unreachable" })]) {
+      cleared.list = [{ ccn: WA, version: 3 }];
+      serveWaive({ [WA]: sheet() });
+      stop();
+      expect(await bodyOf(await checkout({ kind: "fast_scan", caseId: c.id }))).toEqual({ status: 409, body: { error: "cant_check" } });
+      // today: the reread lands on 4b again; nothing on /ready asks whether the hospital can be checked
+      expect(await readyScreen(c.id)).toMatchObject({ screen: "ready", before: "pay" });
+    }
+    expect(fake.requests).toEqual([]);
+  });
+});
+
 describe("the pay screen (5a, 5b, 5c)", () => {
   it("5a: paid, the scan runs once from the kept answers and uses the paid scan; its answer is next", async () => {
     const { c } = await secondCase();
