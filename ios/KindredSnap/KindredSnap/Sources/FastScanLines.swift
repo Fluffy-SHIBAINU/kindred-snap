@@ -48,12 +48,11 @@ enum FastScanText {
     static func quoteCaption(_ hospital: String) -> String { "\(hospital) policy, financial assistance section" }
     static let notAGuarantee = "This is not a guarantee. The hospital decides."
     static let askCounselling = "The policy doesn\u{2019}t say. Ask the hospital\u{2019}s financial counselling office."
-    // The pay step (4a, 4b, 5a, 5b, 5c): PAY_LINES in src/lib/fastScan/payLines.ts, word for word
+    // The pay step (4a, 4b, 5a, 5b, 5c): PAY_LINES in src/lib/fastScan/payLines.ts, word for word. The web's price and
+    // its line on the payment provider's page are not here: the app shows Apple's price and BuyText.payThroughApple.
     static let firstFree = "Your first scan is free."
     static let alreadyPaid = "You already paid for a scan."
     static let thisOneUsesIt = "This one uses it."
-    static let price = "$0.99"
-    static let payOnProvider = "You pay on the payment provider\u{2019}s page, then come back here."
     static let continueToPayment = "Continue to payment"
     static let paid = "Paid"
     static let next = "Next"
@@ -77,7 +76,7 @@ enum FastScanText {
         "running.income": runningIncome, "running.writing": runningWriting, "running.note": runningNote, "answer.restsOn": restsOn,
         "answer.policy": policy("{hospitalName}"), "answer.quoteCaption": quoteCaption("{hospitalName}"), "answer.notAGuarantee": notAGuarantee,
         "answer.askCounselling": askCounselling, "pay.firstFree": firstFree, "pay.alreadyPaid": alreadyPaid, "pay.thisOneUsesIt": thisOneUsesIt,
-        "pay.price": price, "pay.payOnProvider": payOnProvider, "pay.continueToPayment": continueToPayment, "pay.paid": paid, "pay.next": next,
+        "pay.continueToPayment": continueToPayment, "pay.paid": paid, "pay.next": next,
         "pay.cancelledTitle": cancelledTitle, "pay.nothingCharged": nothingCharged, "pay.tryAgain": tryAgain, "pay.confirmingTitle": confirmingTitle,
         "pay.takesSeconds": takesSeconds, "pay.movesOnItself": movesOnItself,
     ]

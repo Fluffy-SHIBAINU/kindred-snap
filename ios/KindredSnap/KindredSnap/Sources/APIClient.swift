@@ -26,10 +26,18 @@ enum Reply<T: Equatable>: Equatable {
     case next(String)
 }
 
-/// What POST /api/v1/checkout answered: the payment provider's page, or a refusal (403 payments_off, 404, 409 with a
-/// Fast Scan's reason or try_again, 429 too_many_checkouts, 502 stripe_unavailable, 400 bad_request).
-enum Checkout: Equatable {
-    case open(URL)
+/// What POST /api/v1/apple/purchase answered: the token to hand Apple and the product to buy, or a refusal (403
+/// payments_off, 404, 409 with a Fast Scan's reason or try_again, 429 too_many_checkouts, 400 bad_request).
+enum PurchaseStart: Equatable {
+    case buy(token: UUID, productId: String)
+    case refused(status: Int, code: String?)
+}
+
+/// What POST /api/v1/apple/transaction answered. `recorded` and `revoked` let the app finish the transaction; a refusal
+/// keeps it unfinished for a later try (409 other_account: it belongs to another Kindred account, and is never finished here).
+enum PurchaseRecord: Equatable {
+    case recorded(caseId: String?)
+    case revoked
     case refused(status: Int, code: String?)
 }
 
@@ -131,18 +139,27 @@ final class APIClient {
         try await post("/api/v1/cases/\(Self.segment(id))/scan", fields: form.fields, upload: nil)
     }
 
-    /// POST /api/v1/checkout (kind=fast_scan, caseId, client=app): the address of the payment provider's page, which the
-    /// app opens in Safari, or the server's refusal with its code. The app never builds a payment address itself: only an
-    /// http(s) address the server answered is opened. 401 and no network throw, as every call does.
-    func checkout(caseId: String) async throws -> Checkout {
-        let fields = [("kind", "fast_scan"), ("caseId", caseId), ("client", "app")]
+    /// POST /api/v1/apple/purchase (kind=fast_scan, caseId): the server's checks (the web checkout's), then the token
+    /// Apple carries back in the transaction (appAccountToken) and the product id. 401 and no network throw.
+    func startPurchase(caseId: String) async throws -> PurchaseStart {
+        let (data, status) = try await sendForm("/api/v1/apple/purchase", fields: [("kind", "fast_scan"), ("caseId", caseId)])
+        return try Self.purchaseStart(data, status: status)
+    }
+
+    /// POST /api/v1/apple/transaction (signedTransaction): Apple's signed transaction, which the server verifies and
+    /// records. The app states nothing else: no price, no product, no status. 401 and no network throw.
+    func recordPurchase(signedTransaction: String) async throws -> PurchaseRecord {
+        let (data, status) = try await sendForm("/api/v1/apple/transaction", fields: [("signedTransaction", signedTransaction)])
+        return try Self.purchaseRecord(data, status: status)
+    }
+
+    private func sendForm(_ path: String, fields: [(String, String)]) async throws -> (Data, Int) {
         let boundary = "snap-\(UUID().uuidString)"
-        var request = URLRequest(url: url("/api/v1/checkout"))
+        var request = URLRequest(url: url(path))
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.httpBody = Self.multipart(fields: fields, upload: nil, boundary: boundary)
-        let (data, status) = try await send(request)
-        return try Self.checkout(data, status: status)
+        return try await send(request)
     }
 
     func resumeByCode(_ code: String) async throws -> String? {
@@ -243,30 +260,31 @@ final class APIClient {
         }
     }
 
-    /// A checkout's answer: 2xx with an https `url` opens it; anything else is a refusal with the status and code.
-    static func checkout(_ data: Data, status: Int) throws -> Checkout {
+    /// A purchase start's answer: 2xx with a UUID token and a product id; anything else is a refusal with the status and code.
+    static func purchaseStart(_ data: Data, status: Int) throws -> PurchaseStart {
         if status == 401 { throw APIError.unauthenticated }
         if (200..<300).contains(status) {
-            struct Body: Decodable { let url: String }
-            guard let raw = try? decoder.decode(Body.self, from: data).url, let u = URL(string: raw), opensCheckout(u) else {
+            struct Body: Decodable { let purchaseId: String; let productId: String }
+            guard let b = try? decoder.decode(Body.self, from: data), let token = UUID(uuidString: b.purchaseId), !b.productId.isEmpty else {
                 return .refused(status: status, code: nil)
             }
-            return .open(u)
+            return .buy(token: token, productId: b.productId)
         }
         return .refused(status: status, code: errorCode(data))
     }
 
-    /// https only. A Debug build also takes http to this machine: the local Playwright seam's checkout is the server's
-    /// own return address on 127.0.0.1 (src/lib/server/fastScanE2e.ts), which FastScanUITests opens.
-    static func opensCheckout(_ u: URL) -> Bool {
-        guard let host = u.host, !host.isEmpty else { return false }
-        let scheme = u.scheme?.lowercased()
-        if scheme == "https" { return true }
-        #if DEBUG
-        return scheme == "http" && ["127.0.0.1", "localhost"].contains(host.lowercased())
-        #else
-        return false
-        #endif
+    /// A record's answer: 2xx `recorded` (with its case) or `revoked`; anything else, an unknown state included, is a refusal.
+    static func purchaseRecord(_ data: Data, status: Int) throws -> PurchaseRecord {
+        if status == 401 { throw APIError.unauthenticated }
+        if (200..<300).contains(status) {
+            struct Body: Decodable { let state: String; let caseId: String? }
+            switch try? decoder.decode(Body.self, from: data) {
+            case let b? where b.state == "recorded": return .recorded(caseId: b.caseId)
+            case let b? where b.state == "revoked": return .revoked
+            default: return .refused(status: status, code: nil)
+            }
+        }
+        return .refused(status: status, code: errorCode(data))
     }
 
     private struct Ok: Decodable, Equatable {}

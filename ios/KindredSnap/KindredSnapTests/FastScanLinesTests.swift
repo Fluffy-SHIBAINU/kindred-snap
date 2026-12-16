@@ -23,6 +23,8 @@ final class FastScanLinesTests: XCTestCase {
         }
         struct Text: Decodable { let text: String; let web: String }
         let answers: [Case]
+        /// web lines the app does not show, each with why (the App Store's purchase replaces them)
+        let webOnly: [String: String]
         let strings: [String: Text]
         let questionErrors: [String: String]
         let states: [String: String]
@@ -56,8 +58,12 @@ final class FastScanLinesTests: XCTestCase {
 
     func testEveryScreenStringIsTheWebs() throws {
         let f = try file()
-        XCTAssertEqual(Set(FastScanText.all.keys), Set(f.strings.keys), "a Fast Scan string the other side does not have")
-        for (key, s) in f.strings { XCTAssertEqual(FastScanText.all[key], s.text, key) }
+        XCTAssertEqual(Set(FastScanText.all.keys), Set(f.strings.keys).subtracting(f.webOnly.keys), "a Fast Scan string the other side does not have")
+        for (key, s) in f.strings where f.webOnly[key] == nil { XCTAssertEqual(FastScanText.all[key], s.text, key) }
+        for (key, why) in f.webOnly {
+            XCTAssertNotNil(f.strings[key], "webOnly names a shared key: \(key)")
+            XCTAssertFalse(why.isEmpty, key)
+        }
         XCTAssertEqual(FastScanText.questionErrors, f.questionErrors)
         XCTAssertEqual(USStates.names, f.states)
     }
