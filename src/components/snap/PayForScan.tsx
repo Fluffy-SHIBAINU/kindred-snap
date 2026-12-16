@@ -11,7 +11,7 @@ import { TextAction } from "./TextAction";
  * plain form from leaving the site. When the page could not open, the person stays and the two lines show under the
  * button; any other refusal loads the case's ready screen again, which shows what applies.
  */
-export function PayForScan({ id, code }: { id: string; code: string }) {
+export function PayForScan({ id, code, extra }: { id: string; code: string; extra?: React.ReactNode }) {
   return (
     <>
       <div data-enter className="flex flex-col gap-4 px-6 pb-4">
@@ -22,6 +22,7 @@ export function PayForScan({ id, code }: { id: string; code: string }) {
           <span className="font-display text-xl text-accent-deep">{PAY_LINES.price}</span>
         </div>
         <p className="text-lg">{PAY_LINES.payOnProvider}</p>
+        {extra}
       </div>
       <ActionBar>
         <PayAgain kind="fast_scan" caseId={id} fallback={`/case/${id}/ready`} notOpened="show">

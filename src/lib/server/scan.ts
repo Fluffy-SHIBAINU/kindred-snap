@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getWaive, type WaiveSource } from "@/lib/adapters/waive";
 import type { Store } from "@/lib/adapters/store/types";
 import { transition } from "@/lib/case/state";
+import { putLive } from "@/lib/caseFlow";
 import { CLEARED, sheetGate, type ClearedEntry } from "@/lib/cleared";
 import { answerFor, noIncomeRules, refusalAnswer, type Answer } from "@/lib/fastScan/answer";
 import { scan, type Finding, type Household, type Program } from "@/lib/fastScan/rules";
@@ -218,7 +219,7 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
   let claimed: Purchase | null = null;
   // payment_needed keeps the answers on a case that has none yet, or only a non-answer, so a payment can run the scan from them
   const keep = async () => {
-    if (c.state === "created" || holdsNonAnswer(c)) await store.cases.put({ ...base, updatedAt: at });
+    if (c.state === "created" || holdsNonAnswer(c)) await putLive(store, { ...base, updatedAt: at });
     return { ok: false as const, error: "payment_needed" as const };
   };
 
@@ -275,11 +276,17 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
 
   // the answer is stored first, so a used row never exists without its answer
   const next: Case = { ...transition(base, "scanned", at), eligibility };
+  let live: boolean;
   try {
-    await store.cases.put(next);
+    live = await putLive(store, next);
   } catch (e) {
     if (claimed) await store.purchases.releaseScan(claimed.id, c.id).catch(() => false);
     throw e;
+  }
+  // deleted while it ran: the answer is not kept, and the claimed scan goes back to the account
+  if (!live) {
+    if (claimed) await store.purchases.releaseScan(claimed.id, c.id).catch(() => false);
+    return { ok: false, error: "not_a_scan_case" };
   }
   if (claimed) {
     // A5: an answer that uses nothing gives the claimed scan back; a used one stays used (both are no-ops on a re-run).

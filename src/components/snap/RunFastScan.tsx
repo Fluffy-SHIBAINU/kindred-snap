@@ -18,7 +18,7 @@ import { TextAction } from "./TextAction";
  * Which form of 4a (scan.ts beforeRun): "free_first" adds "Your first scan is free."; "paid_unused" shows no price and
  * says "You already paid for a scan." and "This one uses it.", one sentence per line.
  */
-type Props = { hospitalName: string; code: string; changeHref: string; before?: string };
+type Props = { hospitalName: string; code: string; changeHref: string; before?: string; extra?: React.ReactNode };
 
 /** How long each feed row stays active before the next lights, while the scan runs. */
 const STEP_MS = 650;
@@ -31,12 +31,12 @@ const STEP_MS = 650;
  * the form's own pending state is the switch, so nothing is faked on the server. The feed's rows light in turn while the
  * answer is on its way; under Reduce Motion they change without moving (motion.css).
  */
-export function RunFastScan({ hospitalName, code, changeHref, before }: Props) {
+export function RunFastScan({ hospitalName, code, changeHref, before, extra }: Props) {
   const { pending } = useFormStatus();
-  return pending ? <Running hospitalName={hospitalName} code={code} /> : <Ready hospitalName={hospitalName} code={code} changeHref={changeHref} before={before} />;
+  return pending ? <Running hospitalName={hospitalName} code={code} /> : <Ready hospitalName={hospitalName} code={code} changeHref={changeHref} before={before} extra={extra} />;
 }
 
-function Ready({ hospitalName, code, changeHref, before }: Props) {
+function Ready({ hospitalName, code, changeHref, before, extra }: Props) {
   return (
     <>
       <div data-enter className="flex flex-col gap-4 px-6 pb-4">
@@ -54,6 +54,7 @@ function Ready({ hospitalName, code, changeHref, before }: Props) {
           </>
         )}
         <p className="text-lg">Snap reads {hospitalName}’s financial assistance policy and checks it against your answers.</p>
+        {extra}
       </div>
       <ActionBar>
         <SubmitButton className={PRIMARY_CLASS}>Run Fast Scan</SubmitButton>

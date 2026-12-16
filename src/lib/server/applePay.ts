@@ -90,7 +90,9 @@ export async function recordAppleTransaction(form: FormData, deps: PaymentDeps &
   const settle = async (row: Purchase) => {
     const usd = t.currency === "USD" && t.priceMilli != null;
     await ledger.move(row.id, "paid", { at, amountCents: usd ? Math.round(t.priceMilli! / 10) : undefined, currency: t.currency?.toLowerCase() });
-    if (!live && row.intendedCaseId) await ledger.holdScan(row.id, row.intendedCaseId);
+    // a Sandbox scan is held for its case, unless the case was deleted meanwhile: then it stays on the account
+    const target = !live && row.intendedCaseId ? await (deps.store ?? (await getServerStore())).cases.get(row.intendedCaseId) : null;
+    if (target && !target.deletedAt) await ledger.holdScan(row.id, target.id);
     return done("recorded", row.intendedCaseId);
   };
   const already = async (): Promise<Response | null> => {

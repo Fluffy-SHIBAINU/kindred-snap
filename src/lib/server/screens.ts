@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { DELETE_SCAN_TEXT } from "@/lib/deleteScanText";
 import { isScanCase, screenFor } from "@/lib/case/route";
 import { WORKING_STATES, type CaseState } from "@/lib/case/state";
 import { DELETE_TEXT, DELETED_TEXT, deliverResponse, demoClockFor } from "@/lib/caseFlow";
@@ -304,6 +305,9 @@ async function toPaidScan(store: Store, c: Case): Promise<void> {
   if (paidScanWaits(c, scanPurchaseOf(await scanPurchasesFor(store, c), c))) redirect(`/case/${c.id}/pay`);
 }
 
+/** Whether the case keeps a bill photo: which words "Delete this scan" uses (DELETE_SCAN_TEXT). */
+const keepsPhoto = async (store: Store, id: string) => (await store.documentsFor(id)).some((d) => d.kind === "bill" && !!d.storagePath);
+
 /**
  * Mock 3, the questions. Open while the case has no answer, and again from an answer ("Change my answers"). `before` is
  * the key of the "before running" form the next scan shows (scan.ts beforeRun); the iPhone app's 4a reads it here, and
@@ -329,6 +333,7 @@ export async function questionsScreen(id: string, sp: SearchParams) {
     insurance: i?.insurance ?? null,
     programs: i?.programs ?? [],
     balance: c.balanceCents != null ? (c.balanceCents / 100).toLocaleString("en-US") : "",
+    photo: await keepsPhoto(store, id),
     // the key names the field the line belongs to; an unknown key is "answers" (W35)
     errorKey: error ? (error in QUESTION_ERRORS ? error : "answers") : null,
     error: error ? (QUESTION_ERRORS[error] ?? QUESTION_ERRORS.answers) : null,
@@ -363,6 +368,7 @@ export async function readyScreen(id: string) {
     hospitalName: c.hospitalName,
     before,
     cant,
+    photo: await keepsPhoto(store, id),
     answers: {
       income: String(i.annualCents / 100),
       household: String(i.householdSize),
@@ -393,6 +399,7 @@ export async function scanScreen(id: string) {
     code: c.code,
     hospitalName: c.hospitalName,
     answer: stored.answer,
+    photo: await keepsPhoto(store, id),
     blanks: {
       incomeCents: c.income?.annualCents ?? null,
       people: c.income?.householdSize ?? null,
@@ -473,6 +480,8 @@ export const PROFILE_MESSAGES: Record<string, string> = {
   too_long: `Your name is too long. Use ${NAME_MAX} characters or fewer.`,
   failed: "Your name could not be saved. Try again.",
   delete_failed: "Your account was not deleted. Try again.",
+  // "Delete this scan" lands here (DELETE_SCAN_TEXT.deleted)
+  scan_deleted: DELETE_SCAN_TEXT.deleted,
 };
 
 /**

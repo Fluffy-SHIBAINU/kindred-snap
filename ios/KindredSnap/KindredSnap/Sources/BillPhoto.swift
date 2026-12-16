@@ -13,7 +13,7 @@ enum PhotoText {
     static let offerButton = "Use a photo of the bill"
     static let consentTitle = "Before We Read Your Photo"
     static let consentRead = "Google's AI service, Gemini, reads the photo: the hospital's name and address, the amount owed, and the statement date. You check each one next."
-    static let consentKeep = "If you start a scan, we keep the photo in your account until you delete your account. Google keeps it for a limited time to prevent misuse, not to improve its products."
+    static let consentKeep = "If you start a scan, we keep the photo in your account until you delete the scan or your account. Google keeps it for a limited time to prevent misuse, not to improve its products."
     static let takePhoto = "Agree and take a photo"
     static let choosePhoto = "Agree and choose a photo"
     static let useList = "Use the list instead"

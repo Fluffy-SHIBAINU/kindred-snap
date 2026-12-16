@@ -125,9 +125,36 @@ export const DELETED_TEXT = "Your documents, findings and responses were deleted
  */
 export async function deleteCase(store: Store, caseId: string, actor: Actor, now: string): Promise<Case | null> {
   const tombstone = await store.deleteCaseData(caseId, now);
-  if (tombstone) {
-    await store.appendAudit(caseId, { at: now, actor: actor.id, role: actor.role, action: "case.deleted" });
-    await releaseHeldScan(store.purchases, tombstone.ownerId, caseId);
-  }
+  if (tombstone) await finishDelete(store, caseId, tombstone.ownerId, actor, now);
   return tombstone;
+}
+
+/**
+ * What a delete does after the tombstone: the `case.deleted` audit row (once), and a scan the case held back to the
+ * account. Run again by a retry on a tombstone (deleteCaseAction), so a delete stopped after its tombstone still finishes.
+ */
+export async function finishDelete(store: Store, caseId: string, ownerId: string, actor: Actor, now: string): Promise<void> {
+  if (!(await store.audit(caseId)).some((e) => e.action === "case.deleted")) {
+    await store.appendAudit(caseId, { at: now, actor: actor.id, role: actor.role, action: "case.deleted" });
+  }
+  // a scan run that wrote the case between deleteCaseData and the audit row is removed again (see putLive)
+  if (!(await store.cases.get(caseId))?.deletedAt) await store.deleteCaseData(caseId, now);
+  await releaseHeldScan(store.purchases, ownerId, caseId);
+}
+
+/**
+ * Writes a case only while it is not deleted, for writes that can race a delete (a scan run, saved answers). Before the
+ * write a tombstone stops it; after it, a `case.deleted` audit row means the delete ran meanwhile, and the case is
+ * emptied again. Together with deleteCase's own check after its audit row, a late write never brings a case back.
+ * Returns false when the case was deleted.
+ */
+export async function putLive(store: Store, next: Case): Promise<boolean> {
+  const now = await store.cases.get(next.id);
+  if (!now || now.deletedAt) return false;
+  await store.cases.put(next);
+  if ((await store.audit(next.id)).some((e) => e.action === "case.deleted")) {
+    await store.deleteCaseData(next.id, new Date().toISOString());
+    return false;
+  }
+  return true;
 }

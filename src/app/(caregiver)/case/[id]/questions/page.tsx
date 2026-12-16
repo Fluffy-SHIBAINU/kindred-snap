@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ActionBar } from "@/components/snap/ActionBar";
 import { CaseView } from "@/components/snap/CaseTile";
+import { DeleteScan } from "@/components/snap/DeleteScan";
 import { FlowRow } from "@/components/snap/FlowSteps";
 import { FreshOnReturn } from "@/components/snap/FreshOnReturn";
 import { PrimaryAction } from "@/components/snap/PrimaryAction";
@@ -31,6 +32,7 @@ export default async function QuestionsPage({ params, searchParams }: Props) {
         <FlowRow step={2} />
         <h1 className="my-1">A Few Questions</h1>
         <QuestionsForm id={id} initial={q} />
+        <DeleteScan id={id} photo={q.photo} />
       </CaseView>
       <ActionBar>
         <PrimaryAction form="questions-form">Continue</PrimaryAction>

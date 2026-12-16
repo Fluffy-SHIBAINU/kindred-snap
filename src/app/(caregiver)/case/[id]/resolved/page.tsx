@@ -20,7 +20,10 @@ export default async function ResolvedPage({ params, searchParams }: { params: P
   const { id } = await params;
   const r = await resolvedScreen(id, await searchParams);
   const { letter, money, deleted } = r;
-  const remove = deleteCaseAction.bind(null, id);
+  const remove = async () => {
+    "use server";
+    await deleteCaseAction(id);
+  };
 
   return (
     <>

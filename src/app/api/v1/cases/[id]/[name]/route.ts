@@ -38,7 +38,11 @@ const ACTIONS: Record<string, (id: string, form: FormData, sp: SearchParams) => 
   retry: (id, form) => retryMedicare(withCase(form, id)),
   send: (id, _form, sp) => approveAndSendAction(id, parseWalkHints(sp)),
   close: (id) => closeCaseAction(id),
-  delete: (id) => deleteCaseAction(id),
+  // a practice case, or a Fast Scan ("Delete this scan"); a scan not deleted answers 500 and the next try finishes it
+  delete: async (id) => {
+    const r = await deleteCaseAction(id);
+    return r ? json(r, 500) : undefined;
+  },
   // Fast Scan: the questions, then the scan. Answers 409 payment_needed when the case has no scan to run on (PR 5).
   scan: async (id, form) => {
     const r = await answerQuestions(withCase(form, id));
@@ -49,8 +53,11 @@ const ACTIONS: Record<string, (id: string, form: FormData, sp: SearchParams) => 
 /** Fast Scan's names: with FAST_SCAN off they answer 404, as an unknown name does. */
 const FAST_SCAN_NAMES = new Set(["questions", "scan", "pay"]);
 /** The practice flow's names (bill to letters): with PRACTICE_CASES off they answer 404 too. "case" is shared; caseAccess decides it. */
-const PRACTICE_NAMES = new Set(["income", "income-document", "working", "result", "done", "resolved", "notice", "retry", "send", "close", "delete"]);
-const offered = (name: string) => (FAST_SCAN_NAMES.has(name) ? fastScanOn() : !PRACTICE_NAMES.has(name) || practiceCasesOn());
+const PRACTICE_NAMES = new Set(["income", "income-document", "working", "result", "done", "resolved", "notice", "retry", "send", "close"]);
+/** Shared by both flows: open while either is; caseAccess then refuses a practice case while PRACTICE_CASES is off. */
+const SHARED_NAMES = new Set(["delete"]);
+const offered = (name: string) =>
+  SHARED_NAMES.has(name) ? fastScanOn() || practiceCasesOn() : FAST_SCAN_NAMES.has(name) ? fastScanOn() : !PRACTICE_NAMES.has(name) || practiceCasesOn();
 
 /** The case named in the path, never one a form field names. */
 function withCase(form: FormData, id: string): FormData {
