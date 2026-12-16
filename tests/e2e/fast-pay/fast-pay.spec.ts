@@ -132,8 +132,8 @@ test("the payment page did not open (Stripe made no session, 502): 4b stays, say
 });
 
 test("a paid scan given back by a non-answer: 4a with no price, “You already paid for a scan.” and “This one uses it.”, and the button runs it", async ({ page }) => {
-  // Harbor Point: the seam's Waive answers its sheet and is unreachable in turn, so the paid scan meets 6f and goes back
-  // unused. A checkout that meets the unreachable turn is refused (cant_check) and /ready loads again: press once more.
+  // Harbor Point: the seam's Waive answers the pick, 4b and the checkout, and is unreachable at the paid scan's run, so it
+  // meets 6f and goes back unused. A checkout refused anyway (cant_check) loads /ready again: press once more.
   await toReady(page, "1", "Harbor Point Hospital");
   const pay = page.getByRole("button", { name: "Continue to payment" });
   for (let i = 0; i < 4; i++) {
@@ -159,4 +159,52 @@ test("a paid scan given back by a non-answer: 4a with no price, “You already p
   await page.getByRole("button", { name: "Run Fast Scan" }).click();
   await page.waitForURL(/\/case\/[^/]+\/scan$/);
   await expect(page.getByRole("heading", { level: 1, name: "A Reduction Looks Likely" })).toBeVisible();
+});
+
+test("a hospital that stops being checkable after the questions: /ready shows the picker's answer in 4b's place, and 4b again once it can be (PR 6e)", async ({ page }) => {
+  // the seam's second read of each (4b's) fails: another version (6f), no income levels (W18), Waive unreachable (W19)
+  const cases = [
+    ["Aspen Falls Hospital", "We Can’t Check This Hospital Yet", "Aspen Falls Hospital is not one yet.", "27-ready-cant-check"],
+    ["Birchwood Hospital", "We Can’t Check This Hospital Yet", "Birchwood Hospital’s policy does not set its help by income, so Snap cannot check it.", "28-ready-no-income-rules"],
+    ["Coral Cove Hospital", "We Can’t Check This Hospital Right Now", "Snap could not read Coral Cove Hospital’s policy just now.", "29-ready-unreachable"],
+  ];
+  for (const [hospital, title, line, shot] of cases) {
+    await toReady(page, "1", hospital);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.getByText(line)).toBeVisible();
+    await expect(page.getByText("$0.99")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Continue to payment" })).toHaveCount(0);
+    await check(page, shot);
+  }
+  // W19's Try again reads the hospital again, which answers now: 4b
+  await page.getByRole("link", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ready to Check" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue to payment" })).toBeVisible();
+});
+
+test("a 4b restored by the browser's Back (pageshow, persisted): the button works again, and the earlier press's late answer moves nobody (PR 6e)", async ({ page }) => {
+  await toReady(page, "4");
+  const button = page.getByRole("button", { name: "Continue to payment" });
+  // the first press's answer is held, then arrives after the restore with a page to go to
+  let answer!: () => void;
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/v1/checkout", async (route) => {
+    await held;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: new URL("/", page.url()).href }) });
+  });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  // Playwright's Chromium keeps no page in the back/forward cache here (PR 6d), so the restore is the browser's own event
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  const late = page.waitForResponse((r) => r.url().endsWith("/api/v1/checkout"));
+  answer();
+  await late;
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/ready$/);
+  await expect(page.getByText("The payment page did not open.")).toHaveCount(0);
+  // the button works: the seam's own answer for this case (502) shows the lines
+  await page.unroute("**/api/v1/checkout");
+  await button.click();
+  await expect(page.getByRole("status").filter({ hasText: "The payment page did not open." }).locator("p")).toHaveText(["The payment page did not open.", "Nothing was charged."]);
 });
