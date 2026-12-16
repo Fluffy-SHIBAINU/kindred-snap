@@ -305,7 +305,8 @@ async function toPaidScan(store: Store, c: Case): Promise<void> {
 
 /**
  * Mock 3, the questions. Open while the case has no answer, and again from an answer ("Change my answers"). `before` is
- * the key of the "before running" form the next scan shows (scan.ts beforeRun); the iPhone app's 4a reads it here.
+ * the key of the "before running" form the next scan shows (scan.ts beforeRun); the iPhone app's 4a reads it here, and
+ * its 4b asks for `cant` (sp.cant=1).
  */
 export async function questionsScreen(id: string, sp: SearchParams) {
   fastScanOrNotFound();
@@ -315,6 +316,7 @@ export async function questionsScreen(id: string, sp: SearchParams) {
   if (canWrite) await toPaidScan(store, c);
   const error = typeof sp.error === "string" ? sp.error : null;
   const i = c.income;
+  const before = await beforeRun(store, c);
   return {
     screen: "questions" as const,
     id,
@@ -329,7 +331,10 @@ export async function questionsScreen(id: string, sp: SearchParams) {
     // the key names the field the line belongs to; an unknown key is "answers" (W35)
     errorKey: error ? (error in QUESTION_ERRORS ? error : "answers") : null,
     error: error ? (QUESTION_ERRORS[error] ?? QUESTION_ERRORS.answers) : null,
-    before: await beforeRun(store, c),
+    before,
+    // the iPhone app's 4b asks (cant=1): the picker's answer when the hospital cannot be checked now, as the web's /ready
+    // shows (readyScreen). Read only when asked and only for 4b, never stored; others pay for no Waive read.
+    ...(sp.cant === "1" ? { cant: before === "pay" && c.hospitalCcn ? await whyCantCheck(c.hospitalCcn) : null } : {}),
   };
 }
 

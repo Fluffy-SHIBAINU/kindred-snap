@@ -47,7 +47,7 @@ struct CaseScreen: View {
         case "resolved": Loader(load: { try await app.api.screen(id, name, query: query) }) { (d: ResolvedScreen, reload) in ResolvedView(r: d, query: query, reload: reload) }
         // Fast Scan. 4a has no loader of its own on the API: it reads the questions' loader, as the web's readyScreen reads the case
         case "questions": Loader(load: { try await app.api.screen(id, name, query: query) }) { (d: QuestionsScreen, _) in QuestionsView(q: d) }
-        case "ready": Loader(load: { try await app.api.screen(id, "questions") }) { (d: QuestionsScreen, reload) in ReadyView(q: d, reload: reload) }
+        case "ready": Loader(load: { try await app.api.screen(id, "questions", query: "?cant=1") }) { (d: QuestionsScreen, reload) in ReadyView(q: d, reload: reload) }
         case "pay": Loader(load: { try await app.api.screen(id, name) }) { (d: PayScreen, reload) in PayView(p: d, reload: reload) }
         case "scan": Loader(load: { try await app.api.screen(id, name) }) { (d: ScanScreen, reload) in ScanAnswerView(s: d, reload: reload) }
         // "/case/<id>": the server answers which screen
@@ -1329,6 +1329,7 @@ struct ReadyView: View {
     var reload: () async -> Void = {}
     @State private var runner = ScanRunner()
     @State private var buyer = BuyRunner()
+    @State private var retrying = false
 
     var body: some View {
         Group {
@@ -1338,6 +1339,8 @@ struct ReadyView: View {
                     Color.clear.onAppear { app.open("/case/\(q.id)/scan", replace: true) }
                 } else if runner.pending {
                     RunningView(hospitalName: q.hospitalName, code: q.code).transition(Motion.appear(reduce: reduce))
+                } else if let refusal = Self.refusal(q) {
+                    cantCheck(refusal.lines, actions: refusal.actions)
                 } else if shape == .pay {
                     payFor(form)
                 } else {
@@ -1421,6 +1424,36 @@ struct ReadyView: View {
             }
         }
         .task { await purchases.loadPrice() }
+    }
+
+    /// 4b's place while the hospital cannot be checked (the server's `cant`): the picker's answer (6f, W19, W18) and the
+    /// answer page's buttons, as the web's /ready. Nil, so 4b as before: no `cant` (an older server), not 4b, or an answer
+    /// the app has no approved words for (never a line with a hole in it).
+    nonisolated static func refusal(_ q: QuestionsScreen) -> (lines: FastScanLines, actions: [ScanAnswerView.BarAction])? {
+        guard ReadyForm.of(q.before) == .pay, let cant = q.cant, let lines = try? FastScanLines.lines(cant.answer, hospital: q.hospitalName, blanks: .empty) else { return nil }
+        return (lines, ScanAnswerView.actions(cant.answer.key, caseId: q.id))
+    }
+
+    /// "Try again" reads the hospital again here, in place (no second ready screen); 4b comes back when it can be checked.
+    private func cantCheck(_ lines: FastScanLines, actions: [ScanAnswerView.BarAction]) -> some View {
+        Shell {
+            pad {
+                FlowRow(step: 2)
+                FastScanAnswerView(lines: lines, hospitalName: q.hospitalName, quotes: [])
+                TalkToPerson(code: q.code)
+            }
+        } bar: {
+            ActionBar {
+                ForEach(actions, id: \.label) { a in
+                    if a.path == "/case/\(q.id)/ready" {
+                        Button { Task { retrying = true; await reload(); retrying = false } } label: { Busy(label: a.label, pending: retrying ? a.label : nil) }
+                            .buttonStyle(.primary).disabled(retrying)
+                    } else {
+                        Button(a.label) { a.path == "/" ? app.goHome() : app.open(a.path) }.buttonStyle(a.primary ? .primary : .textAction)
+                    }
+                }
+            }
+        }
     }
 
     private func run(_ form: ScanForm) {
