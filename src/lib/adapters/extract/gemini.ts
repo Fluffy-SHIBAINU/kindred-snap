@@ -2,8 +2,14 @@ import { toCents } from "@/lib/money";
 import type { BillLine, BillTotals, ExtractedField, MsnLine, MsnTotals, SourceRef } from "@/lib/types";
 import type { ExtractInput, ExtractKind, ExtractionResult, Extractor } from "./types";
 
-/** Verify this id against https://ai.google.dev/gemini-api/docs/models before the first live run. */
-export const GEMINI_MODEL = "gemini-2.5-flash";
+/**
+ * The model, from GEMINI_MODEL; unset, Google's stable Flash model as https://aistudio.google.com/docs/models listed it
+ * on 2026-12-16 (gemini-2.5-flash, the id written here before, was shut down on 2026-12-01).
+ */
+export const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
+export const geminiModel = (env: Record<string, string | undefined> = process.env) => env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+/** The model this process reads with (kept as a constant for the practice flow's callers and tests). */
+export const GEMINI_MODEL = geminiModel();
 
 export type GeminiRequest = {
   model: string;

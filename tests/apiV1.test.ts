@@ -270,8 +270,8 @@ describe("home", () => {
     expect((await bodyOf(await homeGet())).body.signedIn).toBe(true);
     as(null);
     const { body } = await bodyOf(await homeGet());
-    // the contract the app decodes (HomeData in ios/KindredSnap): exactly these three keys
-    expect(Object.keys(body).sort()).toEqual(["fastScan", "home", "signedIn"]);
+    // the contract the app decodes (HomeData in ios/KindredSnap): exactly these four keys
+    expect(Object.keys(body).sort()).toEqual(["billPhoto", "fastScan", "home", "signedIn"]);
     expect(body.signedIn).toBe(false);
     expect(body.home).toEqual(HOME);
     expect(body.home.steps).toHaveLength(3);

@@ -42,6 +42,11 @@ async function person(store: Store, label: string) {
   };
   await store.cases.put(c);
   await store.documents.put({ id: `d-${randomUUID()}`, caseId, kind: "bill", fileName: "bill.png", pages: 1, fields: [], status: "readable", uploadedAt: AT });
+  // a bill photo (BILL_PHOTO): a few made-up JPEG bytes in the private bucket, and its row
+  const photoId = `d-${randomUUID()}`;
+  const photo = `cases/${caseId}/${photoId}.jpg`;
+  await store.files.put(photo, new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), "image/jpeg");
+  await store.documents.put({ id: photoId, caseId, kind: "bill", fileName: "", pages: 1, fields: [], status: "pending", uploadedAt: AT, storagePath: photo });
   await store.findings.put({ id: `f-${randomUUID()}`, caseId, kind: "no_discrepancy", amountCents: null, confidence: "insufficient", explanation: "synthetic", evidence: [], requiresReview: false });
   await store.actions.put({ id: `a-${randomUUID()}`, caseId, kind: "correction_request", title: "Letter", draft: "synthetic", status: "drafted", validatedNumbers: [] } as never);
   await store.consents.put({ caseId, grantedAt: AT, grantedBy: id, role: "helper", scope: "synthetic" });
@@ -55,7 +60,7 @@ async function person(store: Store, label: string) {
     expired: purchase({ accountId: id, status: "expired", amountCents: undefined }),
   };
   for (const p of Object.values(rows)) expect(await store.purchases.insertOnce(p)).toBe("ok");
-  return { id, caseId, rows };
+  return { id, caseId, rows, photo };
 }
 
 /** Everything the store still holds for one person's account and case. */
@@ -87,7 +92,23 @@ function contract(name: string, make: () => Store) {
       await deleteAccount(store, a.id, env);
       expect(await left(store, a)).toEqual(nothing);
       expect(await store.cases.get(a.caseId)).toBeNull();
+      expect(await store.files.get(a.photo)).toBeNull();
       expect(await left(store, b)).toEqual(before);
+      expect(await store.files.get(b.photo)).not.toBeNull();
+    });
+
+    it("counts bill photo reads per account and day under both limits, and forgets an account's counts", async () => {
+      const store = make();
+      const [a, b] = [`kindred:reads-a-${randomUUID()}`, `kindred:reads-b-${randomUUID()}`];
+      // a day of its own, far in the past (the CI database is a fresh local stack each run)
+      const day = "2001-01-01";
+      expect(await store.photoReads.claim(a, day, 2, 3)).toBe("ok");
+      expect(await store.photoReads.claim(a, day, 2, 3)).toBe("ok");
+      expect(await store.photoReads.claim(a, day, 2, 3)).toBe("account");
+      expect(await store.photoReads.claim(b, day, 2, 3)).toBe("ok");
+      expect(await store.photoReads.claim(b, day, 2, 3)).toBe("total");
+      await store.photoReads.forgetAccount(a);
+      expect(await store.photoReads.claim(a, day, 2, 3)).toBe("ok");
     });
 
     it("keeps only the payment rows and the used free scan, under the one-way id", async () => {

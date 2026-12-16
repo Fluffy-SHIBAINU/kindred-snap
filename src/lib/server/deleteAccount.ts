@@ -7,7 +7,8 @@ import type { Purchase } from "@/lib/types";
  * (POST /api/v1/account/delete). The account id always comes from the verified session, never from the request.
  *
  * What goes: the `accounts` row (email, name), every case the account owns with its documents, findings, letters,
- * consent, response letters, resolution and audit rows, and the case's lock row in `meta`. What stays: the purchase rows
+ * consent, response letters, resolution and audit rows, stored bill photos, and the case's lock row in `meta`, and the
+ * account's bill photo read counts. What stays: the purchase rows
  * a refund or the tax record needs, and a used free scan, each moved to a one-way id (forgottenId) so nothing in them
  * names the person. PostgREST runs no transaction, so the steps are ordered to be run again: each is keyed on the
  * account id, and the account row goes last. A run that fails halfway leaves the person signed in, and the next tap
@@ -44,8 +45,10 @@ export async function deleteAccount(store: Store, accountId: string, env: Env = 
   await store.purchases.forgetAccount(accountId, keptAs, keepOnDelete);
   for (const c of await store.cases.list({ ownerId: accountId })) {
     await store.meta.delete("walk_lock_" + c.id);
+    // a case's bill photo goes with it; a photo that cannot be removed throws here, before the account row goes
     await store.purgeCase(c.id, accountId);
   }
+  await store.photoReads.forgetAccount(accountId);
   // Sign in with Apple: revoke the Apple token here, before the account row goes (Kindred ID offers /login?provider=apple&revoke=1; connected with the app's Apple sign-in)
   await store.accounts.remove(accountId);
 }

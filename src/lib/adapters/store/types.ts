@@ -92,6 +92,29 @@ export type Purchases = {
 };
 
 /**
+ * Files in the private `documents` bucket (a bill photo). Each call throws on failure; `remove` of a path that is not
+ * there succeeds, so a deletion stopped halfway can run again. Read only by the server, after its own ownership check.
+ */
+export type Files = {
+  put(path: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  get(path: string): Promise<Uint8Array | null>;
+  remove(paths: string[]): Promise<void>;
+};
+
+/** Why a photo read was not counted: the account's own daily limit, or everyone's. */
+export type PhotoReadClaim = "ok" | "account" | "total";
+
+/**
+ * Bill photo reads counted per account and UTC day (supabase/migrations/0009_photo_reads.sql), so the limits hold across
+ * servers. `claim` counts one read only while both limits allow it, in one statement.
+ */
+export type PhotoReads = {
+  claim(accountId: string, day: string, perAccount: number, perDay: number): Promise<PhotoReadClaim>;
+  /** Account deletion: the account's counts go. */
+  forgetAccount(accountId: string): Promise<void>;
+};
+
+/**
  * Everything the app persists. Cases, documents, findings, actions and responses are keyed by `id`;
  * resolutions and consents by `caseId` (one per case). The audit log is append-only and survives a case's deletion;
  * only account deletion (purgeCase) removes a case's audit rows, with the case.
@@ -106,6 +129,8 @@ export type Store = {
   responses: Collection<ResponseLetter>;
   accounts: Accounts;
   purchases: Purchases;
+  files: Files;
+  photoReads: PhotoReads;
   /** string key-values, used by the demo clock */
   meta: Meta;
 
@@ -122,14 +147,16 @@ export type Store = {
 
   /**
    * Removes the case's documents, findings, actions, consent and response letters and blanks the personal
-   * fields on the case, leaving a tombstone `{ id, state: 'closed', deletedAt }`. The audit log is kept.
+   * fields on the case, leaving a tombstone `{ id, state: 'closed', deletedAt }`. The audit log is kept. A document's
+   * stored file goes first; when it cannot be removed this throws and the rows stay, so a retry finds them.
    * The caller writes the `case.deleted` audit event (it knows the actor). Returns the tombstone, or null when unknown.
    */
   deleteCaseData(caseId: string, now?: string): Promise<Case | null>;
 
   /**
    * Account deletion: removes the case outright (its documents, findings, actions, consent, response letters,
-   * resolution and audit rows, then the case row), only while `ownerId` owns it. Children go before the case, so a run
+   * resolution and audit rows, then the case row), only while `ownerId` owns it. Stored files go first and a failure
+   * throws, as in deleteCaseData. Children go before the case, so a run
    * stopped halfway leaves the case row to be found and finished by the next run.
    */
   purgeCase(caseId: string, ownerId: string): Promise<void>;

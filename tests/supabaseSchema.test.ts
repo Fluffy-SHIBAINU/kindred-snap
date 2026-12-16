@@ -93,7 +93,7 @@ const sampleDocument: Required<Document> = {
   billTotals: { totalChargesCents: 1, adjustmentsCents: 0, insurancePaidCents: 0, patientOwesCents: 1, dueDate: "2026-12-01", statementDate: "2026-11-01", source: ref },
   msnLines: [{ n: 1, code: "x", service: "s", serviceDate: "2026-11-01", billedCents: 1, approvedCents: 1, medicarePaidCents: 0, youMayBeBilledCents: 1, note: "n", source: ref }],
   msnTotals: { maxYouMayBeBilledCents: 1, period: "p", source: ref },
-  text: "t", status: "readable", uploadedAt: "2026-11-09T00:00:00.000Z",
+  text: "t", status: "readable", uploadedAt: "2026-11-09T00:00:00.000Z", storagePath: "cases/c1/d1.jpg",
 };
 const sampleFinding: Required<Finding> = {
   id: "f1", caseId: "c1", kind: "possible_duplicate", amountCents: 1, confidence: "likely", explanation: "e",
@@ -118,7 +118,7 @@ const samplePurchase: Required<Purchase> = {
 };
 const sampleAudit: Required<Omit<AuditEvent, "id" | "caseId">> = { at: "2026-11-09T00:00:00.000Z", actor: "u1", role: "helper", action: "case.created", details: { k: "v" } };
 
-// The tables the store writes. stripe_events is written only inside purchase_move (0004_purchases.sql).
+// The tables the store writes. stripe_events is written only inside purchase_move (0004_purchases.sql), photo_reads only inside photo_read_claim (0009_photo_reads.sql).
 const STORE_TABLES = ["cases", "documents", "findings", "actions", "resolutions", "consents", "responses", "audit_events", "meta", "accounts", "purchases", "apple_notices"];
 
 describe("supabase migration columns", () => {

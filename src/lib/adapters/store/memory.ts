@@ -1,6 +1,6 @@
 import { appendAudit } from "@/lib/audit";
 import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, MoveResult, Purchase, Resolution, ResponseLetter } from "@/lib/types";
-import { PurchaseNotFound, type Accounts, type Collection, type Purchases, type Store } from "./types";
+import { PurchaseNotFound, type Accounts, type Collection, type Files, type PhotoReads, type Purchases, type Store } from "./types";
 
 /** Map-backed collection. Items are cloned on the way in and out so callers never share references with the store. */
 class MemCollection<T extends object> implements Collection<T> {
@@ -139,6 +139,50 @@ class MemPurchases implements Purchases {
   }
 }
 
+/** The bucket in memory. `failRemove` makes the next removals throw, as a storage outage would (tests). */
+export class MemFiles implements Files {
+  private blobs = new Map<string, Uint8Array>();
+  failRemove = false;
+  async put(path: string, bytes: Uint8Array): Promise<void> {
+    this.blobs.set(path, new Uint8Array(bytes));
+  }
+  async get(path: string): Promise<Uint8Array | null> {
+    const b = this.blobs.get(path);
+    return b ? new Uint8Array(b) : null;
+  }
+  async remove(paths: string[]): Promise<void> {
+    if (this.failRemove) throw new Error("storage documents: remove failed");
+    for (const p of paths) this.blobs.delete(p);
+  }
+  paths(): string[] {
+    return [...this.blobs.keys()];
+  }
+}
+
+/** The counts of 0009_photo_reads.sql: per account and day, the day's total across accounts. */
+class MemPhotoReads implements PhotoReads {
+  private counts = new Map<string, number>();
+  async claim(accountId: string, day: string, perAccount: number, perDay: number) {
+    let total = 0;
+    for (const [k, n] of this.counts) if (k.startsWith(day + "|")) total += n;
+    if (total >= perDay) return "total" as const;
+    const key = day + "|" + accountId;
+    const mine = this.counts.get(key) ?? 0;
+    if (mine >= perAccount) return "account" as const;
+    this.counts.set(key, mine + 1);
+    return "ok" as const;
+  }
+  async forgetAccount(accountId: string): Promise<void> {
+    for (const k of [...this.counts.keys()]) if (k.endsWith("|" + accountId)) this.counts.delete(k);
+  }
+}
+
+/** The stored files of a case's documents; removed first, and a failure throws before any row goes. */
+async function removeFilesFor(docs: Collection<Document>, files: Files, caseId: string): Promise<void> {
+  const paths = (await docs.list({ caseId })).flatMap((d) => (d.storagePath ? [d.storagePath] : []));
+  if (paths.length) await files.remove(paths);
+}
+
 export class MemoryStore implements Store {
   cases = new MemCollection<Case>((c) => c.id);
   documents = new MemCollection<Document>((d) => d.id);
@@ -167,6 +211,8 @@ export class MemoryStore implements Store {
   };
 
   purchases: Purchases = new MemPurchases();
+  files = new MemFiles();
+  photoReads: PhotoReads = new MemPhotoReads();
 
   private metaMap = new Map<string, string>();
   meta = {
@@ -202,6 +248,7 @@ export class MemoryStore implements Store {
   async deleteCaseData(caseId: string, now: string = new Date().toISOString()): Promise<Case | null> {
     const c = await this.cases.get(caseId);
     if (!c) return null;
+    await removeFilesFor(this.documents, this.files, caseId);
     const sameCase = (x: { caseId: string }) => x.caseId === caseId;
     await Promise.all([this.documents, this.findings, this.actions, this.consents, this.responses].map((col) => col.remove(sameCase)));
     const tombstone: Case = {
@@ -215,6 +262,7 @@ export class MemoryStore implements Store {
 
   async purgeCase(caseId: string, ownerId: string): Promise<void> {
     if ((await this.cases.get(caseId))?.ownerId !== ownerId) return;
+    await removeFilesFor(this.documents, this.files, caseId);
     const sameCase = (x: { caseId: string }) => x.caseId === caseId;
     await Promise.all([this.documents, this.findings, this.actions, this.consents, this.responses, this.resolutions].map((col) => col.remove(sameCase)));
     this.auditLogs.delete(caseId);
