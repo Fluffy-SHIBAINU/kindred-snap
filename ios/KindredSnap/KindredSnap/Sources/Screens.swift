@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 // The caregiver screens, one per page under src/app/(caregiver). Wording is the web's, word for word. The bill flow's
@@ -348,16 +349,45 @@ struct PickerContent: View {
     @State private var pendingCcn: String?
     @State private var message: String?
     @FocusState private var searchFocused: Bool
+    // the bill photo steps (BILL_PHOTO): the JPEG is kept in memory only, until the confirmed start or "Use the list instead"
+    enum PhotoStep { case list, consent, reading, confirm }
+    @State private var photoStep = PhotoStep.list
+    @State private var photo: (jpeg: Data, read: PhotoRead)?
+    @State private var chosen: Hospital?
+    @State private var amount = ""
+    @State private var date = ""
+    @State private var photoLine: String?
+    @State private var consentLine: String?
+    @State private var camera = false
+    @State private var photoPending = false
+    @State private var photoRefused = false
 
     var body: some View {
         Group {
             if let r = refusal, let answer = r.refused.answer, let lines = try? FastScanLines.lines(answer, hospital: r.refused.hospitalName, blanks: .empty) {
                 refused(lines, key: answer.key, ccn: r.ccn)
+            } else if photoStep == .consent {
+                PhotoConsentView(line: consentLine, takePhoto: takePhoto, chosen: readImage, useList: listOnly)
+            } else if photoStep == .reading {
+                PhotoReadingView()
+            } else if photoStep == .confirm, let h = chosen, photo != nil {
+                PhotoConfirmView(hospital: h, amount: $amount, date: $date, line: photoLine, pending: photoPending, submit: confirm) {
+                    photoLine = nil
+                    photoStep = .list
+                    if text.isEmpty { text = photo?.read.query.isEmpty == false ? photo!.read.query : h.name }
+                }
             } else {
                 list
             }
         }
         .onAppear { if shown == nil { shown = first; text = first.query } }
+        .fullScreenCover(isPresented: $camera) {
+            CameraPicker { image in
+                camera = false
+                if let image { readImage(image) }
+            }
+            .ignoresSafeArea()
+        }
     }
 
     private var results: PickerScreen { shown ?? first }
@@ -368,6 +398,8 @@ struct PickerContent: View {
                 FlowRow(step: 1)
                 Text(FastScanText.pickerTitle).h1().padding(.vertical, 4)
                 if fromBill { Text(FastScanText.pickerFromBill).snapFont(.body, .lg) }
+                if let p = photo { Text(p.read.query.isEmpty ? PhotoText.pickPlain : PhotoText.pickPrinted).snapFont(.body, .lg) }
+                if let photoLine { Text(photoLine).snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.ink).modifier(HapticOnAppear(.error)) }
                 search
                 let searched = !text.trimmingCharacters(in: .whitespaces).isEmpty && text == results.query
                 VStack(spacing: 8) {
@@ -375,7 +407,7 @@ struct PickerContent: View {
                         Text(FastScanText.pickerNoMatch).snapFont().frame(maxWidth: .infinity, alignment: .leading).transition(Motion.appear(reduce: reduce))
                     }
                     ForEach(Array(results.hospitals.enumerated()), id: \.element.id) { i, h in
-                        Button { pick(h.ccn) } label: {
+                        Button { photo == nil ? pick(h.ccn) : choose(h) } label: {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(h.name).snapFont(.body, .md, weight: 500)
@@ -393,6 +425,17 @@ struct PickerContent: View {
                 .animation(Motion.animation(Motion.settle, reduce: reduce, fade: true), value: results)
                 status(message)
                 TalkToPerson()
+            }
+        } bar: {
+            if app.billPhoto || photo != nil {
+                ActionBar {
+                    if photo == nil {
+                        Text(PhotoText.offer).snapFont(.body, .md).multilineTextAlignment(.center)
+                        Button(PhotoText.offerButton) { photoLine = nil; consentLine = nil; photoStep = .consent }.buttonStyle(.secondary)
+                    } else {
+                        Button(PhotoText.useList) { listOnly() }.buttonStyle(.textAction)
+                    }
+                }
             }
         }
         .task(id: text) { await search(text) }
@@ -427,7 +470,7 @@ struct PickerContent: View {
         } bar: {
             ActionBar {
                 if key == "unreachable" {
-                    Button { pick(ccn) } label: { Busy(label: FastScanText.tryAgain, pending: pendingCcn == nil ? nil : FastScanText.tryAgain) }
+                    Button { if photoRefused { refusal = nil; photoRefused = false; confirm() } else { pick(ccn) } } label: { Busy(label: FastScanText.tryAgain, pending: pendingCcn == nil ? nil : FastScanText.tryAgain) }
                         .buttonStyle(.primary).disabled(pendingCcn != nil)
                     Button(FastScanText.pickAnother) { another() }.buttonStyle(.textAction)
                 } else {
@@ -441,7 +484,111 @@ struct PickerContent: View {
     private func another() {
         withAnimation(Motion.animation(Motion.settle, reduce: reduce, fade: true)) { refusal = nil }
         message = nil
+        photoRefused = false
+        if photo != nil { photoStep = .list }
         searchFocused = true
+    }
+
+    // MARK: Bill photo
+
+    /// Back to the list alone: the photo and what was read are dropped (nothing of them was stored).
+    private func listOnly() {
+        photo = nil
+        chosen = nil
+        photoStep = .list
+    }
+
+    private func choose(_ h: Hospital) {
+        chosen = h
+        photoLine = nil
+        photoStep = .confirm
+    }
+
+    /// "Take a photo": the camera when allowed, the question first when not asked yet, else the way to Settings.
+    private func takePhoto() {
+        switch CameraGate.current {
+        case .open: camera = true
+        case .ask:
+            Task {
+                if await AVCaptureDevice.requestAccess(for: .video) { camera = true } else { consentLine = PhotoText.cameraDenied }
+            }
+        case .denied: consentLine = PhotoText.cameraDenied
+        case .none: break
+        }
+    }
+
+    /// The photo taken or chosen after consent: made ready on the phone, then read. A refusal leaves the list with its line.
+    private func readImage(_ image: UIImage?) {
+        guard let image, let jpeg = PhotoPrep.jpeg(image) else {
+            listOnly()
+            photoLine = PhotoText.error("open")
+            return
+        }
+        photoLine = nil
+        photoStep = .reading
+        Task {
+            do {
+                switch try await app.api.readPhoto(jpeg) {
+                case .read(let r):
+                    photo = (jpeg, r)
+                    amount = r.amount
+                    date = r.statementDate ?? ""
+                    switch PhotoFlow.after(r) {
+                    case .confirm(let h): choose(h)
+                    case .pick(let q):
+                        chosen = nil
+                        photoStep = .list
+                        text = q
+                    }
+                case .refused(let code):
+                    listOnly()
+                    photoLine = PhotoText.error(code)
+                }
+            } catch {
+                listOnly()
+                photoFailed(error)
+            }
+        }
+    }
+
+    /// "Continue" on the check: the photo again with the confirmed values; the server starts the case and keeps the photo.
+    private func confirm() {
+        guard let p = photo, let h = chosen, !photoPending else { return }
+        photoPending = true
+        photoLine = nil
+        let from = app.path.last
+        Task {
+            defer { photoPending = false }
+            do {
+                let r = try await app.api.startFromPhoto(ccn: h.ccn, jpeg: p.jpeg, amount: amount.trimmingCharacters(in: .whitespaces), statementDate: date.trimmingCharacters(in: .whitespaces))
+                guard app.path.last == from else { return }
+                switch r {
+                case .next(let next): app.open(next)
+                case .refused(let refused):
+                    guard let a = refused.answer, (try? FastScanLines.lines(a, hospital: refused.hospitalName, blanks: .empty)) != nil else { photoLine = Copy.failed; return }
+                    photoRefused = true
+                    withAnimation(Motion.animation(Motion.reveal, reduce: reduce, fade: true)) { refusal = (refused, h.ccn) }
+                case .error(let code): photoLine = PhotoText.error(code)
+                }
+            } catch {
+                photoFailed(error)
+            }
+        }
+    }
+
+    /// A photo call that threw: the switch went off (404, the list alone stays), the session ended, or a plain failure.
+    private func photoFailed(_ error: Error) {
+        switch error as? APIError {
+        case .notFound:
+            app.billPhoto = false
+            listOnly()
+            photoLine = PhotoText.error("failed")
+        case .unauthenticated:
+            app.noteSignedOut()
+            Task { await app.signIn() }
+        case .offline: photoLine = Copy.offline
+        default: photoLine = PhotoText.error("failed")
+        }
     }
 
     /// The list for what is typed, 250 ms after the last key. A failed search keeps the list it had and says why.

@@ -23,6 +23,7 @@ struct HomeView: View {
             let home = try await app.api.home()
             app.signedIn = home.signedIn
             app.fastScan = home.fastScan
+            app.billPhoto = home.billPhoto ?? false
             state = .loaded(home)
         } catch let e as APIError {
             state = .failed(e)

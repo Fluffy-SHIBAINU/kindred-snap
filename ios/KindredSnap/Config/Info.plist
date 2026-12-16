@@ -43,9 +43,9 @@
 	</dict>
 #endif
 	<key>NSCameraUsageDescription</key>
-	<string>Kindred Snap uses the camera to photograph a hospital bill or a Medicare notice.</string>
+	<string>Kindred Snap uses the camera only when you ask, to take a photo of a hospital bill so it can be read.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Kindred Snap reads the photo of a bill or notice you choose.</string>
+	<string>Kindred Snap reads only the photo of a bill you choose.</string>
 	<key>SnapBaseURL</key>
 	<string>$(SNAP_BASE_URL)</string>
 	<key>UILaunchScreen</key>

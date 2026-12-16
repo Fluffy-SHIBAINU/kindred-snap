@@ -41,11 +41,12 @@ enum PurchaseRecord: Equatable {
     case refused(status: Int, code: String?)
 }
 
-/// One upload: the file's bytes, its name and its media type.
+/// One upload: the file's bytes, its name and its media type, sent as the form field `field`.
 struct Upload: Equatable {
     let data: Data
     let filename: String
     let mimeType: String
+    var field = "document"
 }
 
 /// The app's side of /api/v1. The session travels as the same cookie a browser sends (kindred_session); URLSession's
@@ -139,12 +140,29 @@ final class APIClient {
         return try Self.purchaseRecord(data, status: status)
     }
 
-    private func sendForm(_ path: String, fields: [(String, String)]) async throws -> (Data, Int) {
+    // MARK: Bill photo (BILL_PHOTO; each answers 404 while the server's switch is off)
+
+    /// POST /api/v1/scan/photo (photo, consent): the four values read, the server's hospital match and the list's search,
+    /// or the refusal's code. Asked only after the person agreed on this device.
+    func readPhoto(_ jpeg: Data) async throws -> PhotoReadResult {
+        let (data, status) = try await sendForm("/api/v1/scan/photo", fields: [("consent", "yes")], upload: PhotoPrep.upload(jpeg))
+        return try Self.photoRead(data, status: status)
+    }
+
+    /// POST /api/v1/scan with the photo and the values the person confirmed: the same start as a pick, which keeps the
+    /// photo with the new case. Answers the questions' path, 6f, or a refusal's code (nothing stored).
+    func startFromPhoto(ccn: String, jpeg: Data, amount: String, statementDate: String) async throws -> PhotoStart {
+        let fields = [("ccn", ccn), ("consent", "yes"), ("amount", amount), ("statementDate", statementDate)]
+        let (data, status) = try await sendForm("/api/v1/scan", fields: fields, upload: PhotoPrep.upload(jpeg))
+        return try Self.photoStart(data, status: status)
+    }
+
+    private func sendForm(_ path: String, fields: [(String, String)], upload: Upload? = nil) async throws -> (Data, Int) {
         let boundary = "snap-\(UUID().uuidString)"
         var request = URLRequest(url: url(path))
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Self.multipart(fields: fields, upload: nil, boundary: boundary)
+        request.httpBody = Self.multipart(fields: fields, upload: upload, boundary: boundary)
         return try await send(request)
     }
 
@@ -273,6 +291,25 @@ final class APIClient {
         return .refused(status: status, code: errorCode(data))
     }
 
+    /// A photo read's answer: 2xx the read; 401 and 404 (the switch went off) throw; anything else is its code.
+    static func photoRead(_ data: Data, status: Int) throws -> PhotoReadResult {
+        if status == 401 { throw APIError.unauthenticated }
+        if status == 404 { throw APIError.notFound }
+        if (200..<300).contains(status), let r = try? decoder.decode(PhotoRead.self, from: data) { return .read(r) }
+        return .refused(errorCode(data) ?? "failed")
+    }
+
+    /// A photo start's answer: `{next}`, 6f, or a refusal's code; 401 and 404 throw.
+    static func photoStart(_ data: Data, status: Int) throws -> PhotoStart {
+        if status == 401 { throw APIError.unauthenticated }
+        if status == 404 { throw APIError.notFound }
+        if (200..<300).contains(status) {
+            if let n = try? decoder.decode(NextBody.self, from: data) { return .next(n.next) }
+            if let r = try? decoder.decode(PickerRefusal.self, from: data) { return .refused(r) }
+        }
+        return .error(errorCode(data) ?? "failed")
+    }
+
     private struct Ok: Decodable, Equatable {}
     private struct NextBody: Decodable { let next: String }
     private struct ScreenTag: Decodable { let screen: String }
@@ -314,7 +351,7 @@ final class APIClient {
         }
         if let upload {
             line("--\(boundary)")
-            line("Content-Disposition: form-data; name=\"document\"; filename=\"\(upload.filename.replacingOccurrences(of: "\"", with: ""))\"")
+            line("Content-Disposition: form-data; name=\"\(upload.field)\"; filename=\"\(upload.filename.replacingOccurrences(of: "\"", with: ""))\"")
             line("Content-Type: \(upload.mimeType)")
             line("")
             body.append(upload.data)

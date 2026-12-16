@@ -3,6 +3,7 @@ import { selectHeaderReader, type BillHeader, type BillHeaderReader } from "@/li
 import type { Store } from "@/lib/adapters/store/types";
 import { hospitals, type Hospital } from "@/lib/hospitals";
 import type { Document } from "@/lib/types";
+import { fastScanE2e } from "./fastScanE2e";
 
 /**
  * A photo of a real bill as a way into Fast Scan (BILL_PHOTO): the person agrees, the photo is read for four values, our
@@ -145,7 +146,7 @@ export async function readPhoto(store: Store, accountId: string, bytes: Uint8Arr
     note(refused);
     return { ok: false, error: refused };
   }
-  const reader = deps.reader !== undefined ? deps.reader : (globalThis.__snapPhotoReader ?? selectHeaderReader(deps.env ?? process.env));
+  const reader = deps.reader !== undefined ? deps.reader : (globalThis.__snapPhotoReader ?? fastScanE2e()?.photoReader ?? selectHeaderReader(deps.env ?? process.env));
   if (!reader) {
     note("no_reader");
     return { ok: false, error: "failed" };
