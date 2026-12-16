@@ -16,11 +16,11 @@ export function hospitals(): Hospital[] {
 export const hospitalByCcn = (ccn: string): Hospital | null => hospitals().find((h) => h.ccn === ccn) ?? null;
 
 /** The picker's search: every word must appear in the name or the city, case ignored. At most `limit` matches, in file order. */
-export function searchHospitals(query: string, limit = 20): Hospital[] {
+export function searchHospitals(query: string, limit = 20, list: Hospital[] = hospitals()): Hospital[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const out: Hospital[] = [];
-  for (const h of hospitals()) {
+  for (const h of list) {
     const text = `${h.name} ${h.city}`.toLowerCase();
     if (words.every((w) => text.includes(w)) && out.push(h) >= limit) break;
   }

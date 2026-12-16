@@ -12,10 +12,10 @@ enum PhotoText {
     static let offer = "Or read the hospital and amount from a photo of the bill."
     static let offerButton = "Use a photo of the bill"
     static let consentTitle = "Before We Read Your Photo"
-    static let consentRead = "To read the photo, Kindred Snap sends it to Google's AI service, Gemini. It reads four things: the hospital's name, its address or state, the amount owed, and the statement date. You check each one before anything else happens."
-    static let consentKeep = "If you start a scan with it, the photo is kept in your account, where only you can see it, until you delete your account. Google keeps it for a limited time to prevent misuse and does not use it to improve its products."
-    static let takePhoto = "Take a photo"
-    static let choosePhoto = "Choose from photos"
+    static let consentRead = "Google's AI service, Gemini, reads the photo: the hospital's name and address, the amount owed, and the statement date. You check each one next."
+    static let consentKeep = "If you start a scan, we keep the photo in your account until you delete your account. Google keeps it for a limited time to prevent misuse, not to improve its products."
+    static let takePhoto = "Agree and take a photo"
+    static let choosePhoto = "Agree and choose a photo"
     static let useList = "Use the list instead"
     static let reading = "Reading the bill"
     static let confirmTitle = "Check What We Read"
@@ -25,7 +25,7 @@ enum PhotoText {
     static let dateLabel = "Statement date"
     static let confirmButton = "Continue"
     static let otherHospital = "Choose a different hospital"
-    static let pickPrinted = "Choose the hospital that sent this bill. We filled in the name printed on it."
+    static let pickPrinted = "Choose the hospital that sent this bill. We searched for the name printed on it."
     static let pickPlain = "Choose the hospital that sent this bill."
     static let cameraDenied = "Kindred Snap can't use the camera. You can allow it in Settings, choose a photo instead, or choose the hospital from the list."
     static let openSettings = "Open Settings"
@@ -172,8 +172,8 @@ struct PhotoConsentView: View {
             pad {
                 FlowRow(step: 1)
                 Text(PhotoText.consentTitle).h1().padding(.vertical, 4)
-                Text(PhotoText.consentRead).snapFont(.body, .lg)
-                Text(PhotoText.consentKeep).snapFont(.body, .lg)
+                Text(PhotoText.consentRead).snapFont(.body, .md)
+                Text(PhotoText.consentKeep).snapFont(.body, .md)
                 if let line {
                     Text(line).snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.ink).modifier(HapticOnAppear(.error))
                     if line == PhotoText.cameraDenied {
@@ -207,7 +207,10 @@ struct PhotoConsentView: View {
     }
 }
 
+/// The read in progress (up to 30 s): the list is one tap away; the read already sent still counts.
 struct PhotoReadingView: View {
+    let useList: () -> Void
+
     var body: some View {
         Shell {
             pad {
@@ -218,6 +221,10 @@ struct PhotoReadingView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.updatesFrequently)
+            }
+        } bar: {
+            ActionBar {
+                Button(PhotoText.useList, action: useList).buttonStyle(.textAction)
             }
         }
     }

@@ -6,6 +6,9 @@ import { pickerScreen } from "@/lib/server/screens";
 /** Reads the session per request; nothing here can be prerendered. */
 export const instant = false;
 
+/** Its actions read a bill photo (Gemini, up to 30 s) and start a scan. */
+export const maxDuration = 60;
+
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**

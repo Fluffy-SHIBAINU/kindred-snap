@@ -38,8 +38,9 @@ export function PhotoConsent({ onFile, onList }: { onFile: (f: File) => void; on
       <div data-enter className="flex flex-col gap-4 px-6 pb-4">
         <FlowRow step={1} />
         <Heading>{PHOTO_TEXT.consentTitle}</Heading>
-        <p className="text-lg">{PHOTO_TEXT.consentRead}</p>
-        <p className="text-lg">{PHOTO_TEXT.consentKeep}</p>
+        {/* body size, so both paragraphs show above the button bar on a 390x844 phone */}
+        <p>{PHOTO_TEXT.consentRead}</p>
+        <p>{PHOTO_TEXT.consentKeep}</p>
       </div>
       <ActionBar>
         {/* no `capture`: a phone offers the camera and the photo library; one photo, no PDF */}
@@ -56,15 +57,24 @@ export function PhotoConsent({ onFile, onList }: { onFile: (f: File) => void; on
   );
 }
 
-export function PhotoReading() {
+/** The read in progress (up to 30 s): the list is one tap away; the read already sent still counts. */
+export function PhotoReading({ onList }: { onList: () => void }) {
   return (
-    <div data-enter className="flex flex-col gap-4 px-6 pb-4">
-      <FlowRow step={1} />
-      <p role="status" className="status-in flex items-center gap-3 text-lg">
-        <SpinnerIcon />
-        {PHOTO_TEXT.reading}
-      </p>
-    </div>
+    <>
+      <div data-enter className="flex flex-col gap-4 px-6 pb-4">
+        <FlowRow step={1} />
+        <p role="status" className="status-in flex items-center gap-3 text-lg">
+          <SpinnerIcon />
+          {PHOTO_TEXT.reading}
+        </p>
+      </div>
+      <ActionBar>
+        <button type="button" className={TEXT_CLASS} onClick={onList}>
+          {PHOTO_TEXT.useList}
+        </button>
+        <TalkToPerson />
+      </ActionBar>
+    </>
   );
 }
 

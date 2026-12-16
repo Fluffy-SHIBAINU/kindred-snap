@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { selectHeaderReader, type BillHeader, type BillHeaderReader } from "@/lib/adapters/extract";
 import type { Store } from "@/lib/adapters/store/types";
-import { hospitals, type Hospital } from "@/lib/hospitals";
+import { hospitals, searchHospitals, type Hospital } from "@/lib/hospitals";
 import type { Document } from "@/lib/types";
 import { fastScanE2e } from "./fastScanE2e";
 
@@ -122,7 +122,7 @@ export type PhotoRead = {
   amount: string;
   statementDate: string | null;
   match: Hospital | null;
-  /** The picker's search when there is no single match: the printed name, or empty. */
+  /** The picker's search when there is no single match (printedQuery): the printed name's leading words, or empty. */
   query: string;
 };
 
@@ -180,14 +180,29 @@ function shape(h: BillHeader, list?: Hospital[]): PhotoRead {
     amount: dollars(h.amountOwedCents),
     statementDate: h.statementDate,
     match,
-    query: match ? "" : (h.hospitalName ?? "").slice(0, 100),
+    query: match ? "" : printedQuery(h.hospitalName, list),
   };
 }
 
 /**
- * Stores the confirmed photo with the case startScan just made: the file in the private bucket, then its `documents`
- * row (kind bill, no file name, the confirmed statement date as its one field), then the audit row (event, document id,
- * outcome). Any failure removes what was written, the case included, and throws: a start that fails leaves no photo.
+ * The search the list opens with when no single hospital matches: the longest run of whole leading words of the printed
+ * name that the list's own search finds at least one hospital for ("Riverbend Community Hosp. East Campus" opens as
+ * "Riverbend Community"), or empty when not even the first word finds one. It only fills the search; the person chooses.
+ */
+export function printedQuery(name: string | null, list: Hospital[] = hospitals()): string {
+  const words = (name ?? "").slice(0, 100).split(/\s+/).filter(Boolean);
+  for (let n = words.length; n > 0; n--) {
+    const q = words.slice(0, n).join(" ");
+    if (searchHospitals(q, 1, list).length) return q;
+  }
+  return "";
+}
+
+/**
+ * Stores the confirmed photo with the case startScan just made: its `documents` row first (kind bill, no file name, the
+ * confirmed statement date as its one field), then the file in the private bucket, then the audit row (event, document
+ * id, outcome). The row comes first so a file never exists without a row naming it: the case's purge and account
+ * deletion always find it. Any failure purges the case (its rows and any file they name) and throws.
  */
 export async function keepPhoto(store: Store, caseId: string, ownerId: string, bytes: Uint8Array, confirmed: { balanceCents: number | null; statementDate: string | null }, at: string): Promise<void> {
   const id = randomUUID();
@@ -196,7 +211,6 @@ export async function keepPhoto(store: Store, caseId: string, ownerId: string, b
     const c = await store.cases.get(caseId);
     if (!c) throw new Error("bill photo: the new case is missing");
     if (confirmed.balanceCents != null) await store.cases.put({ ...c, balanceCents: confirmed.balanceCents, updatedAt: at });
-    await store.files.put(path, bytes, "image/jpeg");
     const doc: Document = {
       id, caseId, kind: "bill", fileName: "", pages: 1, status: "pending", uploadedAt: at, storagePath: path,
       fields: confirmed.statementDate
@@ -204,10 +218,10 @@ export async function keepPhoto(store: Store, caseId: string, ownerId: string, b
         : [],
     };
     await store.documents.put(doc);
+    await store.files.put(path, bytes, "image/jpeg");
     await store.appendAudit(caseId, { at, actor: ownerId, role: "helper", action: "document.uploaded", details: { documentId: id, outcome: "stored" } });
   } catch (e) {
-    // the file first (the case's purge finds no row naming it yet), then the case with any row
-    await store.files.remove([path]).catch(() => undefined);
+    // the purge removes the case, its row and the file the row names
     await store.purgeCase(caseId, ownerId).catch(() => undefined);
     console.error("bill photo: not stored; the new case was removed");
     throw e;

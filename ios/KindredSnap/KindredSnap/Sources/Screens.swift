@@ -361,6 +361,8 @@ struct PickerContent: View {
     @State private var camera = false
     @State private var photoPending = false
     @State private var photoRefused = false
+    // which read is current: leaving for the list makes an answer still on its way stale
+    @State private var readTurn = 0
 
     var body: some View {
         Group {
@@ -369,7 +371,7 @@ struct PickerContent: View {
             } else if photoStep == .consent {
                 PhotoConsentView(line: consentLine, takePhoto: takePhoto, chosen: readImage, useList: listOnly)
             } else if photoStep == .reading {
-                PhotoReadingView()
+                PhotoReadingView(useList: listOnly)
             } else if photoStep == .confirm, let h = chosen, photo != nil {
                 PhotoConfirmView(hospital: h, amount: $amount, date: $date, line: photoLine, pending: photoPending, submit: confirm) {
                     photoLine = nil
@@ -493,6 +495,7 @@ struct PickerContent: View {
 
     /// Back to the list alone: the photo and what was read are dropped (nothing of them was stored).
     private func listOnly() {
+        readTurn += 1
         photo = nil
         chosen = nil
         photoStep = .list
@@ -526,9 +529,14 @@ struct PickerContent: View {
         }
         photoLine = nil
         photoStep = .reading
+        readTurn += 1
+        let turn = readTurn
         Task {
             do {
-                switch try await app.api.readPhoto(jpeg) {
+                let answer = try await app.api.readPhoto(jpeg)
+                // the person went back to the list while it read: the late answer changes nothing
+                guard turn == readTurn else { return }
+                switch answer {
                 case .read(let r):
                     photo = (jpeg, r)
                     amount = r.amount
@@ -545,6 +553,7 @@ struct PickerContent: View {
                     photoLine = PhotoText.error(code)
                 }
             } catch {
+                guard turn == readTurn else { return }
                 listOnly()
                 photoFailed(error)
             }

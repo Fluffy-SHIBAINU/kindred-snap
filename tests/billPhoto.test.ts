@@ -13,7 +13,7 @@ import { DEFAULT_GEMINI_MODEL } from "@/lib/adapters/extract/gemini";
 import { MemoryStore, type Store } from "@/lib/adapters/store";
 import { FakeWaive, syntheticSheet } from "@/lib/adapters/waive";
 import { deleteCase } from "@/lib/caseFlow";
-import { checkPhoto, keepPhoto, matchHospital, MAX_PHOTO_BYTES, readPhoto } from "@/lib/server/billPhoto";
+import { checkPhoto, keepPhoto, matchHospital, MAX_PHOTO_BYTES, printedQuery, readPhoto } from "@/lib/server/billPhoto";
 import { deleteAccount } from "@/lib/server/deleteAccount";
 import { billPhotoOn } from "@/lib/server/flags";
 
@@ -255,11 +255,13 @@ describe("reading a photo (POST /api/v1/scan/photo)", () => {
     expect(store.files.paths()).toEqual([]);
     expect(await store.cases.list()).toEqual([]);
   });
-  it("no match or more than one: no hospital, and the picker's search is the printed name", async () => {
+  it("no match or more than one: no hospital, and the picker's search is the printed name as far as the list finds it", async () => {
     reader.answer = { status: "ok", read: { ...READ, hospitalName: "Twin Synthetic Hospital", hospitalState: null } };
     expect((await bodyOf(await read())).body).toMatchObject({ match: null, query: "Twin Synthetic Hospital" });
     reader.answer = { status: "ok", read: { ...READ, hospitalName: "Nowhere General Hospital" } };
-    expect((await bodyOf(await read())).body).toMatchObject({ match: null, query: "Nowhere General Hospital" });
+    expect((await bodyOf(await read())).body).toMatchObject({ match: null, query: "" });
+    reader.answer = { status: "ok", read: { ...READ, hospitalName: "Synthetic Test Hosp. East Campus" } };
+    expect((await bodyOf(await read())).body).toMatchObject({ match: null, query: "Synthetic Test" });
     reader.answer = { status: "ok", read: { ...READ, hospitalName: null, amountOwedCents: null } };
     expect((await bodyOf(await read())).body).toMatchObject({ match: null, query: "", hospitalName: null, amount: "" });
   });
@@ -441,11 +443,36 @@ describe("the stored photo: its owner only, and gone with the case or the accoun
     expect(store.files.paths()).toEqual([]);
     expect(await store.accounts.get(OWNER)).toBeNull();
   });
-  it("keepPhoto on its own: a file that cannot be stored leaves no case", async () => {
+  it("keepPhoto on its own: the row is saved before the file, and a file that cannot be stored leaves no case and no row", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const id = String((await bodyOf(await scanPost(post("/api/v1/scan", plainPick())))).body.next).split("/")[2]!;
-    vi.spyOn(store.files, "put").mockRejectedValueOnce(new Error("storage down"));
+    let rowsAtPut = -1;
+    vi.spyOn(store.files, "put").mockImplementationOnce(async () => {
+      rowsAtPut = (await store.documentsFor(id)).length;
+      throw new Error("storage down");
+    });
     await expect(keepPhoto(store, id, OWNER, CLEAN, { balanceCents: 1, statementDate: null }, new Date().toISOString())).rejects.toThrow("storage down");
+    expect(rowsAtPut).toBe(1);
     expect(await store.cases.get(id)).toBeNull();
+    expect(await store.documentsFor(id)).toEqual([]);
+    expect(store.files.paths()).toEqual([]);
   });
+});
+
+/**
+ * The list's search after a read with no single match: one table for the rule, which runs on the server for both the web
+ * and the iPhone app (both open the list with PhotoRead.query). Against FICTIONAL, with the list's own search.
+ */
+describe("printedQuery: the longest run of leading words the list's search finds", () => {
+  const cases: [string | null, string][] = [
+    ["Twin Synthetic Hospital", "Twin Synthetic Hospital"],
+    ["Synthetic Test Hosp. East Campus", "Synthetic Test"],
+    ["  Synthetic   Test Hospital Annex ", "Synthetic Test Hospital"],
+    ["Testville Medical Center", "Testville"],
+    ["Twin", "Twin"],
+    ["Nowhere General Hospital", ""],
+    ["", ""],
+    [null, ""],
+  ];
+  it.each(cases)("%j opens the list as %j", (name, want) => expect(printedQuery(name, FICTIONAL)).toBe(want));
 });

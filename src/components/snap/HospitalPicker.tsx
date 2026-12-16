@@ -62,6 +62,8 @@ export function HospitalPicker({ query, hospitals, fromBill, billPhoto = false }
   const shown = photoRefusal ?? (refusal && refusal !== dismissed ? refusal : null);
   const heading = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  // which read is current: leaving for the list makes an answer still on its way stale
+  const readTurn = useRef(0);
 
   useEffect(() => {
     if (shown) heading.current?.focus();
@@ -87,6 +89,7 @@ export function HospitalPicker({ query, hospitals, fromBill, billPhoto = false }
 
   /** Back to the list alone: the photo and what was read are dropped (nothing of them was stored). */
   const listOnly = () => {
+    readTurn.current++;
     setPhoto(null);
     setChosen(null);
     setStep("list");
@@ -96,7 +99,9 @@ export function HospitalPicker({ query, hospitals, fromBill, billPhoto = false }
   const readFile = async (file: File) => {
     setPhotoLine(null);
     setStep("reading");
+    const turn = ++readTurn.current;
     const blob = await shrinkPhoto(file);
+    if (turn !== readTurn.current) return;
     if (!blob) {
       setPhotoLine(PHOTO_ERRORS.open!);
       listOnly();
@@ -111,6 +116,8 @@ export function HospitalPicker({ query, hospitals, fromBill, billPhoto = false }
     } catch {
       r = { error: "failed" };
     }
+    // the person went back to the list while it read: the late answer changes nothing
+    if (turn !== readTurn.current) return;
     if ("error" in r) {
       setPhotoLine(PHOTO_ERRORS[r.error] ?? PHOTO_ERRORS.failed!);
       listOnly();
@@ -154,7 +161,7 @@ export function HospitalPicker({ query, hospitals, fromBill, billPhoto = false }
   };
 
   if (!shown && step === "consent") return <PhotoConsent onFile={readFile} onList={listOnly} />;
-  if (!shown && step === "reading") return <PhotoReading />;
+  if (!shown && step === "reading") return <PhotoReading onList={listOnly} />;
   if (!shown && step === "confirm" && photo && chosen)
     return (
       <PhotoConfirm
