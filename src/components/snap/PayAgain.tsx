@@ -18,6 +18,7 @@ export function PayAgain({ kind, caseId, fallback, notOpened, children = PAY_LIN
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     // 4b after 5b's "Try again" could not open the page: the lines once (read and removed, so never on a reload)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage exists only after hydration; the note is read once and removed
     if (notOpened === "show" && takeNotOpened(window.sessionStorage, caseId, Date.now())) setFailed(true);
   }, [notOpened, caseId]);
   async function go() {
