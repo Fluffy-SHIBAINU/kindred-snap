@@ -111,40 +111,6 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(Route.parse("/case/c9"), .caseScreen(id: "c9", name: "case", query: ""))
     }
 
-    /// The hand-back (`kindredsnap://paid`, or the app active again while a payment page is open) reads the case's pay
-    /// screen from the server. The address grants nothing: with no payment open it only reads the screens again.
-    func testTheHandBackReadsThePayScreenAndGrantsNothing() {
-        XCTAssertEqual(Route.parse("kindredsnap://paid"), .home, "the address names no screen and no case")
-        let app = AppModel()
-        app.signedIn = true
-        app.fastScan = true
-        let generation = app.generation
-        app.paymentReturned()
-        XCTAssertEqual(app.path, [], "a cold start from the address: nothing opens")
-        XCTAssertEqual(app.generation, generation + 1)
-        let pay = Route.caseScreen(id: "c9", name: "pay", query: "")
-        app.path = [picker, questions, ready]
-        app.payingCase = "c9"
-        app.paymentReturned()
-        XCTAssertEqual(app.path, [picker, questions, pay], "4b is replaced by the pay screen, as the web's return replaces it")
-        XCTAssertNil(app.payingCase)
-        // the second signal of the same return (the app active again) only reads the screen again
-        let before = app.generation
-        app.paymentReturned()
-        XCTAssertEqual(app.path, [picker, questions, pay])
-        XCTAssertEqual(app.generation, before + 1)
-        // a return while the pay screen already shows (5b's "Try again") reads it again, without a second screen
-        app.payingCase = "c9"
-        app.paymentReturned()
-        XCTAssertEqual(app.path, [picker, questions, pay])
-        // with the switch off, the pay screen is not opened (as the web's pages 404)
-        app.fastScan = false
-        app.path = [questions, ready]
-        app.payingCase = "c9"
-        app.paymentReturned()
-        XCTAssertEqual(app.path, [], "Home")
-    }
-
     func testTheSwitchGoingOffBetweenTwoTapsLeavesAWorkingHome() async {
         for error in [APIError.notFound] {
             let app = AppModel()

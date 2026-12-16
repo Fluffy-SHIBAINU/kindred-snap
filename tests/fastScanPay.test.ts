@@ -7,8 +7,16 @@ import { FakePayments } from "@/lib/adapters/payments";
 import { MemoryStore, seedDemo, type Store } from "@/lib/adapters/store";
 import { FakeWaive, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
 import { loadCaseFixture } from "@/lib/fixtures";
-import { GET as appReturnGet } from "@/app/(caregiver)/pay/return/app/route";
-import { APP_RETURN, payReturnScreen } from "@/lib/server/payReturn";
+import { POST as applePurchasePost } from "@/app/api/v1/apple/purchase/route";
+import { POST as appleTransactionPost } from "@/app/api/v1/apple/transaction/route";
+import { POST as appleNoticePost } from "@/app/api/v1/apple/notifications/route";
+import { APPLE_BUNDLE_ID, APPLE_FAST_SCAN_PRODUCT, APPLE_ROOT_CA_G3, AppStoreVerifier, BadAppleSignature, FakeApple, type AppleTransaction } from "@/lib/adapters/apple";
+import { recordAppleTransaction } from "@/lib/server/applePay";
+import { deleteAccount } from "@/lib/server/deleteAccount";
+import { VerificationException, VerificationStatus } from "@apple/app-store-server-library";
+import { appleMode } from "@/lib/server/paymentSwitch";
+import { payReturnScreen } from "@/lib/server/payReturn";
+import { claimScanFor, peekScan } from "@/lib/server/scanEntitlement";
 import { beforeRun, fastScanPagesOn, runScan, startScan, type ScanAnswers } from "@/lib/server/scan";
 import { payScreen, questionsScreen, readyScreen, scanScreen } from "@/lib/server/screens";
 import { proxy } from "@/proxy";
@@ -55,11 +63,12 @@ const BASE = "http://localhost:3000";
 const T0 = "2026-12-12T00:00:00.000Z";
 /** PAYMENTS_SCAN=test with fake values: FakePayments stands in for Stripe, so nothing leaves the process. */
 const PAY_TEST = { PAYMENTS_SCAN: "test", STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_fake_for_tests", STRIPE_PRICE_FAST_SCAN: "price_fake_scan" };
-const KEYS = ["FAST_SCAN", "STAFF_BYPASS", "DEMO_CONTROLS", "KINDRED_AUTH_BYPASS", "VERCEL_ENV", "PAYMENTS_CASE", "STRIPE_PRICE_CASE_REVIEW", ...Object.keys(PAY_TEST)];
+const KEYS = ["FAST_SCAN", "STAFF_BYPASS", "DEMO_CONTROLS", "KINDRED_AUTH_BYPASS", "VERCEL_ENV", "PAYMENTS_CASE", "STRIPE_PRICE_CASE_REVIEW", "PAYMENTS_CHECKOUTS_PER_HOUR", "APPLE_APP_APPLE_ID", "APPLE_SANDBOX_ON_LIVE", ...Object.keys(PAY_TEST)];
 
 let store: Store;
 let waive: FakeWaive;
 let fake: FakePayments;
+let apple: FakeApple;
 const as = (id: string | null) => {
   jar.clear();
   session.viewer = id ? { id, role: "helper" } : null;
@@ -97,6 +106,16 @@ const thrown = async (p: Promise<unknown>) => {
   }
   return "no throw";
 };
+/** The iPhone app's three Apple calls, as it makes them. */
+const appleStartRaw = (caseId: string, kind = "fast_scan") => applePurchasePost(new NextRequest(BASE + "/api/v1/apple/purchase", { method: "POST", body: form({ kind, caseId }) }));
+async function appleStart(c: Case): Promise<{ purchaseId: string; productId: string }> {
+  const r = await bodyOf(await appleStartRaw(c.id));
+  expect(r.status).toBe(200);
+  return r.body;
+}
+const appleRecord = async (jws: string) => bodyOf(await appleTransactionPost(new NextRequest(BASE + "/api/v1/apple/transaction", { method: "POST", body: form({ signedTransaction: jws }) })));
+const appleNotice = async (signedPayload: string) => bodyOf(await appleNoticePost(new NextRequest(BASE + "/api/v1/apple/notifications", { method: "POST", body: JSON.stringify({ signedPayload }) })));
+
 const scans = async (who = OWNER) => (await store.purchases.forAccount(who)).filter((p) => p.kind === "fast_scan");
 const bought = async (caseId: string) => (await scans()).filter((p) => p.source === "stripe" && p.intendedCaseId === caseId);
 
@@ -133,6 +152,8 @@ beforeEach(async () => {
   g.__snapSeeded = Promise.resolve();
   fake = new FakePayments();
   globalThis.__snapPayments = fake;
+  apple = new FakeApple();
+  globalThis.__snapApple = apple;
   cleared.list = [{ ccn: WA, version: 3 }];
   serveWaive({ [WA]: sheet() });
   as(OWNER);
@@ -140,6 +161,7 @@ beforeEach(async () => {
 afterEach(() => {
   for (const k of KEYS) delete process.env[k];
   globalThis.__snapPayments = undefined;
+  globalThis.__snapApple = undefined;
   delete (globalThis as { __snapWaive?: unknown }).__snapWaive;
   vi.restoreAllMocks();
 });
@@ -197,22 +219,15 @@ describe("the before-running form key (beforeRun)", () => {
 });
 
 describe("POST /api/v1/checkout for a Fast Scan", () => {
-  it("a case that owes a scan gets its session; the app's marker goes on both return addresses", async () => {
+  it("a case that owes a scan gets its session, with the web's return addresses; its open session is reused", async () => {
     const { c } = await secondCase();
     const web = await bodyOf(await checkout({ kind: "fast_scan", caseId: c.id }));
     expect(web.status).toBe(200);
     expect(fake.requests[0].success_url).toBe("http://localhost:3000/pay/return?session_id={CHECKOUT_SESSION_ID}");
-    expect(fake.requests[0].cancel_url).not.toContain("client=app");
-    const app = await bodyOf(await checkout({ kind: "fast_scan", caseId: c.id, client: "app" }));
-    expect(app.status).toBe(200);
-    // the web's open session is not handed to the app: it would send the person back to the wrong place
-    expect(app.body.url).not.toBe(web.body.url);
-    expect(fake.requests[1].success_url).toBe("http://localhost:3000/pay/return?session_id={CHECKOUT_SESSION_ID}&client=app");
-    expect(fake.requests[1].cancel_url).toMatch(/^http:\/\/localhost:3000\/pay\/return\?purchase=[^&]+&client=app$/);
-    // each client's open session is reused for that client
-    expect((await bodyOf(await checkout({ kind: "fast_scan", caseId: c.id, client: "app" }))).body.url).toBe(app.body.url);
-    expect((await bodyOf(await checkout({ kind: "fast_scan", caseId: c.id }))).body.url).toBe(web.body.url);
-    expect(fake.requests).toHaveLength(2);
+    expect(fake.requests[0].cancel_url).toMatch(/^http:\/\/localhost:3000\/pay\/return\?purchase=[^&]+$/);
+    // the old app marker changes nothing now: the app buys through Apple
+    expect((await bodyOf(await checkout({ kind: "fast_scan", caseId: c.id, client: "app" }))).body.url).toBe(web.body.url);
+    expect(fake.requests).toHaveLength(1);
   });
 
   it("A6: the cleared list or the sheet failing refuses before Stripe is called; nothing is written", async () => {
@@ -298,17 +313,14 @@ describe("the pay screen (5a, 5b, 5c)", () => {
     expect((await store.purchases.get(p.id))?.status).toBe("pending");
   });
 
-  it("two checkouts on one case (the web's and the app's): paying the older one still shows 5a and runs the scan", async () => {
+  it("a Stripe checkout and an Apple purchase started on one case: paying on the web shows 5a; the Apple start stays pending and unlisted", async () => {
     const { c } = await secondCase();
     const web = await startPaying(c);
-    await startPaying(c, { client: "app" });
-    const rows = await bought(c.id);
-    expect(rows).toHaveLength(2);
-    const app = rows.find((r) => r.id !== web.id)!;
+    const apple = await appleStart(c);
     fake.pay(web.stripeCheckoutSessionId!, 99);
     expect((await payScreen(c.id)).step).toBe("5a");
     expect(await store.purchases.get(web.id)).toMatchObject({ status: "paid", caseId: c.id, usedAt: expect.any(String) });
-    expect((await store.purchases.get(app.id))?.status).toBe("pending");
+    expect((await store.purchases.get(apple.purchaseId))?.status).toBe("pending");
     expect((await store.cases.get(c.id))?.state).toBe("scanned");
   });
 
@@ -374,7 +386,7 @@ describe("a case whose answer is a non-answer can pay for a new scan (PR 6c)", (
   const NEW = { household: "3", income: "30,000", state: "WA", insurance: "yes", program: "none" };
   const appScan = (id: string) => casePost(new NextRequest(BASE + `/api/v1/cases/${id}/scan`, { method: "POST", body: form(NEW) }), ctx(id, "scan"));
 
-  it("the app's new answers are kept (409 payment_needed), checkout opens, and the paid scan runs on those answers", async () => {
+  it("the app's new answers are kept (409 payment_needed), a payment is made, and the paid scan runs on those answers", async () => {
     const { a } = await deadEnd();
     expect(await beforeRun(store, a)).toBe("pay");
     // the app sends its answers with the scan call first; nothing runs, the answers stay on the case
@@ -382,8 +394,9 @@ describe("a case whose answer is a non-answer can pay for a new scan (PR 6c)", (
     const kept = (await store.cases.get(a.id))!;
     expect(kept.state).toBe("scanned");
     expect(kept.income).toMatchObject({ householdSize: 3, annualCents: 3_000_000 });
-    const p = await startPaying(kept, { client: "app" });
-    fake.pay(p.stripeCheckoutSessionId!, 99);
+    const { purchaseId } = await appleStart(kept);
+    expect((await appleRecord(apple.sign({ appAccountToken: purchaseId }))).body).toEqual({ state: "recorded", caseId: a.id });
+    const p = (await store.purchases.get(purchaseId))!;
     expect(await payScreen(a.id)).toMatchObject({ step: "5a", next: `/case/${a.id}/scan` });
     const now = (await store.cases.get(a.id))!;
     expect(now.eligibility?.scan?.answer.usesScan).toBe(true);
@@ -464,104 +477,309 @@ describe("the API (A11)", () => {
   });
 });
 
-describe("the app return (/pay/return?…&client=app, A12)", () => {
-  it("needs no sign-in: the proxy hands it to the route handler, keeping the query, and only that variant", async () => {
-    const app = await proxy(new NextRequest("https://snap.kindred-ai.dev/pay/return?session_id=cs_test_fake_1&client=app"));
-    expect(app.headers.get("location")).toBeNull();
-    expect(app.headers.get("x-middleware-rewrite")).toBe("https://snap.kindred-ai.dev/pay/return/app?session_id=cs_test_fake_1&client=app");
-    const web = await proxy(new NextRequest("https://snap.kindred-ai.dev/pay/return?session_id=cs_test_fake_1"));
-    expect(web.headers.get("location")).toContain("/sign-in");
+describe("the Safari return to the app is gone", () => {
+  it("/pay/return with the old app marker is the web's own return: sign-in is asked, nothing is rewritten", async () => {
+    const r = await proxy(new NextRequest("https://snap.kindred-ai.dev/pay/return?session_id=cs_test_fake_1&client=app"));
+    expect(r.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(r.headers.get("location")).toContain("/sign-in");
+  });
+});
+
+describe("the iPhone app's Apple purchase: starting it (POST /api/v1/apple/purchase)", () => {
+  it("a case that owes a scan gets a pending Apple row; its id is the appAccountToken; a second start answers the same row", async () => {
+    const { c } = await secondCase();
+    const first = await appleStart(c);
+    expect(first.productId).toBe(APPLE_FAST_SCAN_PRODUCT);
+    expect(first.purchaseId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await store.purchases.get(first.purchaseId)).toMatchObject({ accountId: OWNER, kind: "fast_scan", source: "apple", livemode: false, status: "pending", intendedCaseId: c.id });
+    expect((await appleStart(c)).purchaseId).toBe(first.purchaseId);
+    expect((await scans()).filter((p) => p.source === "apple")).toHaveLength(1);
   });
 
-  it("marks a paid session paid from Stripe's own record and hands back to the app; nothing of the case is read out", async () => {
-    const { c } = await secondCase();
-    const p = await startPaying(c, { client: "app" });
-    fake.pay(p.stripeCheckoutSessionId!, 99);
+  it("the web checkout's refusals: switch off, a case that owes nothing, another account's case, Case review, signed out", async () => {
+    const { first, c } = await secondCase();
+    expect(await bodyOf(await appleStartRaw(first.id))).toEqual({ status: 409, body: { error: "already_answered" } });
+    expect((await appleStartRaw(c.id, "case_review")).status).toBe(400);
+    as(OTHER);
+    expect((await appleStartRaw(c.id)).status).toBe(404);
     as(null);
-    const r = await thrown(payReturnScreen({ session_id: p.stripeCheckoutSessionId!, client: "app" }));
-    expect(r).toContain(APP_RETURN);
-    expect(r).not.toContain(c.id);
-    expect((await store.purchases.get(p.id))?.status).toBe("paid");
-    // the scan runs when the app reloads the case (the pay screen), signed in
-    expect((await store.cases.get(c.id))?.state).toBe("created");
+    expect((await appleStartRaw(c.id)).status).toBe(401);
+    as(OWNER);
+    process.env.PAYMENTS_SCAN = "off";
+    expect(await bodyOf(await appleStartRaw(c.id))).toEqual({ status: 403, body: { error: "payments_off" } });
+    expect((await scans()).filter((p) => p.source === "apple")).toHaveLength(0);
   });
 
-  it("the route handler answers a real 303 to the app (no streamed page), and marks a paid session paid", async () => {
+  it("Stripe sessions and Apple starts share the hourly limit", async () => {
+    process.env.PAYMENTS_CHECKOUTS_PER_HOUR = "1";
     const { c } = await secondCase();
-    const p = await startPaying(c, { client: "app" });
-    fake.pay(p.stripeCheckoutSessionId!, 99);
-    as(null);
-    for (const q of [`session_id=${p.stripeCheckoutSessionId}&client=app`, "session_id=cs_test_unknown&client=app", "purchase=nope&client=app", "client=app"]) {
-      const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?${q}`));
-      expect(r.status).toBe(303);
-      expect(r.headers.get("location")).toBe(APP_RETURN);
-      expect(await r.text()).toBe("");
+    await startPaying(c);
+    expect(await bodyOf(await appleStartRaw(c.id))).toEqual({ status: 429, body: { error: "too_many_checkouts" } });
+  });
+});
+
+describe("the iPhone app's Apple purchase: recording the transaction (POST /api/v1/apple/transaction)", () => {
+  it("a verified Sandbox transaction marks its row paid once, with Apple's price; the pay screen runs the scan on it", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    const jws = apple.sign({ appAccountToken: purchaseId, transactionId: "2000000777" });
+    expect(await appleRecord(jws)).toEqual({ status: 200, body: { state: "recorded", caseId: c.id } });
+    expect(await store.purchases.get(purchaseId)).toMatchObject({ status: "paid", amountCents: 99, currency: "usd", appleTransactionId: "2000000777", livemode: false, caseId: c.id });
+    expect(await payScreen(c.id)).toMatchObject({ step: "5a", amountCents: 99, next: `/case/${c.id}/scan` });
+    expect(await store.purchases.get(purchaseId)).toMatchObject({ caseId: c.id, usedAt: expect.any(String) });
+    // the same transaction sent again (a resend after a lost answer) pays once and is answered the same
+    expect(await appleRecord(jws)).toEqual({ status: 200, body: { state: "recorded", caseId: c.id } });
+    expect((await scans()).filter((p) => p.source === "apple")).toHaveLength(1);
+  });
+
+  it("a transaction already recorded for another account is refused, and so is a token that is another account's row", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    const jws = apple.sign({ appAccountToken: purchaseId });
+    as(OTHER);
+    expect(await appleRecord(jws)).toEqual({ status: 409, body: { error: "other_account" } });
+    expect((await store.purchases.get(purchaseId))?.status).toBe("pending");
+    as(OWNER);
+    expect((await appleRecord(jws)).status).toBe(200);
+    as(OTHER);
+    expect(await appleRecord(jws)).toEqual({ status: 409, body: { error: "other_account" } });
+    expect(await store.purchases.get(purchaseId)).toMatchObject({ accountId: OWNER, status: "paid" });
+  });
+
+  it("only what Apple signed counts: unsigned, another product or app, an environment the switch does not take, Xcode's", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    const bad: Array<Partial<AppleTransaction>> = [
+      { productId: "dev.kindred.snap.other" },
+      { bundleId: "dev.example.other" },
+      // PAYMENTS_SCAN=test takes Sandbox only
+      { environment: "Production" },
+      { environment: "Xcode" },
+      { transactionId: "" },
+    ];
+    expect(await appleRecord("eyJhbGciOiJub25lIn0.e30.")).toEqual({ status: 400, body: { error: "bad_transaction" } });
+    for (const t of bad) expect(await appleRecord(apple.sign({ appAccountToken: purchaseId, ...t })), JSON.stringify(t)).toEqual({ status: 400, body: { error: "bad_transaction" } });
+    expect((await store.purchases.get(purchaseId))?.status).toBe("pending");
+  });
+
+  it("the token must be a pending Apple row of this account: none, unknown or a Stripe row is refused", async () => {
+    const { c } = await secondCase();
+    const stripeRow = await startPaying(c);
+    for (const token of [null, "00000000-0000-4000-8000-000000000000", stripeRow.id]) {
+      expect(await appleRecord(apple.sign({ appAccountToken: token })), String(token)).toEqual({ status: 409, body: { error: "unknown_purchase" } });
     }
-    expect((await store.purchases.get(p.id))?.status).toBe("paid");
   });
 
-  it("the address grants nothing: unpaid, unknown, garbage or cancelled addresses all end the same way and write nothing", async () => {
+  it("a transaction Apple already revoked gives nothing; one revoked after it was recorded is refunded", async () => {
     const { c } = await secondCase();
-    const p = await startPaying(c, { client: "app" });
+    const { purchaseId } = await appleStart(c);
+    expect(await appleRecord(apple.sign({ appAccountToken: purchaseId, revoked: true, transactionId: "2000000801" }))).toEqual({ status: 200, body: { state: "revoked", caseId: c.id } });
+    expect((await store.purchases.get(purchaseId))?.status).toBe("pending");
+    expect((await appleRecord(apple.sign({ appAccountToken: purchaseId, transactionId: "2000000802" }))).body.state).toBe("recorded");
+    expect((await appleRecord(apple.sign({ appAccountToken: purchaseId, transactionId: "2000000802", revoked: true }))).body.state).toBe("revoked");
+    expect((await store.purchases.get(purchaseId))?.status).toBe("refunded");
+  });
+
+  it("two transactions from one start (two purchases) are both kept: the second gets its own paid row", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    expect((await appleRecord(apple.sign({ appAccountToken: purchaseId }))).status).toBe(200);
+    expect((await appleRecord(apple.sign({ appAccountToken: purchaseId }))).status).toBe(200);
+    const rows = (await scans()).filter((p) => p.source === "apple");
+    expect(rows.map((r) => r.status)).toEqual(["paid", "paid"]);
+    expect(new Set(rows.map((r) => r.appleTransactionId)).size).toBe(2);
+  });
+
+  it("switch off: 403 and the transaction stays unrecorded (the app keeps it); signed out: 401", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    const jws = apple.sign({ appAccountToken: purchaseId });
+    process.env.PAYMENTS_SCAN = "off";
+    expect(await appleRecord(jws)).toEqual({ status: 403, body: { error: "payments_off" } });
+    process.env.PAYMENTS_SCAN = "test";
     as(null);
-    for (const q of [{ session_id: p.stripeCheckoutSessionId! }, { session_id: "cs_test_unknown" }, { session_id: "../../x" }, { purchase: p.id }, {}]) {
-      const r = await thrown(payReturnScreen({ ...q, client: "app" }));
-      expect(r).toContain(APP_RETURN);
-      expect(r).not.toContain(c.id);
+    expect((await appleRecord(jws)).status).toBe(401);
+    expect((await store.purchases.get(purchaseId))?.status).toBe("pending");
+  });
+
+  it("a record cut short after the transaction was attached: sent again, the row is paid and the case runs its scan", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    const jws = apple.sign({ appAccountToken: purchaseId, transactionId: "2000000851" });
+    const move = store.purchases.move.bind(store.purchases);
+    vi.spyOn(store.purchases, "move").mockImplementationOnce(async () => { throw new Error("server stopped"); });
+    await expect(recordAppleTransaction(form({ signedTransaction: jws }), { env: process.env, now: () => Date.parse(T0), store })).rejects.toThrow("server stopped");
+    expect(await store.purchases.get(purchaseId)).toMatchObject({ status: "pending", appleTransactionId: "2000000851" });
+    vi.mocked(store.purchases.move).mockImplementation(move);
+    expect(await appleRecord(jws)).toEqual({ status: 200, body: { state: "recorded", caseId: c.id } });
+    expect(await store.purchases.get(purchaseId)).toMatchObject({ status: "paid", amountCents: 99, caseId: c.id });
+    expect(await payScreen(c.id)).toMatchObject({ step: "5a", next: `/case/${c.id}/scan` });
+  });
+
+  it("a refunded row sent again stays refunded", async () => {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    const jws = apple.sign({ appAccountToken: purchaseId, transactionId: "2000000852" });
+    expect((await appleRecord(jws)).status).toBe(200);
+    await store.purchases.move(purchaseId, "refunded", { at: T0 });
+    expect((await appleRecord(jws)).status).toBe(200);
+    expect((await store.purchases.get(purchaseId))?.status).toBe("refunded");
+  });
+});
+
+describe("Apple purchases and account deletion (deleteAccount, PR 68)", () => {
+  it("keeps the account's apple rows without its link, and a transaction sent after the deletion fails nothing and attaches to no account", async () => {
+    const { c } = await secondCase();
+    const paid = await appleStart(c);
+    const paidJws = apple.sign({ appAccountToken: paid.purchaseId, transactionId: "2000000861" });
+    expect((await appleRecord(paidJws)).status).toBe(200);
+    // started, bought at Apple, not yet sent when the account is deleted
+    const other = await newScanCase();
+    expect(await runScan(store, other, answers())).toEqual({ ok: false, error: "payment_needed" });
+    const open = await appleStart(other);
+    const lateJws = apple.sign({ appAccountToken: open.purchaseId, transactionId: "2000000862" });
+
+    await deleteAccount(store, OWNER, { ACCOUNT_FORGET_SECRET: "a-test-secret-not-a-real-one" });
+    const kept = [await store.purchases.get(paid.purchaseId), await store.purchases.get(open.purchaseId)];
+    expect(kept.map((p) => p?.source)).toEqual(["apple", "apple"]);
+    for (const p of kept) {
+      expect(p!.accountId).not.toBe(OWNER);
+      expect(JSON.stringify(p)).not.toContain(OWNER);
+      expect(JSON.stringify(p)).not.toMatch(/@/);
     }
-    expect((await store.purchases.get(p.id))?.status).toBe("pending");
-  });
+    expect(await store.purchases.forAccount(OWNER)).toEqual([]);
 
-  it("with payments on, the app return asks Stripe and the store (the switch-on path is unchanged)", async () => {
-    const { c } = await secondCase();
-    const p = await startPaying(c, { client: "app" });
-    fake.pay(p.stripeCheckoutSessionId!, 99);
-    const asked = vi.spyOn(fake, "getSession");
-    as(null);
-    const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?session_id=${p.stripeCheckoutSessionId}&client=app`));
-    expect([r.status, r.headers.get("location")]).toEqual([303, APP_RETURN]);
-    expect(asked).toHaveBeenCalledWith(p.stripeCheckoutSessionId);
-    expect((await store.purchases.get(p.id))?.status).toBe("paid");
-  });
-
-  it("with only Case review's payments on, the app return still asks Stripe and the store: the gate is no payment kind on", async () => {
-    const { c } = await secondCase();
-    const p = await startPaying(c, { client: "app" });
-    fake.pay(p.stripeCheckoutSessionId!, 99);
-    Object.assign(process.env, { PAYMENTS_SCAN: "off", PAYMENTS_CASE: "test", STRIPE_PRICE_CASE_REVIEW: "price_fake_case" });
-    const asked = vi.spyOn(fake, "getSession");
-    as(null);
-    const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?session_id=${p.stripeCheckoutSessionId}&client=app`));
-    expect([r.status, r.headers.get("location")]).toEqual([303, APP_RETURN]);
-    expect(asked).toHaveBeenCalledWith(p.stripeCheckoutSessionId);
-    expect((await store.purchases.get(p.id))?.status).toBe("paid");
-  });
-
-  it("with payments off, the same 303 to the app, and neither the payments adapter nor the store is called", async () => {
-    const { c } = await secondCase();
-    const p = await startPaying(c, { client: "app" });
-    fake.pay(p.stripeCheckoutSessionId!, 99);
-    const asked = vi.spyOn(fake, "getSession");
-    const g = globalThis as typeof globalThis & { __snapStore?: Store };
-    let storeReads = 0;
-    const kept = g.__snapStore;
-    Object.defineProperty(g, "__snapStore", { configurable: true, get: () => (storeReads++, kept), set: () => {} });
-    try {
-      for (const off of [undefined, "off"]) {
-        if (off) process.env.PAYMENTS_SCAN = off;
-        else delete process.env.PAYMENTS_SCAN;
-        as(null);
-        for (const q of [`session_id=${p.stripeCheckoutSessionId}&client=app`, "session_id=cs_test_unknown&client=app", "client=app"]) {
-          const r = await appReturnGet(new NextRequest(`${BASE}/pay/return/app?${q}`));
-          expect([r.status, r.headers.get("location"), await r.text()]).toEqual([303, APP_RETURN, ""]);
-        }
-      }
-      expect(asked).not.toHaveBeenCalled();
-      expect(storeReads).toBe(0);
-    } finally {
-      Object.defineProperty(g, "__snapStore", { configurable: true, writable: true, value: kept });
+    // the same person signs in again (a new account), and so does someone else: neither gets the deleted account's rows
+    for (const who of [OWNER, "kindred:payer-new"]) {
+      as(who);
+      expect(await appleRecord(lateJws), who).toEqual({ status: 409, body: { error: "other_account" } });
+      expect(await appleRecord(paidJws), who).toEqual({ status: 409, body: { error: "other_account" } });
+      expect(await store.purchases.forAccount(who)).toEqual([]);
     }
-    expect((await store.purchases.get(p.id))?.status).toBe("pending");
+    expect(await store.purchases.get(open.purchaseId)).toMatchObject({ status: "pending" });
+    expect((await store.purchases.get(open.purchaseId))?.appleTransactionId).toBeUndefined();
+    expect(await store.purchases.get(paid.purchaseId)).toMatchObject({ status: "paid", appleTransactionId: "2000000861" });
+  });
+});
+
+describe("Apple's environments and the switch (appleMode)", () => {
+  const LIVE = { PAYMENTS_SCAN: "live", STORE: "supabase", STRIPE_SECRET_KEY: "sk_live_not_a_real_key", STRIPE_WEBHOOK_SECRET: "whsec_fake", STRIPE_PRICE_FAST_SCAN: "price_fake", APPLE_APP_APPLE_ID: "1234567890" };
+  const list = [{ ccn: WA, version: 3 }];
+  it("off by default; test takes Sandbox only and never on production; live takes Production, and Sandbox only when asked", () => {
+    expect(appleMode({}, list).on).toBe(false);
+    expect(appleMode(PAY_TEST, list)).toEqual({ on: true, mode: "test", environments: ["Sandbox"] });
+    expect(appleMode({ ...PAY_TEST, VERCEL_ENV: "production" }, list).on).toBe(false);
+    expect(appleMode({ ...LIVE, APPLE_APP_APPLE_ID: "" }, list).on).toBe(false);
+    expect(appleMode(LIVE, list)).toEqual({ on: true, mode: "live", environments: ["Production"] });
+    expect(appleMode({ ...LIVE, APPLE_SANDBOX_ON_LIVE: "on" }, list)).toEqual({ on: true, mode: "live", environments: ["Production", "Sandbox"] });
+    expect(appleMode({ ...LIVE, APPLE_SANDBOX_ON_LIVE: "on" }, []).on).toBe(false);
+  });
+
+  it("on a live server: Production is real money and claimable as any paid scan; Sandbox is test money, tied to its case, and runs only there", async () => {
+    const env = { ...LIVE, APPLE_SANDBOX_ON_LIVE: "on" };
+    const deps = { env, now: () => Date.parse(T0), store };
+    const [one, two, three] = [await newScanCase(), await newScanCase(), await newScanCase()];
+    const pending = async (c: Case) => {
+      const row: Purchase = { id: crypto.randomUUID(), accountId: OWNER, kind: "fast_scan", source: "apple", livemode: true, status: "pending", intendedCaseId: c.id, createdAt: T0 };
+      await store.purchases.insertOnce(row);
+      return row.id;
+    };
+    const record = (token: string, environment: string) => recordAppleTransaction(form({ signedTransaction: apple.sign({ appAccountToken: token, environment }) }), deps);
+    const sandbox = await pending(one);
+    expect((await record(sandbox, "Sandbox")).status).toBe(200);
+    expect(await store.purchases.get(sandbox)).toMatchObject({ status: "paid", livemode: false, caseId: one.id });
+    // the reviewer's case runs on it in live mode; no other case can take it
+    expect(await peekScan(store.purchases, OWNER, one.id, true)).toBe("paid_unused");
+    expect(await peekScan(store.purchases, OWNER, two.id, true)).toBe("free_first");
+    const got = await claimScanFor(store.purchases, OWNER, one.id, true, T0);
+    expect(got).toMatchObject({ ok: true, scan: { id: sandbox } });
+    const real = await pending(three);
+    expect((await record(real, "Production")).status).toBe(200);
+    expect(await store.purchases.get(real)).toMatchObject({ status: "paid", livemode: true });
+    expect((await store.purchases.get(real))?.caseId).toBeUndefined();
+    // a Sandbox record whose hold was cut short: sent again, it is held to its case and runs there on live
+    const four = await newScanCase();
+    const cut = await pending(four);
+    const hold = store.purchases.holdScan.bind(store.purchases);
+    vi.spyOn(store.purchases, "holdScan").mockImplementationOnce(async () => { throw new Error("server stopped"); });
+    const cutJws = apple.sign({ appAccountToken: cut, environment: "Sandbox", transactionId: "2000000853" });
+    await expect(recordAppleTransaction(form({ signedTransaction: cutJws }), deps)).rejects.toThrow("server stopped");
+    expect((await store.purchases.get(cut))?.caseId).toBeUndefined();
+    expect(await peekScan(store.purchases, OWNER, four.id, true)).not.toBe("paid_unused");
+    vi.mocked(store.purchases.holdScan).mockImplementation(hold);
+    expect((await recordAppleTransaction(form({ signedTransaction: cutJws }), deps)).status).toBe(200);
+    expect(await store.purchases.get(cut)).toMatchObject({ status: "paid", livemode: false, caseId: four.id });
+    expect(await peekScan(store.purchases, OWNER, four.id, true)).toBe("paid_unused");
+    // without APPLE_SANDBOX_ON_LIVE a Sandbox transaction is refused on a live server
+    const other = await pending(two);
+    expect((await recordAppleTransaction(form({ signedTransaction: apple.sign({ appAccountToken: other }) }), { ...deps, env: LIVE })).status).toBe(400);
+  });
+});
+
+describe("App Store Server Notifications (POST /api/v1/apple/notifications)", () => {
+  async function paidRow(transactionId: string) {
+    const { c } = await secondCase();
+    const { purchaseId } = await appleStart(c);
+    expect((await appleRecord(apple.sign({ appAccountToken: purchaseId, transactionId }))).status).toBe(200);
+    return purchaseId;
+  }
+
+  it("a refund moves the row to refunded (Stripe's refund move); the same notice again is seen and changes nothing", async () => {
+    const id = await paidRow("2000000901");
+    const payload = apple.signNotice({ id: "n-1", type: "REFUND", signedTransaction: apple.sign({ transactionId: "2000000901", revoked: true }) });
+    expect(await appleNotice(payload)).toEqual({ status: 200, body: { received: true, result: "moved" } });
+    expect((await store.purchases.get(id))?.status).toBe("refunded");
+    expect(await appleNotice(payload)).toEqual({ status: 200, body: { received: true, result: "seen" } });
+  });
+
+  it("a revocation makes the same move", async () => {
+    const id = await paidRow("2000000902");
+    expect((await appleNotice(apple.signNotice({ type: "REVOKE", signedTransaction: apple.sign({ transactionId: "2000000902" }) }))).status).toBe(200);
+    expect((await store.purchases.get(id))?.status).toBe("refunded");
+  });
+
+  it("an unknown type answers 200 and changes nothing; no row yet answers 409 so Apple sends it again; a bad signature 400", async () => {
+    const id = await paidRow("2000000903");
+    for (const type of ["TEST", "CONSUMPTION_REQUEST", "REFUND_DECLINED", "SOMETHING_NEW"]) {
+      expect(await appleNotice(apple.signNotice({ type, signedTransaction: apple.sign({ transactionId: "2000000903" }) })), type).toEqual({ status: 200, body: { received: true, result: "ignored" } });
+    }
+    expect((await store.purchases.get(id))?.status).toBe("paid");
+    const early = apple.signNotice({ id: "n-early", type: "REFUND", signedTransaction: apple.sign({ transactionId: "2000000999" }) });
+    expect(await appleNotice(early)).toEqual({ status: 409, body: { error: "no_purchase" } });
+    expect(await store.purchases.noticeSeen("n-early")).toBe(false);
+    expect(await appleNotice("not-signed")).toEqual({ status: 400, body: { error: "bad_signature" } });
+    expect((await appleNoticePost(new NextRequest(BASE + "/api/v1/apple/notifications", { method: "POST", body: "{" }))).status).toBe(400);
+  });
+
+  it("Apple's library refuses forged data offline: an unsigned Xcode transaction, and a Sandbox one with no certificate chain", async () => {
+    const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const forged = (environment: string) =>
+      `${b64({ alg: "ES256" })}.${b64({ transactionId: "1", productId: APPLE_FAST_SCAN_PRODUCT, bundleId: APPLE_BUNDLE_ID, environment, signedDate: Date.parse(T0), type: "Consumable" })}.c2ln`;
+    const real = new AppStoreVerifier(undefined);
+    // Xcode data is never signed; Snap never builds an Xcode verifier, so it is tried as Sandbox and refused
+    await expect(real.transaction(forged("Xcode"), ["Sandbox"])).rejects.toBeInstanceOf(BadAppleSignature);
+    await expect(real.transaction(forged("Sandbox"), ["Sandbox"])).rejects.toBeInstanceOf(BadAppleSignature);
+    // Production with no app id is not tried at all
+    await expect(real.transaction(forged("Production"), ["Production"])).rejects.toBeInstanceOf(BadAppleSignature);
+  });
+
+  it("with Production and Sandbox both tried, a Sandbox notice (no appAppleId) is not stopped by the Production check; another app's is refused", async () => {
+    const notice = { notificationUUID: "n-sb", notificationType: "REFUND", data: { signedTransactionInfo: "tx" } };
+    const appId = () => { throw new VerificationException(VerificationStatus.INVALID_APP_IDENTIFIER); };
+    // the library compares the app before the environment; a Production verifier also compares appAppleId
+    const sandboxNotice = new AppStoreVerifier(1234567890, (env) => ({
+      verifyAndDecodeNotification: async () => (env === "Production" ? appId() : notice),
+      verifyAndDecodeTransaction: async () => appId(),
+    }) as never);
+    expect(await sandboxNotice.notification("signed", ["Production", "Sandbox"])).toMatchObject({ id: "n-sb", type: "REFUND", signedTransaction: "tx" });
+    const otherApp = new AppStoreVerifier(1234567890, () => ({ verifyAndDecodeNotification: async () => appId(), verifyAndDecodeTransaction: async () => appId() }) as never);
+    await expect(otherApp.notification("signed", ["Production", "Sandbox"])).rejects.toBeInstanceOf(BadAppleSignature);
+    await expect(otherApp.transaction("signed", ["Production", "Sandbox"])).rejects.toBeInstanceOf(BadAppleSignature);
+  });
+
+  it("Apple Root CA - G3 is the certificate Apple publishes (SHA-256 fingerprint)", async () => {
+    const { createHash } = await import("node:crypto");
+    expect(createHash("sha256").update(Buffer.from(APPLE_ROOT_CA_G3, "base64")).digest("hex").toUpperCase()).toBe("63343ABFB89A6A03EBB57E9B3F5FA7BE7C4F5C756F3017B3A8C488C3653E9179");
   });
 });
 

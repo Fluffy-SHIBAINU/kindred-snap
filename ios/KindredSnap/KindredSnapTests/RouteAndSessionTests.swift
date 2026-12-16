@@ -45,12 +45,11 @@ final class RouteTests: XCTestCase {
         XCTAssertEqual(Route.parse("/pay/return?session_id=x"), .home)
     }
 
-    /// The hand-back address from Safari names no screen and grants nothing (A12): parsed, it is Home.
+    /// The old hand-back address from Safari (the app now pays through Apple) names no screen and grants nothing: Home.
     func testThePaidAddressParsesAndGrantsNothing() {
         XCTAssertEqual(Route.parse("kindredsnap://paid"), .home)
         XCTAssertEqual(Route.parse("kindredsnap://paid?session_id=cs_test_fake_1"), .home)
         XCTAssertEqual(Route.parse("kindredsnap://paid/case/c9/pay"), .home)
-        XCTAssertEqual(URL(string: "kindredsnap://paid")?.host, "paid", "the app's onOpenURL reads the host")
     }
 
     func testAnythingElseIsHome() {

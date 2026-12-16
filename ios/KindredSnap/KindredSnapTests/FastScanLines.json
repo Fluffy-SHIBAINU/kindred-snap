@@ -1,5 +1,10 @@
 {
   "about": "Fast Scan's words, shared by the web and the iPhone app (A16). tests/fastScanAppLines.test.ts checks the web against this file (lines.ts, QUESTION_ERRORS, STATE_NAMES, and each screen string in its web file); FastScanLinesTests.swift checks the app against it. Synthetic: fictional hospitals and households only.",
+  "webOnly": {
+    "pay.price": "The app shows the price Apple gives for the storefront (StoreKit displayPrice), not a fixed one.",
+    "pay.payOnProvider": "The app pays through Apple inside the app, not on a provider's page; its line is BuyText.payThroughApple.",
+    "pay.notOpened": "The app opens no payment page: Apple's purchase sheet shows inside the app."
+  },
   "answers": [
     {
       "name": "6a tier",

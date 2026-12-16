@@ -23,8 +23,6 @@ export type SessionView = {
   promo: string | null;
   expiresAt: string;
   livemode: boolean;
-  /** where Stripe sends the person after paying: tells a web session from an app one (`client=app`) */
-  successUrl: string | null;
 };
 
 /** A webhook whose signature does not verify (or no secret is set): answered 400, nothing written. */
@@ -55,7 +53,6 @@ export function sessionView(s: Stripe.Checkout.Session): SessionView {
     promo: idOf(s.discounts?.[0]?.promotion_code),
     expiresAt: new Date(s.expires_at * 1000).toISOString(),
     livemode: s.livemode,
-    successUrl: s.success_url ?? null,
   };
 }
 

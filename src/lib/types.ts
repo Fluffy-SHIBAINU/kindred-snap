@@ -218,8 +218,8 @@ export type Account = {
 };
 
 export type PurchaseKind = "fast_scan" | "case_review";
-/** free: the account's one free scan; open: recorded while charging is off; stripe: paid through Stripe Checkout. */
-export type PurchaseSource = "free" | "open" | "stripe";
+/** free: the account's one free scan; open: recorded while charging is off; stripe: paid through Stripe Checkout (the web); apple: paid through Apple in-app purchase (the iPhone app). */
+export type PurchaseSource = "free" | "open" | "stripe" | "apple";
 export type PurchaseStatus = "pending" | "paid" | "expired" | "refunded" | "disputed" | "duplicate_paid";
 
 /**
@@ -241,6 +241,8 @@ export type Purchase = {
   promo?: string;
   stripeCheckoutSessionId?: string;
   stripePaymentIntentId?: string;
+  /** Apple's transaction id, from the transaction Apple signed (an `apple` row only); one row per transaction */
+  appleTransactionId?: string;
   hospitalCcn?: string;
   sheetVersion?: string;
   /** a partial refund, noted; nothing is locked by it */
