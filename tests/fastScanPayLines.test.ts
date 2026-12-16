@@ -23,7 +23,8 @@ describe("the pay step's lines are the approved ones (A16)", () => {
       nothingCharged: "Nothing was charged.",
       tryAgain: "Try again",
       confirmingTitle: "Confirming Your Payment",
-      confirmingBody: "This takes a few seconds. This page moves on by itself.",
+      takesSeconds: "This takes a few seconds.",
+      movesOnItself: "This page moves on by itself.",
     });
   });
 

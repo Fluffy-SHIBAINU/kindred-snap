@@ -29,6 +29,8 @@ export const PAY_LINES = {
   tryAgain: "Try again",
   /** 5c Still confirming */
   confirmingTitle: "Confirming Your Payment",
-  /** 5c Still confirming */
-  confirmingBody: "This takes a few seconds. This page moves on by itself.",
+  /** 5c Still confirming: two sentences, one per line (the same words as before, PR 6c) */
+  takesSeconds: "This takes a few seconds.",
+  /** 5c Still confirming, its second line */
+  movesOnItself: "This page moves on by itself.",
 } as const;

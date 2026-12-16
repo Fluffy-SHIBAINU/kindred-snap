@@ -1079,8 +1079,12 @@
       "text": "Confirming Your Payment",
       "web": "src/lib/fastScan/payLines.ts"
     },
-    "pay.confirmingBody": {
-      "text": "This takes a few seconds. This page moves on by itself.",
+    "pay.takesSeconds": {
+      "text": "This takes a few seconds.",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
+    "pay.movesOnItself": {
+      "text": "This page moves on by itself.",
       "web": "src/lib/fastScan/payLines.ts"
     }
   },

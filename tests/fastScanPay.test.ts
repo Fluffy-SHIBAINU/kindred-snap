@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GET as caseGet } from "@/app/api/v1/cases/[id]/[name]/route";
+import { GET as caseGet, POST as casePost } from "@/app/api/v1/cases/[id]/[name]/route";
 import { POST as checkoutPost } from "@/app/api/v1/checkout/route";
 import { POST as webhookPost } from "@/app/api/v1/stripe/webhook/route";
 import { FakePayments } from "@/lib/adapters/payments";
@@ -335,6 +335,96 @@ describe("the pay screen (5a, 5b, 5c)", () => {
     expect(await bought(c.id)).toEqual([expect.objectContaining({ id: p.id, status: "paid", caseId: c.id, usedAt: expect.any(String) })]);
     expect(waive.asked.length).toBe(asked + 1);
     expect((await store.audit(c.id)).filter((e) => e.action === "scan.answered")).toHaveLength(1);
+  });
+});
+
+describe("a case whose answer is a non-answer can pay for a new scan (PR 6c)", () => {
+  /** Case A's scan meets an unreachable Waive (a non-answer, its claimed free scan given back); case B then uses the free scan. */
+  async function deadEnd(): Promise<{ a: Case; b: Case }> {
+    const one = await newScanCase();
+    serveWaive({ [WA]: "unreachable" });
+    // stored at T0, before any payment below (the pay screen runs a paid scan only on a non-answer older than the payment)
+    const r = await runScan(store, one, answers(), { now: () => T0 });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.stored.answer.usesScan).toBe(false);
+    serveWaive({ [WA]: sheet() });
+    const two = await newScanCase();
+    const rb = await runScan(store, two, answers());
+    if (!rb.ok) throw new Error(rb.error);
+    expect(rb.stored.answer.usesScan).toBe(true);
+    return { a: (await store.cases.get(one.id))!, b: rb.c };
+  }
+  const NEW = { household: "3", income: "30,000", state: "WA", insurance: "yes", program: "none" };
+  const appScan = (id: string) => casePost(new NextRequest(BASE + `/api/v1/cases/${id}/scan`, { method: "POST", body: form(NEW) }), ctx(id, "scan"));
+
+  it("the app's new answers are kept (409 payment_needed), checkout opens, and the paid scan runs on those answers", async () => {
+    const { a } = await deadEnd();
+    expect(await beforeRun(store, a)).toBe("pay");
+    // the app sends its answers with the scan call first; nothing runs, the answers stay on the case
+    expect(await bodyOf(await appScan(a.id))).toEqual({ status: 409, body: { error: "payment_needed" } });
+    const kept = (await store.cases.get(a.id))!;
+    expect(kept.state).toBe("scanned");
+    expect(kept.income).toMatchObject({ householdSize: 3, annualCents: 3_000_000 });
+    const p = await startPaying(kept, { client: "app" });
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    expect(await payScreen(a.id)).toMatchObject({ step: "5a", next: `/case/${a.id}/scan` });
+    const now = (await store.cases.get(a.id))!;
+    expect(now.eligibility?.scan?.answer.usesScan).toBe(true);
+    // household of 3 at $30,000 is free care on this sheet; the old answers (1 at $48,000) would be the 50% discount
+    expect(now.eligibility?.status).toBe("free");
+    expect(await store.purchases.get(p.id)).toMatchObject({ status: "paid", caseId: a.id, usedAt: expect.any(String) });
+    // a second visit runs nothing more
+    const asked = waive.asked.length;
+    expect((await payScreen(a.id)).step).toBe("5a");
+    expect(waive.asked.length).toBe(asked);
+  });
+
+  it("the web's saved answers (saveAnswers) are the ones the paid scan runs on", async () => {
+    const { a } = await deadEnd();
+    await store.cases.put({ ...a, income: { ...a.income!, householdSize: 3, annualCents: 3_000_000 } });
+    const p = await startPaying(a);
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    expect((await payScreen(a.id)).step).toBe("5a");
+    expect((await store.cases.get(a.id))?.eligibility?.status).toBe("free");
+  });
+
+  it("a second non-answer gives the paid scan back to the account (paid_unused), and later visits run nothing", async () => {
+    const { a } = await deadEnd();
+    const p = await startPaying(a);
+    fake.pay(p.stripeCheckoutSessionId!, 99);
+    serveWaive({ [WA]: "unreachable" });
+    expect((await payScreen(a.id)).step).toBe("5a");
+    const now = (await store.cases.get(a.id))!;
+    expect(now.eligibility?.scan?.answer.usesScan).toBe(false);
+    const back = (await store.purchases.get(p.id))!;
+    expect([back.status, back.caseId, back.usedAt]).toEqual(["paid", undefined, undefined]);
+    expect(await beforeRun(store, now)).toBe("paid_unused");
+    const asked = waive.asked.length;
+    expect((await payScreen(a.id)).step).toBe("5a");
+    expect(await thrown(readyScreen(a.id))).toBe("no throw");
+    expect(waive.asked.length).toBe(asked);
+  });
+
+  it("paying and never coming back: the questions, Ready and the API go to the pay screen, which runs the scan", async () => {
+    const { a } = await deadEnd();
+    const p = await startPaying(a);
+    await store.purchases.move(p.id, "paid", { at: "2026-12-13T00:00:00+00:00", amountCents: 99 });
+    expect(await thrown(questionsScreen(a.id, {}))).toContain(`/case/${a.id}/pay`);
+    expect(await thrown(readyScreen(a.id))).toContain(`/case/${a.id}/pay`);
+    expect(await bodyOf(await caseGet(get(`/api/v1/cases/${a.id}/questions`), ctx(a.id, "questions")))).toEqual({ status: 200, body: { next: `/case/${a.id}/pay` } });
+    expect((await payScreen(a.id)).step).toBe("5a");
+    expect((await store.cases.get(a.id))?.eligibility?.scan?.answer.usesScan).toBe(true);
+  });
+
+  it("a case with a real answer is still refused (already_answered); one whose re-run gave a non-answer holds its used scan (not_needed)", async () => {
+    const { a, b } = await deadEnd();
+    expect(await bodyOf(await checkout({ kind: "fast_scan", caseId: b.id }))).toEqual({ status: 409, body: { error: "already_answered" } });
+    serveWaive({ [WA]: "unreachable" });
+    const again = await runScan(store, b, answers());
+    expect(again.ok && again.stored.answer.usesScan).toBe(false);
+    expect(await bodyOf(await checkout({ kind: "fast_scan", caseId: b.id }))).toEqual({ status: 409, body: { error: "not_needed" } });
+    expect(fake.requests).toEqual([]);
+    expect(a.state).toBe("scanned");
   });
 });
 

@@ -243,17 +243,30 @@ final class APIClient {
         }
     }
 
-    /// A checkout's answer: 2xx with an http(s) `url` opens it; anything else is a refusal with the status and code.
+    /// A checkout's answer: 2xx with an https `url` opens it; anything else is a refusal with the status and code.
     static func checkout(_ data: Data, status: Int) throws -> Checkout {
         if status == 401 { throw APIError.unauthenticated }
         if (200..<300).contains(status) {
             struct Body: Decodable { let url: String }
-            guard let raw = try? decoder.decode(Body.self, from: data).url, let u = URL(string: raw), ["https", "http"].contains(u.scheme?.lowercased() ?? ""), u.host != nil else {
+            guard let raw = try? decoder.decode(Body.self, from: data).url, let u = URL(string: raw), opensCheckout(u) else {
                 return .refused(status: status, code: nil)
             }
             return .open(u)
         }
         return .refused(status: status, code: errorCode(data))
+    }
+
+    /// https only. A Debug build also takes http to this machine: the local Playwright seam's checkout is the server's
+    /// own return address on 127.0.0.1 (src/lib/server/fastScanE2e.ts), which FastScanUITests opens.
+    static func opensCheckout(_ u: URL) -> Bool {
+        guard let host = u.host, !host.isEmpty else { return false }
+        let scheme = u.scheme?.lowercased()
+        if scheme == "https" { return true }
+        #if DEBUG
+        return scheme == "http" && ["127.0.0.1", "localhost"].contains(host.lowercased())
+        #else
+        return false
+        #endif
     }
 
     private struct Ok: Decodable, Equatable {}

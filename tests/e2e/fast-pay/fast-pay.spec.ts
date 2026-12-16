@@ -103,7 +103,8 @@ test("not confirmed yet: 5c, which keeps asking by itself", async ({ page }) => 
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.waitForURL(/\/case\/[^/]+\/pay$/);
   await expect(page.getByRole("heading", { level: 1, name: "Confirming Your Payment" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("This takes a few seconds. This page moves on by itself.");
+  // one live region, one sentence per line
+  await expect(page.getByRole("status").locator("p")).toHaveText(["This takes a few seconds.", "This page moves on by itself."]);
   await check(page, "24-5c-confirming");
 });
 

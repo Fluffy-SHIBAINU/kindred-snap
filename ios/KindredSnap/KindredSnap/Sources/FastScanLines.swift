@@ -60,7 +60,8 @@ enum FastScanText {
     static let cancelledTitle = "Payment Cancelled"
     static let nothingCharged = "Nothing was charged."
     static let confirmingTitle = "Confirming Your Payment"
-    static let confirmingBody = "This takes a few seconds. This page moves on by itself."
+    static let takesSeconds = "This takes a few seconds."
+    static let movesOnItself = "This page moves on by itself."
 
     /// Every string above by its key in FastScanLines.json; a template's hospital is the web's own placeholder.
     static let all: [String: String] = [
@@ -78,7 +79,7 @@ enum FastScanText {
         "answer.askCounselling": askCounselling, "pay.firstFree": firstFree, "pay.alreadyPaid": alreadyPaid, "pay.thisOneUsesIt": thisOneUsesIt,
         "pay.price": price, "pay.payOnProvider": payOnProvider, "pay.continueToPayment": continueToPayment, "pay.paid": paid, "pay.next": next,
         "pay.cancelledTitle": cancelledTitle, "pay.nothingCharged": nothingCharged, "pay.tryAgain": tryAgain, "pay.confirmingTitle": confirmingTitle,
-        "pay.confirmingBody": confirmingBody,
+        "pay.takesSeconds": takesSeconds, "pay.movesOnItself": movesOnItself,
     ]
 
     /// The questions' error lines, one per question (W30 to W35), as QUESTION_ERRORS in src/lib/server/screens.ts.

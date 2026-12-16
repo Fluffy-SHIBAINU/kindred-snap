@@ -1480,21 +1480,43 @@ struct RunningView: View {
 /// The pay screen (GET /api/v1/cases/<id>/pay), read when the app is back from Safari: 5a paid, the scan ran (the feed,
 /// then the answer); 5b cancelled, nothing was charged ("Try again" opens a new payment page, "Done for now" goes Home);
 /// 5c still confirming, read again every 1.5 s while the screen shows (as the web's Poller), and never past leaving it.
+/// A step this build does not know makes no payment claim: the case's own screen is read from the server again.
 struct PayView: View {
     @Environment(AppModel.self) private var app
     let p: PayScreen
     var reload: () async -> Void = {}
     @State private var checkout = CheckoutRunner()
 
+    /// The form a pay step draws; `unknown` for a step a newer server may answer.
+    enum Shape: Equatable {
+        case paid, cancelled, confirming, unknown
+        init(_ step: String) {
+            switch step {
+            case "5a": self = .paid
+            case "5b": self = .cancelled
+            case "5c": self = .confirming
+            default: self = .unknown
+            }
+        }
+    }
+
     var body: some View {
-        switch p.step {
-        case "5a":
+        switch Shape(p.step) {
+        case .unknown:
+            Color.clear.onAppear { app.open("/case/\(p.id)", replace: true) }
+        case .paid:
             RunningView(hospitalName: p.hospitalName, code: p.code, paidCents: p.amountCents, next: p.next ?? "/case/\(p.id)/scan")
-        case "5c":
+        case .confirming:
             Shell {
                 pad {
                     Text(FastScanText.confirmingTitle).h1()
-                    Text(FastScanText.confirmingBody).snapFont()
+                    // one sentence per line, read by VoiceOver as one element (the web's one role="status")
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(FastScanText.takesSeconds).snapFont()
+                        Text(FastScanText.movesOnItself).snapFont()
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(FastScanText.takesSeconds) \(FastScanText.movesOnItself)")
                     TalkToPerson(code: p.code)
                 }
             }
@@ -1505,7 +1527,7 @@ struct PayView: View {
                     await reload()
                 }
             }
-        default:
+        case .cancelled:
             Shell {
                 pad {
                     Text(FastScanText.cancelledTitle).h1()
