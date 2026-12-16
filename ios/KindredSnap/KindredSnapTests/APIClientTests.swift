@@ -582,8 +582,10 @@ final class DeleteScanTests: XCTestCase {
     func testDeletedOpensAccountAloneWithTheMessage() async {
         StubProtocol.reply = (200, #"{"next":"/account?profile=scan_deleted"}"#)
         let app = app()
+        app.scanDrafts["case-1"] = ScanForm()
         let message = await app.deleteScan("case-1")
         XCTAssertNil(message)
+        XCTAssertNil(app.scanDrafts["case-1"])
         XCTAssertEqual(StubProtocol.lastRequest?.httpMethod, "POST")
         XCTAssertEqual(StubProtocol.paths, ["/api/v1/cases/case-1/delete"])
         XCTAssertEqual(app.path, [.account(query: "?profile=scan_deleted")])

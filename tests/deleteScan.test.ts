@@ -173,6 +173,9 @@ describe("Delete this scan, with PRACTICE_CASES unset (as on live)", () => {
     expect((await store.cases.get(c.id))!.deletedAt).toBeUndefined();
     expect(await store.documentsFor(c.id)).toHaveLength(1);
     expect((await store.audit(c.id)).some((e) => e.action === "case.deleted")).toBe(false);
+    // the case still works: a scan run after the failed try is kept, not emptied as a deleted case's would be
+    expect((await runScan(store, (await store.cases.get(c.id))!, answers())).ok).toBe(true);
+    expect((await store.cases.get(c.id))!.eligibility).toBeTruthy();
     store.files.failRemove = false;
     expect((await del(c.id)).body).toEqual({ next: "/account?profile=scan_deleted" });
     expect(store.files.paths()).toEqual([]);

@@ -18,6 +18,9 @@ extension AppModel {
     func deleteScan(_ id: String) async -> String? {
         do {
             let next = try await api.act(id, "delete")
+            // the answers typed and kept in memory for this case go with it
+            scanDrafts[id] = nil
+            scanRejections[id] = nil
             path = []
             open(next ?? "/account?profile=scan_deleted")
             return nil
