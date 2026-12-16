@@ -130,6 +130,13 @@ class MemPurchases implements Purchases {
     if (event) this.events.add(event.id);
     return result;
   }
+
+  async forgetAccount(accountId: string, keptAs: string, keep: (p: Purchase) => boolean): Promise<void> {
+    for (const row of [...this.rows.values()]) {
+      if (row.accountId !== accountId) continue;
+      if (!keep(row) || !this.write({ ...row, accountId: keptAs })) this.rows.delete(row.id);
+    }
+  }
 }
 
 export class MemoryStore implements Store {
@@ -156,6 +163,7 @@ export class MemoryStore implements Store {
       const all = [...this.accountRows.values()].sort((a, b) => (a.lastSeenAt < b.lastSeenAt ? 1 : a.lastSeenAt > b.lastSeenAt ? -1 : 0));
       return { rows: structuredClone(all.slice(0, limit)), total: all.length };
     },
+    remove: async (id) => void this.accountRows.delete(id),
   };
 
   purchases: Purchases = new MemPurchases();
@@ -203,5 +211,13 @@ export class MemoryStore implements Store {
     };
     await this.cases.put(tombstone);
     return tombstone;
+  }
+
+  async purgeCase(caseId: string, ownerId: string): Promise<void> {
+    if ((await this.cases.get(caseId))?.ownerId !== ownerId) return;
+    const sameCase = (x: { caseId: string }) => x.caseId === caseId;
+    await Promise.all([this.documents, this.findings, this.actions, this.consents, this.responses, this.resolutions].map((col) => col.remove(sameCase)));
+    this.auditLogs.delete(caseId);
+    await this.cases.remove((c) => c.id === caseId && c.ownerId === ownerId);
   }
 }

@@ -27,6 +27,8 @@ export type Accounts = {
   saveName(id: string, email: string, name: string | null, now: string): Promise<void>;
   /** The newest `limit` rows by `lastSeenAt`, newest first, and how many rows there are in all. Admin page only. */
   newest(limit: number): Promise<{ rows: Account[]; total: number }>;
+  /** Deletes the row; nothing when there is none. Account deletion only (src/lib/server/deleteAccount.ts). */
+  remove(id: string): Promise<void>;
 };
 
 /** A move named a purchase that does not exist: nothing was changed or recorded, so Stripe sends the event again. */
@@ -81,11 +83,18 @@ export type Purchases = {
    * already recorded answers "seen". Throws PurchaseNotFound, recording nothing, when the purchase does not exist.
    */
   move(id: string, move: PurchaseMove, fields: MoveFields, event?: { id: string; type: string }): Promise<MoveResult>;
+  /**
+   * Account deletion: each of the account's rows that `keep` holds moves to `keptAs` (a one-way id), every other row is
+   * deleted. A kept free row that clashes with one already under `keptAs` (purchases_one_free) is deleted instead. Each
+   * statement names the row and this account, so no other account's row is touched, and a second run finds nothing left.
+   */
+  forgetAccount(accountId: string, keptAs: string, keep: (p: Purchase) => boolean): Promise<void>;
 };
 
 /**
  * Everything the app persists. Cases, documents, findings, actions and responses are keyed by `id`;
- * resolutions and consents by `caseId` (one per case). The audit log is append-only and survives deletion.
+ * resolutions and consents by `caseId` (one per case). The audit log is append-only and survives a case's deletion;
+ * only account deletion (purgeCase) removes a case's audit rows, with the case.
  */
 export type Store = {
   cases: Collection<Case>;
@@ -117,4 +126,11 @@ export type Store = {
    * The caller writes the `case.deleted` audit event (it knows the actor). Returns the tombstone, or null when unknown.
    */
   deleteCaseData(caseId: string, now?: string): Promise<Case | null>;
+
+  /**
+   * Account deletion: removes the case outright (its documents, findings, actions, consent, response letters,
+   * resolution and audit rows, then the case row), only while `ownerId` owns it. Children go before the case, so a run
+   * stopped halfway leaves the case row to be found and finished by the next run.
+   */
+  purgeCase(caseId: string, ownerId: string): Promise<void>;
 };

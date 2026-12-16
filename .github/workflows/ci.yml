@@ -44,7 +44,7 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run lint:server
 
-  # The purchases ledger contract (tests/purchases.contract.test.ts) against a real Postgres: `supabase start` runs a
+  # The purchases ledger and account deletion contracts (tests/purchases.contract.test.ts, tests/deleteAccount.contract.test.ts) against a real Postgres: `supabase start` runs a
   # throwaway local stack on the runner's Docker and applies supabase/migrations/0001-0006 to it. No hosted project,
   # no `supabase link`, no project ref, no secrets: the URL and key are the local stack's own, printed by `supabase status`.
   store-contract-supabase:
@@ -68,6 +68,6 @@ jobs:
         run: |
           eval "$(supabase status -o env | grep -E '^(API_URL|SERVICE_ROLE_KEY)=')"
           case "$API_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "not a local stack: $API_URL"; exit 1;; esac
-          SUPABASE_CONTRACT_REQUIRED=1 SUPABASE_CONTRACT_URL="$API_URL" SUPABASE_CONTRACT_KEY="$SERVICE_ROLE_KEY" npx vitest run tests/purchases.contract.test.ts
+          SUPABASE_CONTRACT_REQUIRED=1 SUPABASE_CONTRACT_URL="$API_URL" SUPABASE_CONTRACT_KEY="$SERVICE_ROLE_KEY" npx vitest run tests/purchases.contract.test.ts tests/deleteAccount.contract.test.ts
       - if: always()
         run: supabase stop --no-backup

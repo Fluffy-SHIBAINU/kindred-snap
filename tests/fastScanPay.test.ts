@@ -12,6 +12,7 @@ import { POST as appleTransactionPost } from "@/app/api/v1/apple/transaction/rou
 import { POST as appleNoticePost } from "@/app/api/v1/apple/notifications/route";
 import { APPLE_BUNDLE_ID, APPLE_FAST_SCAN_PRODUCT, APPLE_ROOT_CA_G3, AppStoreVerifier, BadAppleSignature, FakeApple, type AppleTransaction } from "@/lib/adapters/apple";
 import { recordAppleTransaction } from "@/lib/server/applePay";
+import { deleteAccount } from "@/lib/server/deleteAccount";
 import { VerificationException, VerificationStatus } from "@apple/app-store-server-library";
 import { appleMode } from "@/lib/server/paymentSwitch";
 import { payReturnScreen } from "@/lib/server/payReturn";
@@ -623,6 +624,41 @@ describe("the iPhone app's Apple purchase: recording the transaction (POST /api/
     await store.purchases.move(purchaseId, "refunded", { at: T0 });
     expect((await appleRecord(jws)).status).toBe(200);
     expect((await store.purchases.get(purchaseId))?.status).toBe("refunded");
+  });
+});
+
+describe("Apple purchases and account deletion (deleteAccount, PR 68)", () => {
+  it("keeps the account's apple rows without its link, and a transaction sent after the deletion fails nothing and attaches to no account", async () => {
+    const { c } = await secondCase();
+    const paid = await appleStart(c);
+    const paidJws = apple.sign({ appAccountToken: paid.purchaseId, transactionId: "2000000861" });
+    expect((await appleRecord(paidJws)).status).toBe(200);
+    // started, bought at Apple, not yet sent when the account is deleted
+    const other = await newScanCase();
+    expect(await runScan(store, other, answers())).toEqual({ ok: false, error: "payment_needed" });
+    const open = await appleStart(other);
+    const lateJws = apple.sign({ appAccountToken: open.purchaseId, transactionId: "2000000862" });
+
+    await deleteAccount(store, OWNER, { ACCOUNT_FORGET_SECRET: "a-test-secret-not-a-real-one" });
+    const kept = [await store.purchases.get(paid.purchaseId), await store.purchases.get(open.purchaseId)];
+    expect(kept.map((p) => p?.source)).toEqual(["apple", "apple"]);
+    for (const p of kept) {
+      expect(p!.accountId).not.toBe(OWNER);
+      expect(JSON.stringify(p)).not.toContain(OWNER);
+      expect(JSON.stringify(p)).not.toMatch(/@/);
+    }
+    expect(await store.purchases.forAccount(OWNER)).toEqual([]);
+
+    // the same person signs in again (a new account), and so does someone else: neither gets the deleted account's rows
+    for (const who of [OWNER, "kindred:payer-new"]) {
+      as(who);
+      expect(await appleRecord(lateJws), who).toEqual({ status: 409, body: { error: "other_account" } });
+      expect(await appleRecord(paidJws), who).toEqual({ status: 409, body: { error: "other_account" } });
+      expect(await store.purchases.forAccount(who)).toEqual([]);
+    }
+    expect(await store.purchases.get(open.purchaseId)).toMatchObject({ status: "pending" });
+    expect((await store.purchases.get(open.purchaseId))?.appleTransactionId).toBeUndefined();
+    expect(await store.purchases.get(paid.purchaseId)).toMatchObject({ status: "paid", appleTransactionId: "2000000861" });
   });
 });
 

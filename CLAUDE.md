@@ -52,7 +52,7 @@ src/lib/atlas.ts         Waive atlas loader (fixtures/atlas or ATLAS_DIR)
 src/lib/savings.ts       estimated / confirmed / actual rules
 src/lib/adapters/        extract (gemini, fixture), claims (synthetic Blue Button), hospital (demo partner), store (memory, supabase), waive (live sheet read at WAIVE_URL, fake)
 src/lib/cleared.ts       the cleared list (ccn and sheet version, ships empty) and sheetGate
-src/lib/audit.ts         append-only audit events
+src/lib/audit.ts         append-only audit events (kept when a case is deleted; removed with the case only when its account is deleted)
 fixtures/                synthetic case, edge cases, hospitals.json (the three pilot hospitals), hospital-list.json (every CMS hospital: ccn, name, city, state); no atlas copies
 vendor/waive-data/       git submodule: the private Waive atlas source (data/atlas/*.json)
 supabase/migrations/     SQL (additive only)
