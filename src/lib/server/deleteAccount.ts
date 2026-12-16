@@ -30,12 +30,13 @@ export function forgottenId(accountId: string, env: Env = process.env): string |
 }
 
 /**
- * The rows that stay: a Stripe row that took or may still take money (a refund, a dispute and the tax record need it;
- * a pending one can still be paid by a late webhook, which finds it by its id), and a free scan that was used (so a new
- * sign-in of the same account gets no second free scan). An expired checkout, an unused free scan and an `open` row
- * (from before payments) carry nothing needed and go.
+ * The rows that stay: every paid-for row, whatever store took the money, that took or may still take it (a refund, a
+ * dispute and the tax record need it; a pending one can still be paid by a late notice, which finds it by its id), and a
+ * free scan that was used (so a new sign-in of the same account gets no second free scan). An expired checkout, an
+ * unused free scan and an `open` row (from before payments) carry nothing needed and go.
  */
-export const keepOnDelete = (p: Purchase) => (p.source === "stripe" && p.status !== "expired") || (p.source === "free" && !!p.usedAt);
+export const keepOnDelete = (p: Purchase) =>
+  (p.source !== "free" && p.source !== "open" && p.status !== "expired") || (p.source === "free" && !!p.usedAt);
 
 export async function deleteAccount(store: Store, accountId: string, env: Env = process.env): Promise<void> {
   // without the secret the kept rows still lose the link, to a fresh random id; only the second-free-scan check is lost
@@ -45,10 +46,10 @@ export async function deleteAccount(store: Store, accountId: string, env: Env = 
     await store.meta.delete("walk_lock_" + c.id);
     await store.purgeCase(c.id, accountId);
   }
-  // Sign in with Apple: revoke the person's Apple tokens here, before the account row goes (Kindred ID holds them; not built yet)
+  // Sign in with Apple: revoke the Apple token here, before the account row goes (Kindred ID offers /login?provider=apple&revoke=1; connected with the app's Apple sign-in)
   await store.accounts.remove(accountId);
 }
 
 /** What the confirm step says goes and stays, on the web and in the app (profileScreen carries it to both). */
 export const DELETE_ACCOUNT_TEXT =
-  "This deletes your account: your profile, every case, and the bills, notices and letters in them. A scan you paid for and have not used is lost. We keep a record of each payment and of a free scan you used, without your name or email, for refunds, tax and the one free scan per person. Your Kindred sign-in, which other Kindred services use, is not deleted here.";
+  "This deletes your account: your profile, every case, and the bills, notices and letters in them. A scan you paid for and have not used is lost. We keep a record of each payment and of a free scan you used, without your name or email, for refunds, tax and the one free scan per person. This does not delete your Google or Apple account, or anything in other Kindred services.";
