@@ -156,6 +156,19 @@ function purchasesOn(db: SupabaseLike): Purchases {
         throw e;
       }
     },
+    forgetAccount: async (accountId, keptAs, keep) => {
+      const drop = (id: string) => run("purchases", db.from("purchases").delete().eq("id", id).eq("account_id", accountId));
+      for (const p of await forAccount(accountId)) {
+        if (!keep(p)) { await drop(p.id); continue; }
+        try {
+          await changed(db.from("purchases").update({ account_id: keptAs }).eq("id", p.id).eq("account_id", accountId).select("id"));
+        } catch (e) {
+          // a free row of this kind and mode is already kept under keptAs (an earlier deletion): that one is the record
+          if (sqlstate(e) === "23505") await drop(p.id);
+          else throw e;
+        }
+      }
+    },
   };
 }
 
@@ -204,6 +217,7 @@ export class SupabaseStore implements Store {
         if (error) throw new Error(`supabase accounts: ${error.message}`);
         return { rows: (rows ?? []).map(accountFromRow), total: count ?? 0 };
       },
+      remove: async (id) => void (await run("accounts", db.from("accounts").delete().eq("id", id))),
     };
     this.purchases = purchasesOn(db);
     this.meta = {
@@ -270,5 +284,13 @@ export class SupabaseStore implements Store {
     };
     await this.cases.put(tombstone);
     return tombstone;
+  }
+
+  async purgeCase(caseId: string, ownerId: string): Promise<void> {
+    if ((await this.cases.get(caseId))?.ownerId !== ownerId) return;
+    // the children's foreign keys cascade, but each is removed first so the steps match the memory store and a stopped run is finished by the next
+    await Promise.all([this.documents, this.findings, this.actions, this.consents, this.responses, this.resolutions].map((col) => col.removeFor(caseId)));
+    await run("audit_events", this.db.from("audit_events").delete().eq("case_id", caseId));
+    await run("cases", this.db.from("cases").delete().eq("id", caseId).eq("owner_id", ownerId));
   }
 }

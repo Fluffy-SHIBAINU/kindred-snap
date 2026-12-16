@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Purchases } from "@/lib/adapters/store/types";
 import type { Purchase } from "@/lib/types";
+import { forgottenId } from "./deleteAccount";
 
 /**
  * Which scan a Fast Scan case runs on while PAYMENTS_SCAN is `test` or `live` (plan §5 PR 5, A1 to A3, A13). Ledger only:
@@ -15,9 +16,19 @@ import type { Purchase } from "@/lib/types";
 
 export type Entitlement = { ok: true; scan: Purchase } | { ok: false; error: "payment_needed" };
 
+/**
+ * Whether an earlier, deleted account of this same sign-in used its free scan of this mode (deleteAccount keeps that row
+ * under the one-way forgottenId). Always false without ACCOUNT_FORGET_SECRET.
+ */
+async function freeUsedBefore(ledger: Purchases, accountId: string, livemode: boolean): Promise<boolean> {
+  const was = forgottenId(accountId);
+  return was != null && (await ledger.forAccount(was)).some((p) => p.kind === "fast_scan" && p.source === "free" && p.livemode === livemode);
+}
+
 export async function claimScanFor(ledger: Purchases, accountId: string, caseId: string, livemode: boolean, at: string): Promise<Entitlement> {
-  // "exists" when the account already has its free row of this mode, used or not: nothing is written then
-  await ledger.insertOnce({ id: randomUUID(), accountId, kind: "fast_scan", source: "free", livemode, status: "paid", amountCents: 0, createdAt: at, paidAt: at });
+  // "exists" when the account already has its free row of this mode, used or not: nothing is written then. None after a
+  // deleted account of the same sign-in used it.
+  if (!(await freeUsedBefore(ledger, accountId, livemode))) await ledger.insertOnce({ id: randomUUID(), accountId, kind: "fast_scan", source: "free", livemode, status: "paid", amountCents: 0, createdAt: at, paidAt: at });
   let got = await ledger.claimScan(accountId, caseId, livemode);
   // A scan refunded or disputed before it was used is no use to the case: it goes back to the account (where nothing
   // claims it again), so the case can take another.
@@ -50,7 +61,7 @@ export async function peekScan(ledger: Purchases, accountId: string, caseId: str
   if (held && held.status === "paid" && held.livemode === livemode) return held.source === "free" ? "free_first" : "paid_unused";
   const usable = (p: Purchase) => p.livemode === livemode && p.status === "paid" && !p.caseId && !p.usedAt;
   const free = scans.find((p) => p.source === "free" && p.livemode === livemode);
-  if (!free || usable(free)) return "free_first";
+  if (free ? usable(free) : !(await freeUsedBefore(ledger, accountId, livemode))) return "free_first";
   return scans.some((p) => p.source !== "free" && usable(p)) ? "paid_unused" : "pay";
 }
 

@@ -50,3 +50,12 @@ export async function getViewer(): Promise<Viewer | null> {
   if (viewer?.email) noteAccount(viewer.id, viewer.email);
   return viewer;
 }
+
+/**
+ * The viewer without recording the account: for account deletion only, where getViewer's after-response write would
+ * put the deleted row back.
+ */
+export async function getViewerWithoutRecord(): Promise<Viewer | null> {
+  const [jar, h] = await Promise.all([cookies(), headers()]);
+  return viewerFor(jar.get(COOKIE)?.value, h.get("host"));
+}
