@@ -136,6 +136,14 @@ struct QuestionsScreen: Decodable, Equatable {
     /// The "before running" form the next scan shows (scan.ts beforeRun): free, free_first, pay, paid_unused, rerun or
     /// no_rerun. An older server sends none: the free form.
     var before: String? = nil
+    /// Asked by 4b (cant=1): why the hospital cannot be checked now, the picker's answer (6f, W19, W18). None: 4b as before.
+    var cant: CheckRefusal? = nil
+}
+
+/// The server's reason a hospital cannot be checked now (scan.ts whyCantCheck), with its answer.
+struct CheckRefusal: Decodable, Equatable {
+    let answer: ScanAnswer
+    let reason: String
 }
 
 /// GET /api/v1/cases/<id>/pay (screens.ts payScreen), after the purchase: 5a paid (the scan ran; `next` is its answer),
