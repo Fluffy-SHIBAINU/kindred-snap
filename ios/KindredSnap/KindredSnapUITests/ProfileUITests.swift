@@ -44,4 +44,29 @@ final class ProfileUITests: XCTestCase {
         shot("08b-account-profile")
         app.terminate()
     }
+
+    /// "Delete my account": the confirm step names what goes and what stays; after the server deletes the account the app
+    /// is back at Home. (The local test server signs every request in, so Home is signed in again at once.)
+    func testDeleteAccount() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let account = app.buttons["Account"].firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 60))
+        account.tap()
+        XCTAssertTrue(app.staticTexts["Profile"].waitForExistence(timeout: 60))
+        let open = app.buttons["Delete my account"].firstMatch
+        for _ in 0..<6 where !open.isHittable { app.swipeUp() }
+        open.tap()
+        let confirm = app.buttons["delete-account"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["It cannot be undone."].exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "This deletes your account")).firstMatch.exists)
+        for _ in 0..<4 where !confirm.isHittable { app.swipeUp() }
+        shot("08c-account-delete")
+        confirm.tap()
+        // Home: Account is gone from the stack
+        XCTAssertTrue(app.staticTexts["Profile"].waitForNonExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Account"].firstMatch.waitForExistence(timeout: 30))
+        app.terminate()
+    }
 }
