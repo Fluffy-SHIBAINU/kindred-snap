@@ -1,15 +1,38 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { afterCheckout, askCheckout, carryNotOpened, checkoutOutcome, takeNotOpened } from "@/lib/fastScan/checkout";
 
 /**
- * Fast Scan PR 6d: what a checkout's answer leads to on the web (PayAgain), held to the table the iPhone app's
- * NavigationTests.swift also reads (FastScanLines.json "checkoutAnswers"), so the two cannot drift. 4b ("show") says the
- * page did not open and stays; 5b ("carry") goes back to the case with a one-time note; Case review (no mode) as before.
+ * Fast Scan PR 6d: what a checkout's answer leads to on the web (PayAgain). 4b ("show") says the page did not open and
+ * stays; 5b ("carry") goes back to the case with a one-time note; Case review (no mode) as before. Web only: the iPhone
+ * app's payment moves to Apple in-app purchase (decided 2026-12-16), so the app has no such table.
  */
 type Row = { name: string; status: number | null; body: string | null; outcome: "open" | "not_opened" | "reread" };
-const rows = (JSON.parse(readFileSync(join(process.cwd(), "ios/KindredSnap/KindredSnapTests/FastScanLines.json"), "utf8")) as { checkoutAnswers: Row[] }).checkoutAnswers;
+const rows: Row[] = [
+  {"name": "the page", "status": 200, "body": "{\"url\": \"https://checkout.stripe.com/c/pay/cs_test_fake_1\"}", "outcome": "open"},
+  {"name": "a failed or offline call", "status": null, "body": null, "outcome": "not_opened"},
+  {"name": "400 bad_request", "status": 400, "body": "{\"error\":\"bad_request\"}", "outcome": "not_opened"},
+  {"name": "409 try_again", "status": 409, "body": "{\"error\":\"try_again\"}", "outcome": "not_opened"},
+  {"name": "429 too_many_checkouts", "status": 429, "body": "{\"error\":\"too_many_checkouts\"}", "outcome": "not_opened"},
+  {"name": "502 stripe_unavailable", "status": 502, "body": "{\"error\":\"stripe_unavailable\"}", "outcome": "not_opened"},
+  {"name": "500 not JSON", "status": 500, "body": "<html>Internal Server Error</html>", "outcome": "not_opened"},
+  {"name": "503 with no body", "status": 503, "body": "", "outcome": "not_opened"},
+  {"name": "200 with no address", "status": 200, "body": "{}", "outcome": "not_opened"},
+  {"name": "200 with an empty address", "status": 200, "body": "{\"url\":\"\"}", "outcome": "not_opened"},
+  {"name": "200 with an address that is not a web page", "status": 200, "body": "{\"url\":\"kindredsnap://paid\"}", "outcome": "not_opened"},
+  {"name": "200 not JSON", "status": 200, "body": "<html></html>", "outcome": "not_opened"},
+  {"name": "401 signed out", "status": 401, "body": "{\"error\":\"unauthenticated\"}", "outcome": "reread"},
+  {"name": "403 payments_off", "status": 403, "body": "{\"error\":\"payments_off\"}", "outcome": "reread"},
+  {"name": "404", "status": 404, "body": "{\"error\":\"not_found\"}", "outcome": "reread"},
+  {"name": "409 already_answered", "status": 409, "body": "{\"error\":\"already_answered\"}", "outcome": "reread"},
+  {"name": "409 no_answers", "status": 409, "body": "{\"error\":\"no_answers\"}", "outcome": "reread"},
+  {"name": "409 not_charged", "status": 409, "body": "{\"error\":\"not_charged\"}", "outcome": "reread"},
+  {"name": "409 not_needed", "status": 409, "body": "{\"error\":\"not_needed\"}", "outcome": "reread"},
+  {"name": "409 cant_check", "status": 409, "body": "{\"error\":\"cant_check\"}", "outcome": "reread"},
+  {"name": "409 not_a_scan_case", "status": 409, "body": "{\"error\":\"not_a_scan_case\"}", "outcome": "reread"},
+  {"name": "409 already_paid", "status": 409, "body": "{\"error\":\"already_paid\"}", "outcome": "reread"},
+  {"name": "409 with no code", "status": 409, "body": "{}", "outcome": "reread"},
+];
 const FALLBACK = "/case/c9/ready";
 
 /** A fetch that answers the row, or fails as an offline call does. */
@@ -19,7 +42,7 @@ const fetcherFor = (row: Row) =>
     return new Response(row.body || null, { status: row.status });
   }) as unknown as typeof fetch;
 
-describe("a checkout's answer (shared table)", () => {
+describe("a checkout's answer", () => {
   it("covers every answer the task names", () => {
     expect(rows.filter((r) => r.outcome === "not_opened").map((r) => r.status)).toEqual(expect.arrayContaining([null, 400, 409, 429, 502, 500, 200]));
     expect(rows.filter((r) => r.outcome === "reread").map((r) => r.status)).toEqual(expect.arrayContaining([401, 403, 404, 409]));

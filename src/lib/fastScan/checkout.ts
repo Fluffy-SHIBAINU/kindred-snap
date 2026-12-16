@@ -1,6 +1,5 @@
 /**
- * A Fast Scan checkout's answer, read the same way on the web (PayAgain) and in the iPhone app (CheckoutRunner); both
- * are held to the table in ios/KindredSnap/KindredSnapTests/FastScanLines.json ("checkoutAnswers"), so they cannot drift.
+ * A Fast Scan checkout's answer on the web (PayAgain); tests/fastScanCheckout.test.ts holds the table of answers.
  * - "open": Stripe's page, at the address answered;
  * - "not_opened": the page could not open and the case did not change (a failed call, 400, 409 try_again, 429, any 5xx,
  *   a 2xx with no usable address, a body that is not JSON): 4b says so ("The payment page did not open.");
