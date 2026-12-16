@@ -17,7 +17,7 @@ const ROOT = process.cwd();
 
 // caseAccess, canOpenCase: src/lib/server/access.ts. requireStaff, currentRole: src/lib/server/auth.ts.
 // gated: the file-local DEMO_CONTROLS check in src/app/demo/actions.ts.
-const GUARDS = ["caseAccess", "requireViewer", "signedOut", "requireStaff", "currentRole", "gated", "canOpenCase"];
+const GUARDS = ["caseAccess", "requireViewer", "signedOut", "requireStaff", "currentRole", "gated", "canOpenCase", "getViewerWithoutRecord"];
 const GUARD_CALL = new RegExp(`\\b(${GUARDS.join("|")})\\s*\\(`);
 
 const HTTP = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];

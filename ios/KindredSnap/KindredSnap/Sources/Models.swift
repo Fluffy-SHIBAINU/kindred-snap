@@ -63,6 +63,8 @@ struct ProfileScreen: Decodable, Equatable {
     let email: String
     let name: String?
     let message: String?
+    /// What "Delete my account" removes and keeps (DELETE_ACCOUNT_TEXT on the server). Absent from an older server: no delete step then.
+    var deleteText: String? = nil
 }
 
 struct ResumeScreen: Decodable, Equatable {

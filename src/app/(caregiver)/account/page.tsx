@@ -5,8 +5,11 @@ import { PrimaryAction } from "@/components/snap/PrimaryAction";
 import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { SubmitButton } from "@/components/snap/SubmitButton";
 import { SECONDARY_CLASS } from "@/components/snap/UploadForm";
+import { TEXT_CLASS } from "@/components/snap/TextAction";
 import { accountScreen, profileScreen } from "@/lib/server/screens";
-import { saveProfile } from "./actions";
+import { deleteAccountAction, saveProfile } from "./actions";
+
+const SUMMARY = TEXT_CLASS + " cursor-pointer list-none [&::-webkit-details-marker]:hidden";
 
 type Props = { searchParams?: Promise<{ profile?: string }> };
 
@@ -43,6 +46,15 @@ export default async function AccountPage({ searchParams }: Props = {}) {
           {profile.message ?? ""}
         </p>
       </form>
+      {/* App Store guideline 5.1.1(v): deleting the account, as the resolved screen's delete control is built */}
+      <details className="w-full">
+        <summary className={SUMMARY}>Delete my account</summary>
+        <form action={deleteAccountAction} className="mt-1 flex flex-col gap-3 rounded-card bg-paper-2 px-4 py-3">
+          <p className="text-sm">{profile.deleteText}</p>
+          <p className="text-sm">It cannot be undone.</p>
+          <SubmitButton className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-input border border-ink bg-transparent px-5 font-medium text-ink">Delete my account</SubmitButton>
+        </form>
+      </details>
       <TalkToPerson code={latest?.code} />
     </div>
   );

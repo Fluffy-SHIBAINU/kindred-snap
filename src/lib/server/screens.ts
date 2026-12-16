@@ -10,6 +10,7 @@ import { buildSteps } from "@/lib/progress";
 import { estimateOpportunity } from "@/lib/savings";
 import { caseAccess, ownCases, requireViewer } from "@/lib/server/access";
 import { NAME_MAX } from "@/lib/server/accounts";
+import { DELETE_ACCOUNT_TEXT } from "@/lib/server/deleteAccount";
 import { daysLeft, daysLeftText, firstName, hrefFor, shortDate } from "@/lib/server/cases";
 import { fastScanOn, practiceCasesOn } from "@/lib/server/flags";
 import { getServerStore } from "@/lib/server/store";
@@ -456,6 +457,7 @@ export const PROFILE_MESSAGES: Record<string, string> = {
   saved: "Saved.",
   too_long: `Your name is too long. Use ${NAME_MAX} characters or fewer.`,
   failed: "Your name could not be saved. Try again.",
+  delete_failed: "Your account was not deleted. Try again.",
 };
 
 /**
@@ -471,7 +473,7 @@ export async function profileScreen(sp: SearchParams = {}) {
     console.error("profile read skipped: the accounts read failed");
   }
   const key = typeof sp.profile === "string" ? sp.profile : "";
-  return { screen: "profile" as const, email: viewer.email ?? "", name, message: PROFILE_MESSAGES[key] ?? null };
+  return { screen: "profile" as const, email: viewer.email ?? "", name, message: PROFILE_MESSAGES[key] ?? null, deleteText: DELETE_ACCOUNT_TEXT };
 }
 
 /** Find Your Case: the signed-in account's own cases, newest first. Signed out: sign-in (the API answers 401). */

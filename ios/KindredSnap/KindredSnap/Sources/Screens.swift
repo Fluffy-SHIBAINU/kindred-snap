@@ -109,6 +109,7 @@ struct AccountView: View {
                     }
                     Button("Find your case") { app.open("/resume") }.buttonStyle(.secondary)
                     ProfileSection(profile: page.profile)
+                    if let text = page.profile.deleteText { DeleteAccountSection(text: text) }
                     TalkToPerson(code: a.latest?.code)
                 }
             }
@@ -140,6 +141,50 @@ struct ProfileSection: View {
             Button("Save") { runner.run(app, pending: "save") { try await app.api.saveProfile(name: name) } }
                 .buttonStyle(.secondary).disabled(runner.pending != nil)
             status(runner.message ?? profile.message)
+        }
+    }
+}
+
+/// "Delete my account" (App Store guideline 5.1.1(v)), built as the resolved screen's delete control: a text action that
+/// opens the confirm step, which says what goes and what stays (the server's words), then the outlined button.
+struct DeleteAccountSection: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let text: String
+    @State private var open = false
+    @State private var pending = false
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { withAnimation(Motion.animation(Motion.settle, reduce: reduce, fade: true)) { open.toggle() } } label: { Text("Delete my account") }
+                .buttonStyle(.textAction)
+                .accessibilityValue(open ? "Expanded" : "Collapsed")
+                .sensoryFeedback(.selection, trigger: open)
+            if open {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(text).snapFont(.body, .sm)
+                    Text("It cannot be undone.").snapFont(.body, .sm)
+                    Button {
+                        pending = true
+                        message = nil
+                        Task {
+                            message = await app.deleteAccount()
+                            pending = false
+                        }
+                    } label: {
+                        Text("Delete my account").snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink).frame(maxWidth: .infinity, minHeight: 56)
+                            .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(Palette.ink))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PlainPress()).disabled(pending)
+                    .accessibilityIdentifier("delete-account")
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper2))
+                .transition(Motion.appear(reduce: reduce))
+            }
+            status(message)
         }
     }
 }
