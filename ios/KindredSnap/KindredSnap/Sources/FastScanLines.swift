@@ -55,6 +55,9 @@ enum FastScanText {
     static let price = "$0.99"
     static let payOnProvider = "You pay on the payment provider\u{2019}s page, then come back here."
     static let continueToPayment = "Continue to payment"
+    /// The web's 4b line when the payment page did not open (approved by Shawn, 2026-12-16). Held here only so the shared
+    /// lines stay equal (FastScanLines.json); the app does not draw it: its payment moves to Apple in-app purchase.
+    static let notOpened = "The payment page did not open."
     static let paid = "Paid"
     static let next = "Next"
     static let cancelledTitle = "Payment Cancelled"
@@ -77,7 +80,7 @@ enum FastScanText {
         "running.income": runningIncome, "running.writing": runningWriting, "running.note": runningNote, "answer.restsOn": restsOn,
         "answer.policy": policy("{hospitalName}"), "answer.quoteCaption": quoteCaption("{hospitalName}"), "answer.notAGuarantee": notAGuarantee,
         "answer.askCounselling": askCounselling, "pay.firstFree": firstFree, "pay.alreadyPaid": alreadyPaid, "pay.thisOneUsesIt": thisOneUsesIt,
-        "pay.price": price, "pay.payOnProvider": payOnProvider, "pay.continueToPayment": continueToPayment, "pay.paid": paid, "pay.next": next,
+        "pay.price": price, "pay.payOnProvider": payOnProvider, "pay.continueToPayment": continueToPayment, "pay.notOpened": notOpened, "pay.paid": paid, "pay.next": next,
         "pay.cancelledTitle": cancelledTitle, "pay.nothingCharged": nothingCharged, "pay.tryAgain": tryAgain, "pay.confirmingTitle": confirmingTitle,
         "pay.takesSeconds": takesSeconds, "pay.movesOnItself": movesOnItself,
     ]

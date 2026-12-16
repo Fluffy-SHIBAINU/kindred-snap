@@ -21,8 +21,9 @@ export type FastScanE2e = { hospitals: Hospital[]; cleared: ClearedEntry[]; waiv
 /**
  * The pay step without Stripe (the 3106 server, PAYMENTS_SCAN=test with fake key strings): no payment page is drawn.
  * A checkout goes straight to its return address, and the case's household size picks what "happened" there: 2 people,
- * the person cancelled (5b); 3, Stripe finished but has not confirmed the payment (5c, for good); anyone else paid $0.99
- * (5a). Nothing here reaches Stripe.
+ * the person cancelled (5b); 3, Stripe finished but has not confirmed the payment (5c, for good); 4, Stripe makes no
+ * session (the checkout answers 502 stripe_unavailable, so 4b says the page did not open); anyone else paid $0.99 (5a).
+ * Nothing here reaches Stripe.
  */
 export class SeamPayments extends FakePayments {
   store: Store | null = null;
@@ -31,6 +32,7 @@ export class SeamPayments extends FakePayments {
     const p = this.store && params.client_reference_id ? await this.store.purchases.get(params.client_reference_id) : null;
     const c = this.store && p?.intendedCaseId ? await this.store.cases.get(p.intendedCaseId) : null;
     const size = c?.income?.householdSize;
+    if (size === 4) throw new Error("seam: Stripe makes no session for a household of 4");
     const success = (params.success_url ?? "").replace("{CHECKOUT_SESSION_ID}", view.id);
     if (size !== 2 && size !== 3) this.pay(view.id, 99);
     const url = size === 2 ? (params.cancel_url ?? "") : success;
