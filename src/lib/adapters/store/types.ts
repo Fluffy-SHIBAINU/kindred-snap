@@ -55,6 +55,19 @@ export type Purchases = {
   all(): Promise<Purchase[]>;
   /** Puts the Stripe session on a pending row that has none yet; false when the row is not such a row. */
   attachSession(id: string, sessionId: string, expiresAt: string): Promise<boolean>;
+  byAppleTransaction(transactionId: string): Promise<Purchase | null>;
+  /**
+   * Puts Apple's transaction id, and the mode Apple's environment gives it, on a pending row that has none yet: "ok";
+   * "taken" when another row already holds that transaction (one row per transaction, the unique index); "not_pending"
+   * when the row is not a pending row without a transaction.
+   */
+  attachAppleTransaction(id: string, transactionId: string, livemode: boolean): Promise<"ok" | "taken" | "not_pending">;
+  /** Ties this paid, unused scan to the case, while it is tied to none; false when it is not such a row or the case already holds a scan. */
+  holdScan(id: string, caseId: string): Promise<boolean>;
+  /** Whether an App Store Server Notification id was already handled. */
+  noticeSeen(id: string): Promise<boolean>;
+  /** Records a handled App Store Server Notification id; the same id again changes nothing. */
+  recordNotice(id: string, type: string): Promise<void>;
   /**
    * Ties a usable scan to the case: the one the case already holds (of any mode and status: one scan per case is the
    * database's rule, so the caller decides what a held row allows), else the account's free scan of this mode, else its

@@ -841,14 +841,13 @@ final class ScanRunner {
     }
 }
 
-/// Starts a Fast Scan checkout (4b's "Continue to payment", 5b's "Try again") and opens the payment provider's page in
-/// Safari, never in the app. 4b first sends the answers with the scan, so the case keeps them for the paid scan, as the
-/// web's "Continue" keeps them: a 409 payment_needed is the expected answer, and a scan that runs after all (a free one
-/// came back) opens its answer. When no checkout can start, the screen is read again from the server (`fallback`), as
-/// the web's PayAgain goes back to /ready, and no line is added; with the switch gone, Home.
+/// 4b's "Continue to payment": the purchase through Apple, inside the app (Purchases.buy). After the server recorded it,
+/// the case's pay screen runs the scan (5a), replacing 4b as the web's return page replaces it. Closing Apple's sheet
+/// says nothing; a purchase waiting for approval, one that failed, or one the server has not confirmed yet says so here.
+/// When no purchase can start, the screen is read again from the server (`fallback`); with the switch gone, Home.
 @MainActor
 @Observable
-final class CheckoutRunner {
+final class BuyRunner {
     var pending = false
     var message: String?
 
@@ -859,55 +858,19 @@ final class CheckoutRunner {
         let from = app.path.last
         Task {
             defer { pending = false }
-            let step = await Self.flow(app.api, caseId: caseId, answers: answers)
-            // swiped back while it ran: the answer belongs to a screen the reader has left
+            let step = await app.purchases.buy(caseId: caseId, answers: answers)
+            // swiped back while it ran: the answer belongs to a screen the reader has left (a recorded payment is safe on the server)
             guard app.path.last == from else { return }
             switch step {
-            case .pay(let url):
-                app.payingCase = caseId
-                _ = await UIApplication.shared.open(url)
+            case .paid(let id): app.open("/case/\(id)/pay", replace: true)
             case .scan(.open(let next)): app.open(next)
             case .scan(.rejected(let key)): rejected(key)
             case .scan(.gone), .gone: app.fastScanGone()
-            case .scan(.signedOut): app.noteSignedOut(); await app.signIn()
-            case .scan(.failed(let m)): message = m
+            case .scan(.signedOut), .signedOut: app.noteSignedOut(); await app.signIn()
+            case .scan(.failed(let m)), .say(let m): message = m
             case .scan(.payStep), .fallback: await fallback()
+            case .stay: break
             }
-        }
-    }
-
-    /// Where a checkout leads, without the screen (unit-tested).
-    enum Step: Equatable {
-        case pay(URL)
-        case scan(ScanStep)
-        case gone
-        case fallback
-    }
-
-    nonisolated static func flow(_ api: APIClient, caseId: String, answers: ScanForm?) async -> Step {
-        if let answers {
-            do {
-                let next = try await api.runScan(caseId, answers)
-                return .scan(ScanStep.of(next: next, caseId: caseId))
-            } catch APIError.conflict {
-                // payment_needed: the answers are kept on the case; on to the payment
-            } catch {
-                return .scan(ScanStep.of(error: error))
-            }
-        }
-        do {
-            return of(try await api.checkout(caseId: caseId))
-        } catch {
-            return .scan(ScanStep.of(error: error))
-        }
-    }
-
-    /// A checkout's answer: the page, Home for a switch that is off (403 payments_off, 404), else the screen again.
-    nonisolated static func of(_ answer: Checkout) -> Step {
-        switch answer {
-        case .open(let url): .pay(url)
-        case .refused(let status, _) where status == 403 || status == 404: .gone
-        case .refused: .fallback
         }
     }
 }
@@ -1365,7 +1328,7 @@ struct ReadyView: View {
     let q: QuestionsScreen
     var reload: () async -> Void = {}
     @State private var runner = ScanRunner()
-    @State private var checkout = CheckoutRunner()
+    @State private var buyer = BuyRunner()
 
     var body: some View {
         Group {
@@ -1432,26 +1395,32 @@ struct ReadyView: View {
         }
     }
 
-    /// Mock 4b: "$0.99", the line on paying on the provider's page, and "Continue to payment", which opens that page in Safari.
+    /// Mock 4b in the app: the price Apple gives for this storefront (Product.displayPrice), the line on paying through
+    /// the App Store, and "Continue to payment", which opens Apple's purchase sheet. While the price loads the button
+    /// waits; when the product cannot be loaded there is no button, and the screen says so.
     private func payFor(_ form: ScanForm) -> some View {
-        Shell {
+        let purchases = app.purchases
+        return Shell {
             pad {
                 FlowRow(step: 2)
                 Text(FastScanText.readyTitle).h1().padding(.vertical, 4)
-                card(FastScanText.price)
-                Text(FastScanText.payOnProvider).snapFont(.body, .lg)
-                status(checkout.message)
+                card(purchases.price)
+                Text(purchases.priceFailed ? BuyText.unavailable : BuyText.payThroughApple).snapFont(.body, .lg)
+                status(buyer.message)
                 TalkToPerson(code: q.code)
             }
         } bar: {
             ActionBar {
-                Button(FastScanText.continueToPayment) {
-                    checkout.start(app, caseId: q.id, answers: form, rejected: rejected, fallback: reload)
+                if !purchases.priceFailed {
+                    Button(FastScanText.continueToPayment) {
+                        buyer.start(app, caseId: q.id, answers: form, rejected: rejected, fallback: reload)
+                    }
+                    .buttonStyle(.primary).disabled(buyer.pending || purchases.price == nil)
                 }
-                .buttonStyle(.primary).disabled(checkout.pending)
                 Button(FastScanText.readyChange) { app.open("/case/\(q.id)/questions") }.buttonStyle(.textAction)
             }
         }
+        .task { await purchases.loadPrice() }
     }
 
     private func run(_ form: ScanForm) {
@@ -1468,7 +1437,7 @@ struct ReadyView: View {
 
 /// Mock 5a: "We're On It" and the progress feed while the scan runs. The rows light in turn while the answer is on its
 /// way (650 ms each, as the web's); under Reduce Motion they change without moving. After a payment (the pay screen),
-/// "Paid $0.99." with the amount Stripe took, and "Next" to the answer, which the screen also goes to by itself once
+/// "Paid $0.99." with the amount the server recorded, and "Next" to the answer, which the screen also goes to by itself once
 /// the feed has lit (as the web's PaidRunning: three steps and 300 ms); leaving the screen stops that.
 struct RunningView: View {
     @Environment(AppModel.self) private var app
@@ -1522,15 +1491,15 @@ struct RunningView: View {
 
 // MARK: 5a, 5b, 5c After the payment page
 
-/// The pay screen (GET /api/v1/cases/<id>/pay), read when the app is back from Safari: 5a paid, the scan ran (the feed,
-/// then the answer); 5b cancelled, nothing was charged ("Try again" opens a new payment page, "Done for now" goes Home);
-/// 5c still confirming, read again every 1.5 s while the screen shows (as the web's Poller), and never past leaving it.
+/// The pay screen (GET /api/v1/cases/<id>/pay), opened once the server recorded the Apple purchase: 5a paid, the scan
+/// ran (the feed, then the answer). 5b and 5c come only from a checkout started on the web: 5b cancelled, nothing was
+/// charged ("Try again" goes to 4b, where the app buys through Apple; "Done for now" goes Home); 5c still confirming,
+/// read again every 1.5 s while the screen shows (as the web's Poller), and never past leaving it.
 /// A step this build does not know makes no payment claim: the case's own screen is read from the server again.
 struct PayView: View {
     @Environment(AppModel.self) private var app
     let p: PayScreen
     var reload: () async -> Void = {}
-    @State private var checkout = CheckoutRunner()
 
     /// The form a pay step draws; `unknown` for a step a newer server may answer.
     enum Shape: Equatable {
@@ -1577,15 +1546,12 @@ struct PayView: View {
                 pad {
                     Text(FastScanText.cancelledTitle).h1()
                     Text(FastScanText.nothingCharged).snapFont()
-                    status(checkout.message)
                     TalkToPerson(code: p.code)
                 }
             } bar: {
                 ActionBar {
-                    Button(FastScanText.tryAgain) {
-                        checkout.start(app, caseId: p.id, answers: nil) { app.open("/case/\(p.id)/ready", replace: true) }
-                    }
-                    .buttonStyle(.primary).disabled(checkout.pending)
+                    Button(FastScanText.tryAgain) { app.open("/case/\(p.id)/ready", replace: true) }
+                        .buttonStyle(.primary)
                     Button(FastScanText.doneForNow) { app.goHome() }.buttonStyle(.textAction)
                 }
             }

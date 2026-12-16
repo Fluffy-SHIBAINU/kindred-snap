@@ -28,7 +28,7 @@ function splitTop(body: string): string[] {
   return parts;
 }
 
-// shortcut: reads only one-line `create table ... (...);` column definitions; upgrade to a real SQL parser (or also read `alter table ... add column`) once a migration adds a column any other way or puts an `in (...)` check in a table-level constraint (those are not read).
+// shortcut: reads only one-line `create table ... (...);` column definitions and one-line `alter table t add column [if not exists] c ...;`; upgrade to a real SQL parser once a migration adds a column any other way or puts an `in (...)` check in a table-level constraint (those are not read).
 const CREATE = /^create table (?:if not exists )?(\w+) \((.*)\);$/;
 const NOT_A_COLUMN = new Set(["constraint", "primary", "unique", "foreign", "check", "exclude"]);
 const columns: Record<string, Set<string>> = {};
@@ -37,9 +37,12 @@ const unparsed: string[] = [];
 // A later migration that replaces a check (0005: `alter table t drop constraint c, add constraint c check (col in (...))`)
 // replaces that column's list; migrations are read in file order.
 const REPLACED_CHECK = /^alter table (\w+) .*\badd constraint \w+ check \((\w+) in \(([^)]*)\)\);$/;
+const ADDED_COLUMN = /^alter table (\w+) add column (?:if not exists )?(\w+) [^,]*;$/;
 for (const line of sql.split("\n").map((l) => l.trim())) {
   const replaced = REPLACED_CHECK.exec(line);
   if (replaced) checks[`${replaced[1]}.${replaced[2]}`] = [...replaced[3].matchAll(/'([^']*)'/g)].map((v) => v[1]);
+  const added = ADDED_COLUMN.exec(line);
+  if (added) (columns[added[1]] ??= new Set()).add(added[2]);
   if (!/^create table\b/i.test(line)) continue;
   const m = CREATE.exec(line);
   if (!m) { unparsed.push(line); continue; }
@@ -109,14 +112,14 @@ const sampleResponse: Required<ResponseLetter> = {
 };
 const samplePurchase: Required<Purchase> = {
   id: "p1", accountId: "kindred:a", kind: "case_review", source: "stripe", livemode: false, status: "paid", intendedCaseId: "c1", caseId: "c1",
-  amountCents: 4999, currency: "usd", promo: "p", stripeCheckoutSessionId: "cs_test_1", stripePaymentIntentId: "pi_1", hospitalCcn: "000000",
+  amountCents: 4999, currency: "usd", promo: "p", stripeCheckoutSessionId: "cs_test_1", stripePaymentIntentId: "pi_1", appleTransactionId: "2000000001", hospitalCcn: "000000",
   sheetVersion: "v1", refundNote: "n", createdAt: "2026-11-09T00:00:00.000Z", expiresAt: "2026-11-09T00:00:00.000Z", paidAt: "2026-11-09T00:00:00.000Z",
   usedAt: "2026-11-09T00:00:00.000Z", deliveredAt: "2026-11-09T00:00:00.000Z", fraudWarningAt: "2026-11-09T00:00:00.000Z",
 };
 const sampleAudit: Required<Omit<AuditEvent, "id" | "caseId">> = { at: "2026-11-09T00:00:00.000Z", actor: "u1", role: "helper", action: "case.created", details: { k: "v" } };
 
 // The tables the store writes. stripe_events is written only inside purchase_move (0004_purchases.sql).
-const STORE_TABLES = ["cases", "documents", "findings", "actions", "resolutions", "consents", "responses", "audit_events", "meta", "accounts", "purchases"];
+const STORE_TABLES = ["cases", "documents", "findings", "actions", "resolutions", "consents", "responses", "audit_events", "meta", "accounts", "purchases", "apple_notices"];
 
 describe("supabase migration columns", () => {
   it("parses every create table in the migrations", () => {
@@ -139,6 +142,7 @@ describe("supabase migration columns", () => {
     await store.accounts.touch("kindred:a", "a@example.test", "2026-11-09T00:00:00.000Z");
     await store.accounts.saveName("kindred:a", "a@example.test", "A", "2026-11-09T00:00:00.000Z");
     await store.purchases.insertOnce(samplePurchase);
+    await store.purchases.recordNotice("notice-1", "REFUND");
 
     expect(Object.keys(written).sort()).toEqual([...STORE_TABLES].sort());
     for (const [table, keys] of Object.entries(written)) {
@@ -159,7 +163,7 @@ const COMPARED: Record<string, string[]> = {
   "actions.status": Object.keys({ drafted: true, approved: true, sent_simulated: true, responded: true } satisfies Record<Action["status"], true>),
   "consents.role": Object.keys({ patient: true, helper: true } satisfies Record<Consent["role"], true>),
   "purchases.kind": Object.keys({ fast_scan: true, case_review: true } satisfies Record<PurchaseKind, true>),
-  "purchases.source": Object.keys({ free: true, open: true, stripe: true } satisfies Record<PurchaseSource, true>),
+  "purchases.source": Object.keys({ free: true, open: true, stripe: true, apple: true } satisfies Record<PurchaseSource, true>),
   "purchases.status": Object.keys({ pending: true, paid: true, expired: true, refunded: true, disputed: true, duplicate_paid: true } satisfies Record<PurchaseStatus, true>),
 };
 const SKIPPED: Record<string, string> = {

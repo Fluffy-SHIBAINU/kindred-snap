@@ -207,4 +207,18 @@ describe("/admin/payments", () => {
     const html = renderToStaticMarkup(await AdminPaymentsPage());
     for (const shown of ["Mode", "Test", "Live"]) expect(html).toContain(shown);
   });
+
+  it("lists the iPhone app's Apple purchases apart, with Apple's transaction id and that Apple makes their refunds", async () => {
+    const started = await pending({ source: "apple" });
+    const paid = await pending({ source: "apple", livemode: true });
+    await store.purchases.attachAppleTransaction(paid.id, "2000000123", true);
+    await store.purchases.move(paid.id, "paid", { at: T0, amountCents: 99, currency: "usd" });
+    session.admin = true;
+    const s = await adminPaymentsScreen();
+    expect(s.apple.map((p) => [p.id, p.source, p.appleTransactionId])).toEqual([[paid.id, "apple", "2000000123"]]);
+    expect(s.apple.map((p) => p.id)).not.toContain(started.id);
+    expect(s.accounts.find((a) => a.accountId === OWNER && a.livemode)).toMatchObject({ apple: 1, paid: 1 });
+    const html = renderToStaticMarkup(await AdminPaymentsPage());
+    for (const shown of ["Apple Purchases", "2000000123", "Apple makes any refund; it cannot be made by hand in Stripe."]) expect(html).toContain(shown);
+  });
 });

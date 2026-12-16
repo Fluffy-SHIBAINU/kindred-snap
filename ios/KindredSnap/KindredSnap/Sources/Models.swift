@@ -246,7 +246,7 @@ struct QuestionsScreen: Decodable, Equatable {
     var before: String? = nil
 }
 
-/// GET /api/v1/cases/<id>/pay (screens.ts payScreen), after Stripe's page: 5a paid (the scan ran; `next` is its answer),
+/// GET /api/v1/cases/<id>/pay (screens.ts payScreen), after the purchase: 5a paid (the scan ran; `next` is its answer),
 /// 5b cancelled, 5c still confirming.
 struct PayScreen: Decodable, Equatable {
     let id: String

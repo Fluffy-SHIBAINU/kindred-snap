@@ -1,0 +1,40 @@
+{
+  "identifier" : "5E1C0A39-6F0B-4C1F-9C55-3A7C2B0F5A01",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6739000001",
+      "localizations" : [
+        {
+          "description" : "One Fast Scan of a hospital's financial-assistance policy for one case.",
+          "displayName" : "Fast Scan",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "dev.kindred.snap.fastscan",
+      "referenceName" : "Fast Scan",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6739000000",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
