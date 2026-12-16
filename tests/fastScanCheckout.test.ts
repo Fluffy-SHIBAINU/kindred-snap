@@ -120,10 +120,20 @@ describe("5b's note to 4b (sessionStorage)", () => {
 describe("the button (PayAgain)", () => {
   const src = readFileSync("src/components/snap/PayAgain.tsx", "utf8");
   it("clears the lines before a new try, keeps focus (aria-disabled, never disabled), and holds the lines in one status region", () => {
-    expect(src.indexOf("setFailed(false)")).toBeGreaterThan(src.indexOf("async function go()"));
-    expect(src.indexOf("setFailed(false)")).toBeLessThan(src.indexOf("await askCheckout"));
+    const go = src.slice(src.indexOf("async function go()"));
+    expect(go.indexOf("setFailed(false)")).toBeGreaterThan(0);
+    expect(go.indexOf("setFailed(false)")).toBeLessThan(go.indexOf("await askCheckout"));
     expect(src).not.toMatch(/[^-]disabled=\{/);
     expect(src.match(/role="status"/g)).toHaveLength(1);
+  });
+  it("a page restored from the back/forward cache (4b and 5b alike) starts afresh; the listener goes with the button (PR 6e)", () => {
+    const restored = src.slice(src.indexOf("const restored"), src.indexOf("async function go()"));
+    expect(restored).toMatch(/if \(!e\.persisted\) return;\s+press\.current\+\+;\s+setBusy\(false\);\s+setFailed\(false\);/);
+    expect(restored).toContain('window.addEventListener("pageshow", restored)');
+    expect(restored).toContain('return () => window.removeEventListener("pageshow", restored)');
+    // an answer to a press made before the restore (or before a newer press) moves nobody and shows no lines
+    const go = src.slice(src.indexOf("async function go()"));
+    expect(go).toMatch(/const mine = \+\+press\.current;\s+const next = afterCheckout\(await askCheckout\([^)]*\), notOpened, fallback\);\s+if \(mine !== press\.current\) return;/);
   });
   it("4b shows, 5b carries, Case review neither", () => {
     expect(readFileSync("src/components/snap/PayForScan.tsx", "utf8")).toContain('notOpened="show"');

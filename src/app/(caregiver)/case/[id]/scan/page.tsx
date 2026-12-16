@@ -1,12 +1,9 @@
 import { notFound, redirect } from "next/navigation";
-import { ActionBar } from "@/components/snap/ActionBar";
 import { CaseView } from "@/components/snap/CaseTile";
 import { FastScanAnswer } from "@/components/snap/FastScanAnswer";
 import { FlowRow } from "@/components/snap/FlowSteps";
 import { FreshOnReturn } from "@/components/snap/FreshOnReturn";
-import { PrimaryAction } from "@/components/snap/PrimaryAction";
-import { TalkToPerson } from "@/components/snap/TalkToPerson";
-import { TextAction } from "@/components/snap/TextAction";
+import { ScanAnswerBar } from "@/components/snap/ScanAnswerBar";
 import { linesFor } from "@/lib/fastScan/lines";
 import { fastScanPagesOn } from "@/lib/server/scan";
 import { scanScreen } from "@/lib/server/screens";
@@ -37,22 +34,7 @@ export default async function ScanAnswerPage({ params }: Props) {
         <FlowRow step={3} />
         <FastScanAnswer lines={lines} hospitalName={r.hospitalName} quotes={quotes} />
       </CaseView>
-      <ActionBar>
-        {key === "unreachable" ? (
-          <>
-            <PrimaryAction href={`/case/${id}/ready`}>Try again</PrimaryAction>
-            <TextAction href="/scan">Pick another hospital</TextAction>
-          </>
-        ) : key === "cant" ? (
-          <>
-            <PrimaryAction href="/scan">Pick another hospital</PrimaryAction>
-            <TextAction href="/">Done for now</TextAction>
-          </>
-        ) : (
-          <PrimaryAction href="/">Done for now</PrimaryAction>
-        )}
-        <TalkToPerson code={r.code} />
-      </ActionBar>
+      <ScanAnswerBar id={id} code={r.code} answer={key} />
     </>
   );
 }

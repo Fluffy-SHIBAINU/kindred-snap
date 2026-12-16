@@ -17,7 +17,7 @@ import { getServerStore } from "@/lib/server/store";
 import { getPayments } from "@/lib/adapters/payments";
 import type { Store } from "@/lib/adapters/store/types";
 import { markPaid } from "@/lib/server/payments";
-import { beforeRun, holdsNonAnswer, runScan, settleScan } from "@/lib/server/scan";
+import { beforeRun, holdsNonAnswer, runScan, settleScan, whyCantCheck } from "@/lib/server/scan";
 import { parseWalkHints, walkSuffix } from "@/lib/server/walk";
 import { stateName } from "@/lib/states";
 import { formatDate } from "@/lib/templates/facts";
@@ -334,7 +334,7 @@ export async function questionsScreen(id: string, sp: SearchParams) {
 }
 
 /**
- * Mock 4a in its free form (web only): the answers kept by "Continue", ready to run. The form carries them back to the
+ * Mock 4a in its free form, or 4b (web only): the answers kept by "Continue", ready to run. The form carries them back to the
  * scan, which checks them again. A case with no kept answers goes back to its questions.
  */
 export async function readyScreen(id: string) {
@@ -347,12 +347,16 @@ export async function readyScreen(id: string) {
   const before = await beforeRun(store, c);
   // a refunded or disputed scan allows no re-run (plan §2.2): the stored answer stays where it is
   if (before === "no_rerun") redirect(`/case/${id}/scan`);
+  // 4b only: a hospital Snap cannot check now shows the picker's answer (6f, W19, W18) in 4b's place, before any payment.
+  // Read, never stored: the case, its answers and the ledger stay as they are, and the next visit asks again.
+  const cant = before === "pay" && c.hospitalCcn ? await whyCantCheck(c.hospitalCcn) : null;
   return {
     screen: "ready" as const,
     id,
     code: c.code,
     hospitalName: c.hospitalName,
     before,
+    cant,
     answers: {
       income: String(i.annualCents / 100),
       household: String(i.householdSize),
