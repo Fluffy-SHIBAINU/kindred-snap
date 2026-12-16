@@ -181,6 +181,32 @@ describe("Delete this scan, with PRACTICE_CASES unset (as on live)", () => {
     expect(store.files.paths()).toEqual([]);
   });
 
+  it("a delete stopped after its tombstone: reported not deleted, and the next try writes the audit row once and gives the held scan back", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const c = await newScanCase();
+    const row: Purchase = { id: crypto.randomUUID(), accountId: OWNER, kind: "fast_scan", source: "stripe", livemode: false, status: "paid", intendedCaseId: c.id, amountCents: 99, createdAt: T0, paidAt: T0 };
+    await store.purchases.insertOnce(row);
+    expect(await store.purchases.holdScan(row.id, c.id)).toBe(true);
+    const append = store.appendAudit.bind(store);
+    const spy = vi.spyOn(store, "appendAudit").mockImplementationOnce(async () => {
+      throw new Error("audit write failed");
+    });
+    expect(await del(c.id)).toEqual({ status: 500, body: { error: "delete_failed" } });
+    expect((await store.cases.get(c.id))!.deletedAt).toBeTruthy();
+    spy.mockImplementation(append);
+    expect((await del(c.id)).body).toEqual({ next: "/account?profile=scan_deleted" });
+    expect((await store.audit(c.id)).filter((e) => e.action === "case.deleted")).toHaveLength(1);
+    expect((await store.purchases.get(row.id))!.caseId).toBeUndefined();
+  });
+
+  it("the delete opened for Fast Scan opens nothing of the practice flow: a practice case answers not found and stays", async () => {
+    const scan = await newScanCase();
+    const practice: Case = { ...scan, id: "practice-own", code: "SNAP-PRACTI", eligibility: undefined, fixtureKey: "main" };
+    await store.cases.put(practice);
+    expect(await del(practice.id)).toEqual({ status: 404, body: { error: "not_found" } });
+    expect((await store.cases.get(practice.id))!.deletedAt).toBeUndefined();
+  });
+
   it("a second tap, and an old link: the second lands where the first did; the screens and the photo are gone", async () => {
     const c = await photoCase();
     await del(c.id);
