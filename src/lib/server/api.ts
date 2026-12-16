@@ -2,6 +2,7 @@ import { getURLFromRedirectError } from "next/dist/client/components/redirect";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { getAccessFallbackHTTPStatus, isHTTPAccessFallbackError } from "next/dist/client/components/http-access-fallback/http-access-fallback";
 import { SNAP_ORIGIN } from "@/lib/signIn";
+import { practiceCasesOn } from "./flags";
 import { getViewer } from "./supabaseAuth";
 
 /**
@@ -64,6 +65,9 @@ export async function respond(run: () => Promise<unknown>): Promise<Response> {
   } catch (e) {
     if (isRedirectError(e)) {
       const next = getURLFromRedirectError(e);
+      // while PRACTICE_CASES is off, Home is the closed practice flow's answer (access.ts practiceClosed), and the only
+      // redirect to "/" a reachable route can throw: the API refuses it as a missing case. On, it is { next: "/" } as before.
+      if (next === "/" && !practiceCasesOn()) return json({ error: "not_found" }, 404);
       return next.startsWith("/sign-in") ? json({ error: "unauthenticated" }, 401) : json({ next });
     }
     if (isHTTPAccessFallbackError(e)) {

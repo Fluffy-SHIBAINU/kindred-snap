@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { practiceCasesOn } from "@/lib/server/flags";
 
 /**
  * The synthetic demo bill as a download, so a caregiver can run the flow with a file of their own. Public: it is the
@@ -8,6 +9,8 @@ import { join } from "node:path";
  * fixture extractor recognises the upload.
  */
 export async function GET() {
+  // the practice flow is closed while PRACTICE_CASES is off: Home
+  if (!practiceCasesOn()) return new Response(null, { status: 307, headers: { Location: "/", "Cache-Control": "no-store" } });
   const bytes = readFileSync(join(process.cwd(), "fixtures", "documents", "bill-main.png"));
   return new Response(new Uint8Array(bytes), {
     headers: {

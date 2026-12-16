@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { practiceCasesOn } from "./flags";
 
 export type StaffRole = "staff" | "anonymous";
 
@@ -15,9 +16,12 @@ export async function currentRole(): Promise<StaffRole> {
   return roleFromEnv();
 }
 
-/** Returns the role, or throws notFound() so a non-staff request sees the not-available page and never the data. */
+/**
+ * Returns the role, or throws notFound() so a non-staff request sees the not-available page and never the data. The
+ * staff workspace shows the practice flow's simulated cases, so it is closed while PRACTICE_CASES is off.
+ */
 export async function requireStaff(): Promise<"staff"> {
   const role = await currentRole();
-  if (role !== "staff") notFound();
+  if (role !== "staff" || !practiceCasesOn()) notFound();
   return role;
 }

@@ -137,3 +137,15 @@ test("a paid scan given back by a non-answer: 4a with no price, “You already p
   await page.waitForURL(/\/case\/[^/]+\/scan$/);
   await expect(page.getByRole("heading", { level: 1, name: "A Reduction Looks Likely" })).toBeVisible();
 });
+
+// moved from the 3104 spec, which now runs PRACTICE_CASES off: this server keeps the practice flow on
+test("a real bill case stopped by the investigation lock goes to the picker, which says why (W36)", async ({ page }) => {
+  await page.goto("/case/00000000-0000-4000-8000-0000000e2e36/income");
+  await page.getByLabel("Test’s yearly household income, about").fill("37,560");
+  await page.getByLabel("People in Test’s home").fill("1");
+  await page.getByRole("button", { name: "Start the case" }).click();
+  await page.waitForURL(/\/scan\?from=bill$/);
+  await expect(page.getByText("To check this bill, choose the hospital that sent it.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Which Hospital Sent the Bill?" })).toBeVisible();
+  await check(page, "20-picker-w36");
+});

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { buildSteps } from "@/lib/progress";
-import { requireViewer } from "@/lib/server/access";
+import { requirePractice, requireViewer } from "@/lib/server/access";
 import { extractDocument, fieldValue, fixtureKeyOf, newCaseCode, now, storeDocument, uploadFrom } from "@/lib/server/cases";
 import { getServerStore } from "@/lib/server/store";
 import { newWalkId } from "@/lib/server/walk";
@@ -14,6 +14,8 @@ const unreadableHref =(reason: string) => "/snap?unreadable=" + encodeURICompone
 export async function createCaseFromUpload(formData: FormData): Promise<void> {
   // the signed-in account owns the case it starts; signed out goes to sign-in and back to /snap
   const ownerId = (await requireViewer("/snap")).id;
+  // the bill flow is the practice flow: closed while PRACTICE_CASES is off (Home; the API answers 404)
+  requirePractice();
   // the demo bill is a walk case: it materialises from fixtures, for this owner, on whichever instance serves the next page
   if (formData.get("demo") === "main") redirect(`/case/${newWalkId()}/income`);
   const up = await uploadFrom(formData);

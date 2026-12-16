@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SimulatedBadge } from "@/components/snap/Badges";
 import { DEMO_CASE_ID, demoClockFor } from "@/lib/caseFlow";
-import { demoControlsEnabled } from "@/lib/server/flags";
+import { demoControlsEnabled, practiceCasesOn } from "@/lib/server/flags";
 import { getServerStore } from "@/lib/server/store";
 import { STATE_LABELS } from "@/lib/staff/dashboard";
 import { formatDate } from "@/lib/templates/facts";
@@ -15,7 +15,7 @@ const BUTTON = "motion-lift flex min-h-14 w-full items-center justify-center rou
 /** Controls for the demo video. Gated by DEMO_CONTROLS (src/lib/server/flags.ts); anyone else sees the not-available page. */
 export default async function DemoPage() {
   await connection();
-  if (!demoControlsEnabled()) notFound();
+  if (!demoControlsEnabled() || !practiceCasesOn()) notFound();
   const store = await getServerStore();
   const clock = await demoClockFor(store);
   const c = await store.cases.get(DEMO_CASE_ID);
