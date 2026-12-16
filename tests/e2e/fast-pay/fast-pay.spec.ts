@@ -108,6 +108,29 @@ test("not confirmed yet: 5c, which keeps asking by itself", async ({ page }) => 
   await check(page, "24-5c-confirming");
 });
 
+test("the payment page did not open (Stripe made no session, 502): 4b stays, says so under the button, and the button works again", async ({ page }) => {
+  await toReady(page, "4");
+  const button = page.getByRole("button", { name: "Continue to payment" });
+  const status = page.getByRole("status").filter({ hasText: "The payment page did not open." });
+  await button.click();
+  // one polite region (role status), both sentences, one per line; the person stays on 4b and focus stays on the button
+  await expect(status.locator("p")).toHaveText(["The payment page did not open.", "Nothing was charged."]);
+  await expect(page).toHaveURL(/\/ready$/);
+  await expect(button).toBeFocused();
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  await check(page, "26-4b-not-opened");
+  // pressing again clears the lines before the new try, then they show again (the seam refuses again)
+  await page.route("**/api/v1/checkout", async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await button.click();
+  await expect(page.getByText("The payment page did not open.")).toHaveCount(0);
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(status.locator("p")).toHaveText(["The payment page did not open.", "Nothing was charged."]);
+  await expect(page).toHaveURL(/\/ready$/);
+});
+
 test("a paid scan given back by a non-answer: 4a with no price, “You already paid for a scan.” and “This one uses it.”, and the button runs it", async ({ page }) => {
   // Harbor Point: the seam's Waive answers its sheet and is unreachable in turn, so the paid scan meets 6f and goes back
   // unused. A checkout that meets the unreachable turn is refused (cant_check) and /ready loads again: press once more.

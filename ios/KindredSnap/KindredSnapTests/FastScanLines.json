@@ -1055,6 +1055,10 @@
       "text": "Continue to payment",
       "web": "src/lib/fastScan/payLines.ts"
     },
+    "pay.notOpened": {
+      "text": "The payment page did not open.",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
     "pay.paid": {
       "text": "Paid",
       "web": "src/lib/fastScan/payLines.ts"

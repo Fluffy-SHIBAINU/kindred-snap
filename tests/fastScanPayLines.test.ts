@@ -17,6 +17,8 @@ describe("the pay step's lines are the approved ones (A16)", () => {
       price: "$0.99",
       payOnProvider: "You pay on the payment provider’s page, then come back here.",
       continueToPayment: "Continue to payment",
+      // approved word for word by Shawn on 2026-12-16 (Fast Scan PR 6d); not in the mocks' STRINGS.md
+      notOpened: "The payment page did not open.",
       paid: "Paid",
       next: "Next",
       cancelledTitle: "Payment Cancelled",
