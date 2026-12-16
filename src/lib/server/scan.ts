@@ -97,18 +97,27 @@ export async function settleScan(store: Store, c: Case, deps: ScanDeps = {}): Pr
   await settleHeldScan(store.purchases, c.ownerId, c.id, stored.answer.usesScan, (deps.now ?? nowIso)());
 }
 
+/** Why Snap may not answer from a hospital now, and the answer that says so (6f, W19 or W18). */
+export type CheckRefusal = { answer: Answer; reason: string };
+
 /**
- * Whether Snap may answer from this hospital now (the cleared list, Waive and a sheet the rules can read, as the scan
- * checks them): checkout asks before Stripe is called (A6). A sheet with no income levels and no programs cannot be.
+ * Why Snap may not answer from this hospital now, or null: the cleared list, Waive and a sheet the rules can read, as the
+ * scan checks them, and a sheet with no income levels and no programs (W18). One reason for every place that asks: the
+ * picker (startScan), checkout before Stripe is called (canCheck, A6) and 4b (readyScreen). Reads Waive each time.
  */
-export async function canCheck(ccn: string, deps: ScanDeps = {}): Promise<boolean> {
+export async function whyCantCheck(ccn: string, deps: ScanDeps = {}): Promise<CheckRefusal | null> {
   const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
-  if (!gate.ok) return false;
+  if (!gate.ok) return { answer: refusalAnswer(gate.reason), reason: gate.reason };
   const sheet = sheetOf(gate.sheet);
-  return sheet != null && !answersAtPicker(sheet);
+  if (!sheet) return { answer: refusalAnswer("waive_error"), reason: "sheet_unreadable" };
+  if (answersAtPicker(sheet)) return { answer: noIncomeRules(), reason: "no_income_rules" };
+  return null;
 }
 
-export type StartResult = { ok: true; caseId: string; hospital: Hospital } | { ok: false; hospital: Hospital | null; answer: Answer | null; reason: string };
+/** Whether Snap may answer from this hospital now (whyCantCheck): checkout asks before Stripe is called (A6). */
+export const canCheck = async (ccn: string, deps: ScanDeps = {}): Promise<boolean> => (await whyCantCheck(ccn, deps)) === null;
+
+export type StartResult = { ok: true; caseId: string; hospital: Hospital } | ({ ok: false; hospital: Hospital | null } & (CheckRefusal | { answer: null; reason: string }));
 
 /** The sheet through the rules' own reader (not the adapter's), which checks every field the rules read; null when it cannot be read. */
 function sheetOf(s: { eligibility: unknown; programs?: unknown }): Sheet | null {
@@ -132,11 +141,8 @@ const answersAtPicker = (s: Sheet) =>
 export async function startScan(store: Store, ownerId: string, ccn: string, deps: ScanDeps = {}): Promise<StartResult> {
   const hospital = hospitalByCcn(ccn);
   if (!hospital) return { ok: false, hospital: null, answer: null, reason: "unknown_hospital" };
-  const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
-  if (!gate.ok) return { ok: false, hospital, answer: refusalAnswer(gate.reason), reason: gate.reason };
-  const sheet = sheetOf(gate.sheet);
-  if (!sheet) return { ok: false, hospital, answer: refusalAnswer("waive_error"), reason: "sheet_unreadable" };
-  if (answersAtPicker(sheet)) return { ok: false, hospital, answer: noIncomeRules(), reason: "no_income_rules" };
+  const refused = await whyCantCheck(ccn, deps);
+  if (refused) return { ok: false, hospital, ...refused };
   const at = (deps.now ?? nowIso)();
   const eligibility: Eligibility = { fplPercent: null, status: "unknown", discountPercent: null, quote: null, sourceUrl: null, hospitalCcn: ccn, basis: "waive" };
   const c: Case = {

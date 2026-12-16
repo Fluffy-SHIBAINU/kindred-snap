@@ -236,6 +236,16 @@ final class PurchasesTests: XCTestCase {
         XCTAssertEqual(StubProtocol.paths, ["/api/v1/cases/c9/scan"])
     }
 
+    /// The hospital stopped being checkable between 4b and the purchase (PR 6f): no sheet, and the screen is read again,
+    /// which then answers 4b's `cant` (ReadyView.refusal).
+    func testCantCheckOnThePurchaseOpensNoSheetAndReadsTheScreenAgain() async {
+        StubProtocol.queue = [(409, #"{"error":"payment_needed"}"#), (409, #"{"error":"cant_check"}"#)]
+        let step = await purchases.buy(caseId: "c9", answers: ScanForm())
+        XCTAssertEqual(step, .fallback)
+        XCTAssertTrue(store.tokens.isEmpty, "Apple's sheet never opened")
+        XCTAssertEqual(StubProtocol.paths, ["/api/v1/cases/c9/scan", "/api/v1/apple/purchase"])
+    }
+
     func testThePriceIsApplesAndAMissingProductOffersNoBuy() async {
         await purchases.loadPrice()
         XCTAssertEqual(purchases.price, "$0.99")

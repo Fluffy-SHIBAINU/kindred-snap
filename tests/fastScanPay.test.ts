@@ -259,20 +259,119 @@ describe("POST /api/v1/checkout for a Fast Scan", () => {
   });
 });
 
-describe("cant_check between the ready screen and the checkout (PR 6d, checked and reported, not changed)", () => {
-  it("the checkout answers 409 cant_check, and /ready draws 4b again (before: pay), not 6f: the button reads it again with no line", async () => {
+describe("a hospital that can no longer be checked, between the ready screen and the checkout (PR 6e)", () => {
+  /** The picker's reason and answer for the hospital now (startScan), to hold /ready to the same. */
+  async function refusalAt(ccn: string) {
+    const r = await startScan(store, OWNER, ccn, { waive, cleared: cleared.list, now: () => T0 });
+    return r.ok ? null : { answer: r.answer, reason: r.reason };
+  }
+
+  /** What /ready draws when the hospital stops being checkable after 4b: the answer the picker gives, and nothing changes. */
+  async function readyAfter(stop: () => void) {
     const { c } = await secondCase();
-    expect((await readyScreen(c.id)).before).toBe("pay");
-    // the hospital stops being checkable (no longer on the cleared list, or Waive unreachable) after 4b was drawn
-    for (const stop of [() => (cleared.list = []), () => serveWaive({ [WA]: "unreachable" })]) {
+    expect((await readyScreen(c.id)).cant).toBeNull();
+    const before = { c: await store.cases.get(c.id), rows: await scans() };
+    stop();
+    const r = await readyScreen(c.id);
+    // the checkout still refuses before Stripe; the case, its answers and the ledger are as they were
+    expect(await bodyOf(await checkout({ kind: "fast_scan", caseId: c.id }))).toEqual({ status: 409, body: { error: "cant_check" } });
+    expect(await store.cases.get(c.id)).toEqual(before.c);
+    expect(await scans()).toEqual(before.rows);
+    expect(fake.requests).toEqual([]);
+    return { c, r };
+  }
+
+  it("off the cleared list: 6f, the reason and answer startScan gives", async () => {
+    const { r } = await readyAfter(() => (cleared.list = []));
+    expect(r).toMatchObject({ screen: "ready", before: "pay", cant: { reason: "not_cleared", answer: { key: "cant", titleKey: "cant.title" } } });
+    expect(r.cant).toEqual(await refusalAt(WA));
+  });
+
+  it("Waive unreachable: W19, and Try again (the same /ready) shows 4b once it answers again", async () => {
+    const { c, r } = await readyAfter(() => serveWaive({ [WA]: "unreachable" }));
+    expect(r.cant).toMatchObject({ reason: "waive_unreachable", answer: { key: "unreachable", titleKey: "unreachable.title" } });
+    expect(r.cant).toEqual(await refusalAt(WA));
+    serveWaive({ [WA]: sheet() });
+    expect(await readyScreen(c.id)).toMatchObject({ screen: "ready", before: "pay", cant: null });
+  });
+
+  it("a sheet with no income levels and no programs: W18's answer", async () => {
+    const { r } = await readyAfter(() => {
+      const none = sheet() as { body: { eligibility: unknown; programs?: unknown } };
+      none.body.eligibility = {};
+      delete none.body.programs;
+      serveWaive({ [WA]: none });
+    });
+    expect(r.cant).toMatchObject({ reason: "no_income_rules", answer: { key: "cant", bodyKey: "cant.body.noIncomeRules" } });
+    expect(r.cant).toEqual(await refusalAt(WA));
+  });
+
+  it("a case with nothing to pay (a re-run) does not read the hospital, as today", async () => {
+    const { first } = await secondCase();
+    cleared.list = [];
+    const asked = waive.asked.length;
+    expect(await readyScreen(first.id)).toMatchObject({ before: "rerun", cant: null });
+    expect(waive.asked.length).toBe(asked);
+  });
+});
+
+describe("the iPhone app's 4b asks the questions screen why the hospital cannot be checked (cant=1, PR 6f)", () => {
+  const ask = (id: string) => questionsScreen(id, { cant: "1" });
+  async function refusalAt(ccn: string) {
+    const r = await startScan(store, OWNER, ccn, { waive, cleared: cleared.list, now: () => T0 });
+    return r.ok ? null : { answer: r.answer, reason: r.reason };
+  }
+
+  it("each reason: the picker's answer (6f, W19, W18), and nothing stored, no row, no Stripe", async () => {
+    const stops: Array<[() => void, string]> = [
+      [() => (cleared.list = []), "not_cleared"],
+      [() => serveWaive({ [WA]: "unreachable" }), "waive_unreachable"],
+      [() => {
+        const none = sheet() as { body: { eligibility: unknown } };
+        none.body.eligibility = {};
+        serveWaive({ [WA]: none });
+      }, "no_income_rules"],
+    ];
+    await secondCase();
+    for (const [stop, reason] of stops) {
       cleared.list = [{ ccn: WA, version: 3 }];
       serveWaive({ [WA]: sheet() });
+      // a later case: the free scan is used, so it keeps its answers and asks for payment
+      const c = await newScanCase();
+      expect(await runScan(store, c, answers())).toEqual({ ok: false, error: "payment_needed" });
+      const before = { c: await store.cases.get(c.id), rows: await scans() };
       stop();
-      expect(await bodyOf(await checkout({ kind: "fast_scan", caseId: c.id }))).toEqual({ status: 409, body: { error: "cant_check" } });
-      // today: the reread lands on 4b again; nothing on /ready asks whether the hospital can be checked
-      expect(await readyScreen(c.id)).toMatchObject({ screen: "ready", before: "pay" });
+      const q = await ask(c.id);
+      expect(q.before).toBe("pay");
+      expect(q.cant).toMatchObject({ reason });
+      expect(q.cant).toEqual(await refusalAt(WA));
+      expect(await store.cases.get(c.id)).toEqual(before.c);
+      expect(await scans()).toEqual(before.rows);
     }
     expect(fake.requests).toEqual([]);
+  });
+
+  it("a hospital that can be checked: null; not asked for: no field and no Waive read", async () => {
+    const { c } = await secondCase();
+    expect((await ask(c.id)).cant).toBeNull();
+    const asked = waive.asked.length;
+    expect(await questionsScreen(c.id, {})).not.toHaveProperty("cant");
+    expect(waive.asked.length).toBe(asked);
+  });
+
+  it("free, paid-unused and re-run cases: null, and Waive is not read", async () => {
+    const free = await newScanCase();
+    cleared.list = [];
+    let asked = waive.asked.length;
+    expect(await ask(free.id)).toMatchObject({ before: "free_first", cant: null });
+    expect(waive.asked.length).toBe(asked);
+    cleared.list = [{ ccn: WA, version: 3 }];
+    const { first, c } = await secondCase();
+    await store.purchases.insertOnce({ id: "p-held", accountId: OWNER, kind: "fast_scan", source: "stripe", livemode: false, status: "paid", amountCents: 99, intendedCaseId: "elsewhere", createdAt: T0 });
+    cleared.list = [];
+    asked = waive.asked.length;
+    for (const [id, key] of [[first.id, "rerun"], [c.id, "paid_unused"]]) expect(await ask(id)).toMatchObject({ before: key, cant: null });
+    expect(waive.asked.length).toBe(asked);
   });
 });
 

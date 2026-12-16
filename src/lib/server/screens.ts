@@ -17,7 +17,7 @@ import { getServerStore } from "@/lib/server/store";
 import { getPayments } from "@/lib/adapters/payments";
 import type { Store } from "@/lib/adapters/store/types";
 import { markPaid } from "@/lib/server/payments";
-import { beforeRun, fastScanPagesOn, holdsNonAnswer, runScan, settleScan } from "@/lib/server/scan";
+import { beforeRun, fastScanPagesOn, holdsNonAnswer, runScan, settleScan, whyCantCheck } from "@/lib/server/scan";
 import { HOME } from "@/lib/home";
 import { parseWalkHints, walkSuffix } from "@/lib/server/walk";
 import { stateName } from "@/lib/states";
@@ -306,7 +306,8 @@ async function toPaidScan(store: Store, c: Case): Promise<void> {
 
 /**
  * Mock 3, the questions. Open while the case has no answer, and again from an answer ("Change my answers"). `before` is
- * the key of the "before running" form the next scan shows (scan.ts beforeRun); the iPhone app's 4a reads it here.
+ * the key of the "before running" form the next scan shows (scan.ts beforeRun); the iPhone app's 4a reads it here, and
+ * its 4b asks for `cant` (sp.cant=1).
  */
 export async function questionsScreen(id: string, sp: SearchParams) {
   fastScanOrNotFound();
@@ -316,6 +317,7 @@ export async function questionsScreen(id: string, sp: SearchParams) {
   if (canWrite) await toPaidScan(store, c);
   const error = typeof sp.error === "string" ? sp.error : null;
   const i = c.income;
+  const before = await beforeRun(store, c);
   return {
     screen: "questions" as const,
     id,
@@ -330,12 +332,15 @@ export async function questionsScreen(id: string, sp: SearchParams) {
     // the key names the field the line belongs to; an unknown key is "answers" (W35)
     errorKey: error ? (error in QUESTION_ERRORS ? error : "answers") : null,
     error: error ? (QUESTION_ERRORS[error] ?? QUESTION_ERRORS.answers) : null,
-    before: await beforeRun(store, c),
+    before,
+    // the iPhone app's 4b asks (cant=1): the picker's answer when the hospital cannot be checked now, as the web's /ready
+    // shows (readyScreen). Read only when asked and only for 4b, never stored; others pay for no Waive read.
+    ...(sp.cant === "1" ? { cant: before === "pay" && c.hospitalCcn ? await whyCantCheck(c.hospitalCcn) : null } : {}),
   };
 }
 
 /**
- * Mock 4a in its free form (web only): the answers kept by "Continue", ready to run. The form carries them back to the
+ * Mock 4a in its free form, or 4b (web only): the answers kept by "Continue", ready to run. The form carries them back to the
  * scan, which checks them again. A case with no kept answers goes back to its questions.
  */
 export async function readyScreen(id: string) {
@@ -348,12 +353,16 @@ export async function readyScreen(id: string) {
   const before = await beforeRun(store, c);
   // a refunded or disputed scan allows no re-run (plan §2.2): the stored answer stays where it is
   if (before === "no_rerun") redirect(`/case/${id}/scan`);
+  // 4b only: a hospital Snap cannot check now shows the picker's answer (6f, W19, W18) in 4b's place, before any payment.
+  // Read, never stored: the case, its answers and the ledger stay as they are, and the next visit asks again.
+  const cant = before === "pay" && c.hospitalCcn ? await whyCantCheck(c.hospitalCcn) : null;
   return {
     screen: "ready" as const,
     id,
     code: c.code,
     hospitalName: c.hospitalName,
     before,
+    cant,
     answers: {
       income: String(i.annualCents / 100),
       household: String(i.householdSize),

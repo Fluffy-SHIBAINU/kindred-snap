@@ -2,6 +2,7 @@ import type { BillHeaderReader, BillHeaderResult } from "@/lib/adapters/extract/
 import { FakePayments } from "@/lib/adapters/payments/fake";
 import type { SessionParams, SessionView } from "@/lib/adapters/payments/types";
 import { FakeWaive, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
+import { readSheet } from "@/lib/adapters/waive/types";
 import type { Store } from "@/lib/adapters/store/types";
 import type { ClearedEntry } from "@/lib/cleared";
 import type { Hospital } from "@/lib/hospitals";
@@ -72,6 +73,10 @@ export const E2E_HOSPITALS = {
   millbrook: { ccn: "990005", name: "Millbrook Bay Hospital", city: "Portland", state: "ME" },
   cedar: { ccn: "990006", name: "Cedar Hollow Hospital", city: "Testville", state: "WA" },
   harbor: { ccn: "990007", name: "Harbor Point Hospital", city: "Testville", state: "WA" },
+  // the pay step's 4b when the hospital stops being checkable after the questions (see SECOND_READ)
+  aspen: { ccn: "990008", name: "Aspen Falls Hospital", city: "Testville", state: "WA" },
+  birchwood: { ccn: "990009", name: "Birchwood Hospital", city: "Testville", state: "WA" },
+  coral: { ccn: "990010", name: "Coral Cove Hospital", city: "Testville", state: "WA" },
 } satisfies Record<string, Hospital>;
 
 const H = E2E_HOSPITALS;
@@ -85,21 +90,39 @@ function sheet(h: Hospital, version: number, eligibility: Record<string, unknown
 
 const cite = (value: unknown, quote?: string) => ({ value, ...(quote ? { quote } : {}) });
 
+/** What Waive serves on a hospital's second read only, when 4b asks (the first is the pick; every later read is the sheet again). */
+const SECOND_READ: Record<string, FakeAnswer> = {
+  // another version than the cleared one: 6f
+  [H.aspen.ccn]: sheet(H.aspen, 2, { free_care_max_fpl: cite("200") }),
+  // no income levels and no programs: W18
+  [H.birchwood.ccn]: sheet(H.birchwood, 1, { asset_test: cite(true) }),
+  // Waive does not answer: W19, and its Try again finds the sheet again (4b)
+  [H.coral.ccn]: "unreachable",
+};
+
 /**
- * Harbor Point: Waive serves its sheet at the pick and is unreachable at the scan, then again in turn, so 6f after the
- * questions (Try again, Pick another hospital) can be clicked: one pick and one run per pass of the spec.
+ * Harbor Point: Waive serves its sheet at the pick and is unreachable at the scan's run, then again in turn, so 6f after
+ * the questions (Try again, Pick another hospital) can be clicked. A pass is the pick and the run; with the pay step on,
+ * also 4b and the checkout before the run. Aspen Falls, Birchwood and Coral Cove: SECOND_READ.
  */
 class SeamWaive extends FakeWaive {
-  private harborReads = 0;
+  private reads = new Map<string, number>();
+  constructor(answers: Record<string, FakeAnswer>, private readonly pass: number) {
+    super(answers);
+  }
   override async fetchSheet(ccn: string) {
-    if (ccn === E2E_HOSPITALS.harbor.ccn && this.harborReads++ % 2 === 1) return { ok: false as const, reason: "unreachable" as const };
+    const n = this.reads.get(ccn) ?? 0;
+    this.reads.set(ccn, n + 1);
+    if (ccn === E2E_HOSPITALS.harbor.ccn && n % this.pass === this.pass - 1) return { ok: false as const, reason: "unreachable" as const };
+    const second = SECOND_READ[ccn];
+    if (second && n === 1) return typeof second === "string" ? { ok: false as const, reason: second } : readSheet(ccn, second.body);
     return super.fetchSheet(ccn);
   }
 }
 
-function build(): FastScanE2e {
+function build(env: Env): FastScanE2e {
   const payments = new SeamPayments();
-  const waive = new SeamWaive({
+  const sheets: Record<string, FakeAnswer> = {
     // 6a (235%: the 75% tier), 6c above every level (451%) and by residency, and 6g
     [H.riverbend.ccn]: sheet(H.riverbend, 3, {
       free_care_max_fpl: cite("200", "Households with income at or below 200% of the federal poverty guideline receive a 100% discount on hospital charges."),
@@ -136,7 +159,11 @@ function build(): FastScanE2e {
       discount_tiers: cite([{ min_fpl_exclusive: "200", max_fpl_inclusive: "300", discount_percent: 40 }], "40% off from 201% to 300%."),
     }),
     [H.harbor.ccn]: sheet(H.harbor, 1, { free_care_max_fpl: cite("200", "Free care up to 200% of the federal poverty guideline.") }),
-  });
+    [H.aspen.ccn]: sheet(H.aspen, 1, { free_care_max_fpl: cite("200", "Free care up to 200% of the federal poverty guideline.") }),
+    [H.birchwood.ccn]: sheet(H.birchwood, 1, { free_care_max_fpl: cite("200", "Free care up to 200% of the federal poverty guideline.") }),
+    [H.coral.ccn]: sheet(H.coral, 1, { free_care_max_fpl: cite("200", "Free care up to 200% of the federal poverty guideline.") }),
+  };
+  const waive = new SeamWaive(sheets, (env.PAYMENTS_SCAN ?? "off") === "off" ? 2 : 4);
   return {
     hospitals: Object.values(H),
     // Juniper Ridge is not on it: "not one yet"
@@ -147,6 +174,9 @@ function build(): FastScanE2e {
       { ccn: H.millbrook.ccn, version: 1 },
       { ccn: H.cedar.ccn, version: 1 },
       { ccn: H.harbor.ccn, version: 1 },
+      { ccn: H.aspen.ccn, version: 1 },
+      { ccn: H.birchwood.ccn, version: 1 },
+      { ccn: H.coral.ccn, version: 1 },
     ],
     waive,
     payments,
@@ -180,5 +210,5 @@ const holder = globalThis as typeof globalThis & { __snapFastScanE2e?: FastScanE
 /** The seam, or null: always null in a production build, and unless FAST_SCAN_E2E is exactly "1". */
 export function fastScanE2e(env: Env = process.env): FastScanE2e | null {
   if (env.NODE_ENV === "production" || env.FAST_SCAN_E2E !== "1") return null;
-  return (holder.__snapFastScanE2e ??= build());
+  return (holder.__snapFastScanE2e ??= build(env));
 }
