@@ -1,5 +1,5 @@
 {
-  "about": "Fast Scan's words, shared by the web and the iPhone app (A16). tests/fastScanAppLines.test.ts checks the web against this file (lines.ts, QUESTION_ERRORS, STATE_NAMES, and each screen string in its web file); FastScanLinesTests.swift checks the app against it. Synthetic: fictional hospitals and households only.",
+  "about": "Fast Scan's words, shared by the web and the iPhone app (A16). tests/fastScanAppLines.test.ts checks the web against this file (lines.ts, QUESTION_ERRORS, STATE_NAMES, and each screen string in its web file); FastScanLinesTests.swift checks the app against it. Synthetic: fictional hospitals and households only. checkoutAnswers: a Fast Scan checkout's answers and what each leads to (open the page, say it did not open, or read the screen again), held by tests/fastScanCheckout.test.ts (src/lib/fastScan/checkout.ts) and NavigationTests.swift (CheckoutRunner).",
   "answers": [
     {
       "name": "6a tier",
@@ -1055,6 +1055,10 @@
       "text": "Continue to payment",
       "web": "src/lib/fastScan/payLines.ts"
     },
+    "pay.notOpened": {
+      "text": "The payment page did not open.",
+      "web": "src/lib/fastScan/payLines.ts"
+    },
     "pay.paid": {
       "text": "Paid",
       "web": "src/lib/fastScan/payLines.ts"
@@ -1148,5 +1152,145 @@
     "WV": "West Virginia",
     "WI": "Wisconsin",
     "WY": "Wyoming"
-  }
+  },
+  "checkoutAnswers": [
+    {
+      "name": "the page",
+      "status": 200,
+      "body": "{\"url\": \"https://checkout.stripe.com/c/pay/cs_test_fake_1\"}",
+      "outcome": "open"
+    },
+    {
+      "name": "a failed or offline call",
+      "status": null,
+      "body": null,
+      "outcome": "not_opened"
+    },
+    {
+      "name": "400 bad_request",
+      "status": 400,
+      "body": "{\"error\":\"bad_request\"}",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "409 try_again",
+      "status": 409,
+      "body": "{\"error\":\"try_again\"}",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "429 too_many_checkouts",
+      "status": 429,
+      "body": "{\"error\":\"too_many_checkouts\"}",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "502 stripe_unavailable",
+      "status": 502,
+      "body": "{\"error\":\"stripe_unavailable\"}",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "500 not JSON",
+      "status": 500,
+      "body": "<html>Internal Server Error</html>",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "503 with no body",
+      "status": 503,
+      "body": "",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "200 with no address",
+      "status": 200,
+      "body": "{}",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "200 with an empty address",
+      "status": 200,
+      "body": "{\"url\":\"\"}",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "200 with an address that is not a web page",
+      "status": 200,
+      "body": "{\"url\":\"kindredsnap://paid\"}",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "200 not JSON",
+      "status": 200,
+      "body": "<html></html>",
+      "outcome": "not_opened"
+    },
+    {
+      "name": "401 signed out",
+      "status": 401,
+      "body": "{\"error\":\"unauthenticated\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "403 payments_off",
+      "status": 403,
+      "body": "{\"error\":\"payments_off\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "404",
+      "status": 404,
+      "body": "{\"error\":\"not_found\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "409 already_answered",
+      "status": 409,
+      "body": "{\"error\":\"already_answered\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "409 no_answers",
+      "status": 409,
+      "body": "{\"error\":\"no_answers\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "409 not_charged",
+      "status": 409,
+      "body": "{\"error\":\"not_charged\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "409 not_needed",
+      "status": 409,
+      "body": "{\"error\":\"not_needed\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "409 cant_check",
+      "status": 409,
+      "body": "{\"error\":\"cant_check\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "409 not_a_scan_case",
+      "status": 409,
+      "body": "{\"error\":\"not_a_scan_case\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "409 already_paid",
+      "status": 409,
+      "body": "{\"error\":\"already_paid\"}",
+      "outcome": "reread"
+    },
+    {
+      "name": "409 with no code",
+      "status": 409,
+      "body": "{}",
+      "outcome": "reread"
+    }
+  ]
 }

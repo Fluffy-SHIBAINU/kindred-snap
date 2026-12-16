@@ -8,7 +8,8 @@ import { TextAction } from "./TextAction";
 /**
  * Mock 4b, before a later scan: "Fast Scan, $0.99" and where the payment happens. "Continue to payment" asks
  * /api/v1/checkout for Stripe's page and goes there (PayAgain); it needs JavaScript, as Snap's form-action 'self' keeps a
- * plain form from leaving the site. When no checkout can start, the case's 4a loads again and shows what applies.
+ * plain form from leaving the site. When the page could not open, the person stays and the two lines show under the
+ * button; any other refusal loads the case's ready screen again, which shows what applies.
  */
 export function PayForScan({ id, code }: { id: string; code: string }) {
   return (
@@ -23,7 +24,7 @@ export function PayForScan({ id, code }: { id: string; code: string }) {
         <p className="text-lg">{PAY_LINES.payOnProvider}</p>
       </div>
       <ActionBar>
-        <PayAgain kind="fast_scan" caseId={id} fallback={`/case/${id}/ready`}>
+        <PayAgain kind="fast_scan" caseId={id} fallback={`/case/${id}/ready`} notOpened="show">
           {PAY_LINES.continueToPayment}
         </PayAgain>
         <TextAction href={`/case/${id}/questions`}>Change my answers</TextAction>
