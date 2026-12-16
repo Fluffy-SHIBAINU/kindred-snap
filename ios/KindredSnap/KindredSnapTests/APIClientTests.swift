@@ -500,7 +500,7 @@ final class DeleteAccountTests: XCTestCase {
     func testDeletedForgetsTheSessionAndGoesToTheSignedOutStart() async {
         StubProtocol.reply = (200, #"{"ok":true}"#)
         let app = app()
-        let message = await app.deleteAccount()
+        let message = await app.deleteAccount(atIssuer: false)
         XCTAssertNil(message)
         XCTAssertEqual(StubProtocol.lastRequest?.httpMethod, "POST")
         XCTAssertEqual(StubProtocol.paths, ["/api/v1/account/delete"])
@@ -513,7 +513,7 @@ final class DeleteAccountTests: XCTestCase {
     func testAFailedDeleteKeepsTheSessionToTryAgain() async {
         StubProtocol.reply = (500, #"{"error":"failed"}"#)
         let app = app()
-        let message = await app.deleteAccount()
+        let message = await app.deleteAccount(atIssuer: false)
         XCTAssertEqual(message, "Your account was not deleted. Try again.")
         XCTAssertEqual(keychain.token(), "synthetic-token")
         XCTAssertTrue(app.signedIn)
@@ -523,9 +523,18 @@ final class DeleteAccountTests: XCTestCase {
     func testOfflineKeepsTheSession() async {
         StubProtocol.failure = URLError(.notConnectedToInternet)
         let app = app()
-        let message = await app.deleteAccount()
+        let message = await app.deleteAccount(atIssuer: false)
         XCTAssertEqual(message, Copy.offline)
         XCTAssertEqual(keychain.token(), "synthetic-token")
+    }
+
+    func testAnEndedSessionIsNotReportedAsAFailedDelete() async {
+        StubProtocol.reply = (401, #"{"error":"unauthenticated"}"#)
+        let app = app()
+        let message = await app.deleteAccount(atIssuer: false)
+        XCTAssertEqual(message, "Your account was not deleted. Try again.")
+        XCTAssertFalse(app.signedIn)
+        XCTAssertEqual(app.path, [.account(query: "")])
     }
 
     func testTheProfileCarriesTheDeleteStepAndAnOlderServerDoesNot() throws {

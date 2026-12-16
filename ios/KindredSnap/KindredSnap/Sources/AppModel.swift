@@ -124,18 +124,24 @@ final class AppModel {
         signedOutHere()
     }
 
-    /// "Delete my account": the server deletes the session's own account; then the session is forgotten here (the
-    /// Keychain first) and the app is at its signed-out start. Nil when it is done, else the line to show, with the
-    /// session kept so the next tap can finish it.
-    func deleteAccount() async -> String? {
+    /// "Delete my account": the server deletes the session's own account; then the app signs out as Sign out does (the
+    /// Keychain first, then the Issuer's logout, as the web's delete ends at the Issuer's sign-out) and is at its
+    /// signed-out start. Nil when it is done, else the line to show, with the session kept so the next tap can finish
+    /// it. A session that already ended marks the app signed out, so Sign in shows. `atIssuer: false` is for unit
+    /// tests, which cannot open the logout sheet.
+    func deleteAccount(atIssuer: Bool = true) async -> String? {
         do {
             try await api.deleteAccount()
+        } catch APIError.unauthenticated {
+            // the session ended: nothing was deleted; the header now offers Sign in, and after it the next tap deletes
+            noteSignedOut()
+            return Copy.deleteFailed
         } catch APIError.offline {
             return Copy.offline
         } catch {
             return Copy.deleteFailed
         }
-        keychain.delete()
+        if atIssuer { await auth.signOut() } else { keychain.delete() }
         signedOutHere()
         return nil
     }
