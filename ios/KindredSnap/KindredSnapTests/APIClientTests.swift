@@ -346,6 +346,52 @@ final class APIClientTests: XCTestCase {
         XCTAssertNil(q.before)
     }
 
+    /// 4b asks why the hospital cannot be checked (cant=1, PR 6f): each reason draws the picker's answer in 4b's place with
+    /// the web's /ready buttons; no field, null, another form or an answer without approved words keeps 4b as before.
+    func testReadyAsksWhyTheHospitalCannotBeCheckedAndDrawsTheWebsAnswerInFourBsPlace() async throws {
+        let base = #"{"screen":"questions","id":"c9","code":"SNAP-AAAAAA","hospitalName":"Aspen Falls Hospital","household":"1","income":"37,560","homeState":"WA","insurance":"no","programs":[],"balance":"","errorKey":null,"error":null,"before":"#
+        func answer(_ key: String, _ title: String, _ body: String) -> String {
+            #"{"key":""# + key + #"","screen":"6f","titleKey":""# + title + #"","bodyKey":""# + body + #"","reasons":[],"footKey":"cant.nothingCharged","usesScan":false,"caseReview":false}"#
+        }
+        func ready(_ before: String, cant: String?) async throws -> QuestionsScreen {
+            StubProtocol.reply = (200, base + "\"\(before)\"" + (cant.map { #","cant":"# + $0 } ?? "") + "}")
+            let reply: Reply<QuestionsScreen> = try await client().screen("c9", "questions", query: "?cant=1")
+            guard case .value(let q) = reply else { throw APIError.failed }
+            return q
+        }
+        let pick = (path: "/scan", label: FastScanText.pickAnother), done = (path: "/", label: FastScanText.doneForNow)
+        for (reason, key, title, body, heading, first, buttons) in [
+            ("not_cleared", "cant", "cant.title", "cant.body", "We Can\u{2019}t Check This Hospital Yet", "Snap answers only from hospital policies we have read and checked.", [pick, done]),
+            ("no_income_rules", "cant", "cant.title", "cant.body.noIncomeRules", "We Can\u{2019}t Check This Hospital Yet", "Aspen Falls Hospital\u{2019}s policy does not set its help by income, so Snap cannot check it.", [pick, done]),
+            ("waive_unreachable", "unreachable", "unreachable.title", "unreachable.body", "We Can\u{2019}t Check This Hospital Right Now", "Snap could not read Aspen Falls Hospital\u{2019}s policy just now.", [(path: "/case/c9/ready", label: FastScanText.tryAgain), pick]),
+        ] {
+            let q = try await ready("pay", cant: #"{"reason":""# + reason + #"","answer":"# + answer(key, title, body) + "}")
+            XCTAssertEqual(q.cant?.reason, reason)
+            let r = try XCTUnwrap(ReadyView.refusal(q), reason)
+            XCTAssertEqual(r.lines.title, heading)
+            XCTAssertEqual(r.lines.body.first, first)
+            XCTAssertEqual(r.lines.foot, "Nothing was charged.")
+            // the web's ScanAnswerBar, in order; W19's Try again is this ready screen (read again in place), primary
+            XCTAssertEqual(r.actions.map(\.path), buttons.map(\.path), reason)
+            XCTAssertEqual(r.actions.map(\.label), buttons.map(\.label), reason)
+            XCTAssertEqual(r.actions.map(\.primary), [true, false])
+        }
+        // the hospital can be checked, an older server, or not 4b: 4b (or the form) as before
+        let checkable = try await ready("pay", cant: "null"), older = try await ready("pay", cant: nil)
+        XCTAssertNil(checkable.cant)
+        XCTAssertNil(older.cant)
+        XCTAssertNil(ReadyView.refusal(checkable))
+        XCTAssertNil(ReadyView.refusal(older))
+        for before in ["free", "free_first", "paid_unused", "rerun"] {
+            let q = try await ready(before, cant: #"{"reason":"not_cleared","answer":"# + answer("cant", "cant.title", "cant.body") + "}")
+            XCTAssertNil(ReadyView.refusal(q), before)
+        }
+        // a key or body the app has no approved words for: never a line with a hole in it, so 4b as before
+        let unknown = try await ready("pay", cant: #"{"reason":"later","answer":"# + answer("cant", "cant.title", "cant.body.later") + "}")
+        XCTAssertNotNil(unknown.cant)
+        XCTAssertNil(ReadyView.refusal(unknown))
+    }
+
     /// Each `before` key draws the web's form: free and rerun the plain 4a, free_first with its line, paid_unused with
     /// no price and its two lines, pay the 4b, no_rerun the stored answer; a key this build does not know, the plain 4a.
     func testEachBeforeFormIsTheWebs() {

@@ -69,6 +69,57 @@ final class FastScanUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Federal rule"].exists)
     }
 
+    /// PR 6f, against the same server with the pay step on (playwright.config.ts's 3106 env; FAST_PAY_UI=1): the account's
+    /// free scan on Riverbend, then each seam hospital whose second read (4b's) fails shows the picker's answer in 4b's
+    /// place; Coral Cove's Try again reads it again in place and 4b comes back. HOSPITALS (comma separated) picks some of
+    /// them and TEXT_SIZE a content size; SHOT_DIR keeps a screenshot of each.
+    func testAHospitalThatCannotBeCheckedShowsWhyInFourBsPlace() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["FAST_PAY_UI"] == "1", "needs the local Fast Scan server with the pay step on")
+        if let size = env["TEXT_SIZE"] {
+            app.terminate()
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
+            app.launch()
+        }
+        pick("Riverbend Community Hospital")
+        answer(program: "None of these")
+        XCTAssertTrue(text("Your first scan is free."))
+        app.buttons["Run Fast Scan"].tap()
+        XCTAssertTrue(text("A Reduction Looks Likely", timeout: 60))
+        app.buttons["Done for now"].tap()
+        let all = [
+            ("Aspen Falls Hospital", "We Can\u{2019}t Check This Hospital Yet", "Aspen Falls Hospital is not one yet."),
+            ("Birchwood Hospital", "We Can\u{2019}t Check This Hospital Yet", "Birchwood Hospital\u{2019}s policy does not set its help by income, so Snap cannot check it."),
+            ("Coral Cove Hospital", "We Can\u{2019}t Check This Hospital Right Now", "Snap could not read Coral Cove Hospital\u{2019}s policy just now."),
+        ]
+        let wanted = env["HOSPITALS"].map { $0.split(separator: ",").map(String.init) }
+        for (hospital, title, line) in all where wanted?.contains(where: { hospital.hasPrefix($0) }) ?? true {
+            pick(hospital)
+            answer(program: "None of these")
+            XCTAssertTrue(text(title), hospital)
+            XCTAssertTrue(app.staticTexts[line].exists, line)
+            XCTAssertTrue(app.staticTexts["Nothing was charged."].exists)
+            XCTAssertFalse(app.staticTexts["Ready to Check"].exists, "no 4b")
+            XCTAssertFalse(app.buttons["Continue to payment"].exists)
+            save("\(hospital.split(separator: " ")[0].lowercased())-\(env["TEXT_SIZE"] == nil ? "default" : "largest")")
+            if title.hasSuffix("Right Now") {
+                XCTAssertTrue(app.buttons["Pick another hospital"].exists)
+                app.buttons["Try again"].tap()
+                XCTAssertTrue(text("Ready to Check"), "4b again once it can be checked")
+                XCTAssertFalse(app.staticTexts[title].exists)
+            } else {
+                XCTAssertTrue(app.buttons["Pick another hospital"].exists)
+                app.buttons["Done for now"].tap()
+            }
+        }
+    }
+
+    private func save(_ name: String) {
+        sleep(1)
+        guard let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] else { return }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
     func testAHospitalSnapCannotCheckIsRefusedAtThePicker() {
         pick("Juniper Ridge Medical Center")
         XCTAssertTrue(text("We Can\u{2019}t Check This Hospital Yet"))
