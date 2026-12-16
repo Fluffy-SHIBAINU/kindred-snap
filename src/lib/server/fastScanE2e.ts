@@ -1,3 +1,4 @@
+import type { BillHeaderReader, BillHeaderResult } from "@/lib/adapters/extract/billHeader";
 import { FakePayments } from "@/lib/adapters/payments/fake";
 import type { SessionParams, SessionView } from "@/lib/adapters/payments/types";
 import { FakeWaive, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
@@ -17,7 +18,22 @@ import type { Case } from "@/lib/types";
 
 type Env = Record<string, string | undefined>;
 
-export type FastScanE2e = { hospitals: Hospital[]; cleared: ClearedEntry[]; waive: FakeWaive; payments: SeamPayments; seed: (store: Store) => Promise<void> };
+export type FastScanE2e = { hospitals: Hospital[]; cleared: ClearedEntry[]; waive: FakeWaive; payments: SeamPayments; photoReader: SeamPhotoReader; seed: (store: Store) => Promise<void> };
+
+/**
+ * The bill photo read without Google (BILL_PHOTO on with a fake key string): whatever photo is sent, the reads come in
+ * turn: a fictional hospital that matches one entry, a printed name that matches none (the list opens with it), and a
+ * photo that cannot be read. Nothing here reaches Google.
+ */
+export class SeamPhotoReader implements BillHeaderReader {
+  private n = 0;
+  async read(): Promise<BillHeaderResult> {
+    const turn = this.n++ % 3;
+    if (turn === 2) return { status: "unreadable" };
+    const name = turn === 0 ? "Riverbend Community Hospital" : "Riverbend Community Hosp. East Campus";
+    return { status: "ok", read: { hospitalName: name, hospitalAddress: "100 Example Way, Tacoma, WA 98400", hospitalState: "WA", amountOwedCents: 46_600, statementDate: "2026-11-30" } };
+  }
+}
 
 /**
  * The pay step without Stripe (the 3106 server, PAYMENTS_SCAN=test with fake key strings): no payment page is drawn.
@@ -164,6 +180,7 @@ function build(env: Env): FastScanE2e {
     ],
     waive,
     payments,
+    photoReader: new SeamPhotoReader(),
     seed: async (store) => {
       payments.store = store;
       if (await store.cases.get(E2E_REAL_BILL_CASE)) return;

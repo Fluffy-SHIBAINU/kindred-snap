@@ -11,6 +11,8 @@ const PK: Record<string, string> = { consents: "case_id", resolutions: "case_id"
 function fakeClient() {
   const tables: Record<string, Row[]> = {};
   const calls: string[] = [];
+  const files = new Map<string, Uint8Array>();
+  const storage = { failRemove: false };
   let serial = 0;
   const wire = (r: Row): Row => Object.fromEntries(Object.entries(r).map(([k, v]) => [k,
     (k.endsWith("_cents") || k === "id") && typeof v === "number" ? String(v)
@@ -69,8 +71,20 @@ function fakeClient() {
       };
     },
     rpc: () => { throw new Error("not used by these tests"); },
+    // the private bucket: `failRemove` answers every removal with an error, as a storage outage would
+    storage: {
+      from: () => ({
+        upload: (path: string, body: Uint8Array) => (files.set(path, body), Promise.resolve({ error: null })),
+        download: (path: string) => Promise.resolve(files.has(path) ? { data: new Blob([files.get(path)! as BlobPart]), error: null } : { data: null, error: { message: "Object not found" } }),
+        remove: (paths: string[]) => {
+          if (storage.failRemove) return Promise.resolve({ error: { message: "storage down" } });
+          for (const p of paths) files.delete(p);
+          return Promise.resolve({ error: null });
+        },
+      }),
+    },
   };
-  return { client, tables, calls };
+  return { client, tables, calls, files, storage };
 }
 
 const now = "2026-11-09T04:00:00.000Z";
@@ -159,6 +173,26 @@ describe("supabase store (fake client)", () => {
     expect(calls).not.toContain("audit_events.delete");
     expect((await store.audit("case-main")).length).toBe(1);
     expect(await store.deleteCaseData("nope")).toBeNull();
+  });
+
+  it("deleteCaseData and purgeCase remove a document's stored file first; a storage failure throws and keeps the row", async () => {
+    const { client, files, storage } = fakeClient();
+    const store = new SupabaseStore(client);
+    const photo: Document = { id: "doc-photo", caseId: "case-main", kind: "bill", fileName: "", pages: 1, fields: [], status: "pending", uploadedAt: now, storagePath: "cases/case-main/doc-photo.jpg" };
+    await store.cases.put(mainCase);
+    await store.files.put(photo.storagePath!, new Uint8Array([0xff, 0xd8, 0xff]), "image/jpeg");
+    await store.documents.put(photo);
+    expect(await store.documents.get("doc-photo")).toEqual(photo);
+    storage.failRemove = true;
+    await expect(store.deleteCaseData("case-main", now)).rejects.toThrow("storage documents: remove failed");
+    await expect(store.purgeCase("case-main", "u-jenna")).rejects.toThrow();
+    expect([...files.keys()]).toEqual([photo.storagePath]);
+    expect(await store.documentsFor("case-main")).toEqual([photo]);
+    storage.failRemove = false;
+    await store.purgeCase("case-main", "u-jenna");
+    expect(files.size).toBe(0);
+    expect(await store.documentsFor("case-main")).toEqual([]);
+    expect(await store.cases.get("case-main")).toBeNull();
   });
 
   it("create() refuses to start without the service-role key", () => {

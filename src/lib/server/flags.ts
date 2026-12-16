@@ -29,6 +29,15 @@ export function practiceCasesOn(env: Env = process.env): boolean {
   return env.PRACTICE_CASES === "on";
 }
 
+/**
+ * Reading a photo of a real bill to start a Fast Scan: on only when BILL_PHOTO is exactly "on" and a Google key is set.
+ * With BILL_PHOTO on and no key the feature reports itself off: the fixture reader never answers a patient. Read here
+ * and nowhere else; the routes and Home's reply ask billPhotoPagesOn (scan.ts), which also needs Fast Scan's pages.
+ */
+export function billPhotoOn(env: Env = process.env): boolean {
+  return env.BILL_PHOTO === "on" && !!env.GOOGLE_API_KEY;
+}
+
 /** Throws in production when DEMO_CONTROLS or STAFF_BYPASS is on and ALLOW_DEMO is not 1. */
 export function assertFlagsSafe(env: Env = process.env): void {
   if (!prodWithoutAllow(env)) return;

@@ -1,6 +1,7 @@
 {
   "signedIn": false,
   "fastScan": true,
+  "billPhoto": false,
   "home": {
     "title": "Check a Hospital Bill",
     "titleAccent": "for Your Parent.",

@@ -1,10 +1,13 @@
 import { notFound } from "next/navigation";
 import { HospitalPicker } from "@/components/snap/HospitalPicker";
-import { fastScanPagesOn } from "@/lib/server/scan";
+import { billPhotoPagesOn, fastScanPagesOn } from "@/lib/server/scan";
 import { pickerScreen } from "@/lib/server/screens";
 
 /** Reads the session per request; nothing here can be prerendered. */
 export const instant = false;
+
+/** Its actions read a bill photo (Gemini, up to 30 s) and start a scan. */
+export const maxDuration = 60;
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -16,5 +19,5 @@ export default async function PickerPage({ searchParams }: Props) {
   if (!fastScanPagesOn()) notFound();
   const sp = await searchParams;
   const p = await pickerScreen(sp);
-  return <HospitalPicker query={p.query} hospitals={p.hospitals} fromBill={sp.from === "bill"} />;
+  return <HospitalPicker query={p.query} hospitals={p.hospitals} fromBill={sp.from === "bill"} billPhoto={billPhotoPagesOn()} />;
 }

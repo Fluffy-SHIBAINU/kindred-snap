@@ -57,6 +57,8 @@ export type Document = {
   text?: string;
   status: "readable" | "unreadable" | "pending";
   uploadedAt: string;
+  /** The file in the private `documents` bucket (a bill photo, BILL_PHOTO); removed with the row. */
+  storagePath?: string;
 };
 
 export type FindingKind = "patient_owes_exceeds_notice" | "line_not_patient_responsibility" | "possible_duplicate" | "no_discrepancy" | "insufficient_information";

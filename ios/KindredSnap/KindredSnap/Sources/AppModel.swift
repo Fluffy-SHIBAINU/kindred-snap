@@ -22,6 +22,8 @@ final class AppModel {
     }
     /// The server's Fast Scan switch (home `fastScan`). Off, the app shows no Fast Scan entry anywhere.
     var fastScan = false
+    /// The server's bill photo switch (home `billPhoto`). Off, the picker shows the list alone.
+    var billPhoto = false
     /// Fast Scan answers as typed, by case id, kept in memory only: the web keeps them on the case at "Continue", the API
     /// takes them with the scan itself (POST /api/v1/cases/<id>/scan), so 4a, "Change my answers" and "Try again" read them here.
     var scanDrafts: [String: ScanForm] = [:]
@@ -85,6 +87,7 @@ final class AppModel {
     /// Home, read again, so its Fast Scan entry goes too; nothing new is said.
     func fastScanGone() {
         fastScan = false
+        billPhoto = false
         path = []
         generation += 1
     }

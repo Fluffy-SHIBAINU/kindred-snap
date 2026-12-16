@@ -30,6 +30,8 @@ struct HomeData: Decodable, Equatable {
     }
     let signedIn: Bool
     let fastScan: Bool
+    /// The picker offers a photo of the bill beside the list (BILL_PHOTO on, with a key). Absent from an older server: off.
+    var billPhoto: Bool? = nil
     let home: Words
 }
 

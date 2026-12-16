@@ -11,7 +11,7 @@ import { stateName } from "@/lib/states";
 import type { Case, Eligibility, InsuranceAnswer, Purchase, ScanFacts, StoredScan } from "@/lib/types";
 import { newCaseCode, parseIncome } from "./cases";
 import { fastScanE2e } from "./fastScanE2e";
-import { fastScanOn } from "./flags";
+import { billPhotoOn, fastScanOn } from "./flags";
 import { paymentMode } from "./paymentSwitch";
 import { claimScanFor, peekScan, settleHeldScan, type ScanPeek } from "./scanEntitlement";
 
@@ -71,6 +71,9 @@ export const scansAreFree = (env: Env = process.env) => (env.PAYMENTS_SCAN ?? "o
  */
 export const fastScanPagesOn = (env: Env = process.env, cleared: readonly ClearedEntry[] = CLEARED) =>
   fastScanOn(env) && (scansAreFree(env) || paymentMode("fast_scan", env, cleared).on);
+
+/** The bill photo way in (BILL_PHOTO with a key), offered only where Fast Scan's pages are: Home's reply and the picker. */
+export const billPhotoPagesOn = (env: Env = process.env, cleared: readonly ClearedEntry[] = CLEARED) => billPhotoOn(env) && fastScanPagesOn(env, cleared);
 
 /**
  * Which "before running" form the case's next scan shows (a key, never a sentence), read from the ledger without

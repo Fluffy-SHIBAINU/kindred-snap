@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Account, Action, AuditEvent, Case, Consent, Document, Finding, MoveResult, Purchase, Resolution, ResponseLetter } from "@/lib/types";
-import { PurchaseNotFound, type Accounts, type Collection, type Meta, type Purchases, type Store } from "./types";
+import { PurchaseNotFound, type Accounts, type Collection, type Files, type Meta, type PhotoReadClaim, type PhotoReads, type Purchases, type Store } from "./types";
 
 /** Next.js memoises identical GET fetches within one render; a row written moments earlier would then read back as missing. Every Supabase call gets its own signal and no-store, which opts out. */
 const noMemoFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? new AbortController().signal });
@@ -22,7 +22,45 @@ export type SupabaseLike = {
     update(row: object): Update;
   };
   rpc(fn: string, args: object): Result;
+  /** Supabase Storage, the private `documents` bucket only. */
+  storage: {
+    from(bucket: string): {
+      upload(path: string, body: Uint8Array, opts: { contentType: string; upsert: boolean }): PromiseLike<{ error: { message: string } | null }>;
+      download(path: string): PromiseLike<{ data: Blob | null; error: { message: string } | null }>;
+      remove(paths: string[]): PromiseLike<{ error: { message: string } | null }>;
+    };
+  };
 };
+
+/** The private bucket of 0001_init.sql. A failed call throws with the bucket's name only, never the path. */
+function filesOn(db: SupabaseLike): Files {
+  const bucket = () => db.storage.from("documents");
+  return {
+    put: async (path, bytes, contentType) => {
+      const { error } = await bucket().upload(path, bytes, { contentType, upsert: false });
+      if (error) throw new Error(`storage documents: upload failed: ${error.message}`);
+    },
+    get: async (path) => {
+      const { data, error } = await bucket().download(path);
+      if (error || !data) return null;
+      return new Uint8Array(await data.arrayBuffer());
+    },
+    // Storage answers a path that is not there with no error, so a stopped deletion runs again
+    remove: async (paths) => {
+      const { error } = await bucket().remove(paths);
+      if (error) throw new Error(`storage documents: remove failed: ${error.message}`);
+    },
+  };
+}
+
+/** 0009_photo_reads.sql: photo_read_claim counts one read only while both limits allow it, under one lock per day. */
+function photoReadsOn(db: SupabaseLike): PhotoReads {
+  return {
+    claim: async (accountId, day, perAccount, perDay) =>
+      (await run<PhotoReadClaim>("photo_read_claim", db.rpc("photo_read_claim", { p_account: accountId, p_day: day, p_account_max: perAccount, p_total_max: perDay }))),
+    forgetAccount: async (accountId) => void (await run("photo_reads", db.from("photo_reads").delete().eq("account_id", accountId))),
+  };
+}
 
 type Row = Record<string, unknown>;
 const snake = (k: string) => k.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
@@ -222,11 +260,13 @@ export class SupabaseStore implements Store {
   responses: SupaCollection<ResponseLetter>;
   accounts: Accounts;
   purchases: Purchases;
+  files: Files;
+  photoReads: PhotoReads;
   meta: Meta;
 
   constructor(private db: SupabaseLike) {
     this.cases = new SupaCollection(db, "cases", "id", ["helperName", "hospitalCcn", "fixtureKey", "dueDate", "balanceCents", "eligibility", "sentAt", "deletedAt"], ["consent", "income"]);
-    this.documents = new SupaCollection(db, "documents", "id", ["billLines", "billTotals", "msnLines", "msnTotals", "text"]);
+    this.documents = new SupaCollection(db, "documents", "id", ["billLines", "billTotals", "msnLines", "msnTotals", "text", "storagePath"]);
     this.findings = new SupaCollection(db, "findings", "id", ["staffStatus", "dismissReason"], ["amountCents"]);
     this.actions = new SupaCollection(db, "actions", "id", ["approvedBy", "approvedAt", "sentAt"]);
     this.resolutions = new SupaCollection(db, "resolutions", "caseId", ["recordedBy", "recordedAt"], ["confirmedAdjustmentCents", "actualSavingsCents", "basisDocumentId"]);
@@ -249,6 +289,8 @@ export class SupabaseStore implements Store {
       remove: async (id) => void (await run("accounts", db.from("accounts").delete().eq("id", id))),
     };
     this.purchases = purchasesOn(db);
+    this.files = filesOn(db);
+    this.photoReads = photoReadsOn(db);
     this.meta = {
       get: async (key) => (await run<Row[]>("meta", db.from("meta").select("value").eq("key", key)))?.[0]?.value as string | undefined,
       set: async (key, value) => void (await run("meta", db.from("meta").upsert({ key, value }))),
@@ -304,7 +346,7 @@ export class SupabaseStore implements Store {
   async deleteCaseData(caseId: string, now: string = new Date().toISOString()): Promise<Case | null> {
     const c = await this.cases.get(caseId);
     if (!c) return null;
-    // shortcut: files in the `documents` bucket are not removed; the store never writes storage_path yet
+    await this.removeFiles(caseId);
     await Promise.all([this.documents, this.findings, this.actions, this.consents, this.responses].map((col) => col.removeFor(caseId)));
     const tombstone: Case = {
       id: c.id, code: c.code, state: "closed", patientName: "deleted", hospitalName: c.hospitalName, hospitalCcn: c.hospitalCcn,
@@ -315,8 +357,15 @@ export class SupabaseStore implements Store {
     return tombstone;
   }
 
+  /** The case's stored files, before any row: a failure throws and the rows that name the files stay for a retry. */
+  private async removeFiles(caseId: string): Promise<void> {
+    const paths = (await this.documents.list({ caseId })).flatMap((d) => (d.storagePath ? [d.storagePath] : []));
+    if (paths.length) await this.files.remove(paths);
+  }
+
   async purgeCase(caseId: string, ownerId: string): Promise<void> {
     if ((await this.cases.get(caseId))?.ownerId !== ownerId) return;
+    await this.removeFiles(caseId);
     // the children's foreign keys cascade, but each is removed first so the steps match the memory store and a stopped run is finished by the next
     await Promise.all([this.documents, this.findings, this.actions, this.consents, this.responses, this.resolutions].map((col) => col.removeFor(caseId)));
     await run("audit_events", this.db.from("audit_events").delete().eq("case_id", caseId));
