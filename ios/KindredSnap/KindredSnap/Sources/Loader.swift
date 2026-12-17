@@ -184,9 +184,13 @@ struct SignInChoice: View {
                 .frame(maxWidth: .infinity, minHeight: 60, maxHeight: 60)
                 .accessibilityIdentifier("sign-in-apple")
             Button { app.choose(.google) } label: {
-                Text("Sign in with Google")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Color(hex: 0x1F1F1F))
+                HStack(spacing: 8) {
+                    // Google's own standard-colour G, cut from its sign-in bundle (80 px, only ever drawn smaller)
+                    Image("GoogleG").resizable().interpolation(.high).frame(width: 20, height: 20).accessibilityHidden(true)
+                    Text("Sign in with Google")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(Color(hex: 0x1F1F1F))
+                }
                     .frame(maxWidth: .infinity, minHeight: 60)
                     .background(RoundedRectangle(cornerRadius: Radius.input).fill(Color.white))
                     .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(Color(hex: 0x747775)))
