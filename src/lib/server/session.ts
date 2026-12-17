@@ -32,5 +32,6 @@ export async function viewerFor(token: string | undefined, host: string | null, 
   if (signedIn) return signedIn;
   // `now` only sets the stand-in's exp, unused here; 0 keeps Date.now() out of a prerender (cacheComponents refuses it)
   const stand = bypassUser(env, 0, host);
-  return stand ? { id: "kindred:" + stand.sub, role: "helper", email: stand.email } : null;
+  // KINDRED_AUTH_BYPASS_APPLE=1 makes the stand-in an Apple account, for the app's Apple delete path on the local server
+  return stand ? { id: "kindred:" + (env.KINDRED_AUTH_BYPASS_APPLE === "1" ? "apple:" : "") + stand.sub, role: "helper", email: stand.email } : null;
 }

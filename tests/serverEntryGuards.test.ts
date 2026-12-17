@@ -38,6 +38,7 @@ const PUBLIC: Record<string, string> = {
   "src/app/api/v1/session/route.ts#POST": "redeems a one-time sign-in code with its PKCE verifier; no case is read",
   "src/app/app/signed-out/route.ts#GET": "sends the app's sign-out sheet to its fixed callback; reads and writes nothing",
   "src/app/api/v1/stripe/webhook/route.ts#POST": "Stripe's webhook: no session; the Stripe signature over the raw body is checked first, and a bad one gets 400 with nothing written",
+  "src/app/app/apple-revoke/route.ts#GET": "sends the app's Apple disconnect sheet to the Issuer or its fixed callback; reads only the cookie's subject, no case",
   "src/app/app/signed-in/route.ts#GET": "issues a one-time sign-in code for the request's own verified session; no case is read",
   "src/app/api/v1/apple/notifications/route.ts#POST": "App Store Server Notifications: no session; Apple's signature in the payload is verified first (Apple's library), and one that does not verify gets 400 with nothing written",
 };

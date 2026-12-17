@@ -2,7 +2,7 @@ import XCTest
 
 /// Sign-in's two buttons, and an Apple account's delete, against the local test server. Nothing here ever reaches Kindred
 /// ID, Apple or Google: every sign-in sheet is closed at the system's "wants to use … to sign in" prompt, before it loads.
-/// Keeps screenshots when SHOT_DIR is set. The Apple delete needs the server's Apple stand-in (KINDRED_AUTH_BYPASS_APPLE=1)
+/// Keeps screenshots when SHOT_DIR is set. The Apple delete needs the local server's Apple stand-in (viewerFor in src/lib/server/session.ts)
 /// and runs only when SNAP_SERVER_APPLE=1 says the server has it.
 final class AppleSignInUITests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -32,8 +32,7 @@ final class AppleSignInUITests: XCTestCase {
         XCTAssertTrue(google.exists)
         XCTAssertEqual(apple.frame.size.width, google.frame.size.width, accuracy: 1)
         XCTAssertEqual(apple.frame.size.height, google.frame.size.height, accuracy: 1)
-        // 56 points as laid out; the system draws a sheet at a partial height slightly scaled down (about 54 on screen)
-        XCTAssertGreaterThanOrEqual(apple.frame.size.height, 53)
+        XCTAssertGreaterThanOrEqual(apple.frame.size.height, 56)
         XCTAssertEqual(google.label, "Sign in with Google")
         shot("10a-sign-in-buttons")
 

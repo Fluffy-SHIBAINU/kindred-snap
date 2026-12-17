@@ -90,11 +90,10 @@ export function isLocalHost(host: string | null | undefined): boolean {
 
 /**
  * Local development only: KINDRED_AUTH_BYPASS=<email> stands in for a session, and only for a request that arrived
- * at localhost (`host` is the request's Host). Ignored in production and on every public host. KINDRED_AUTH_BYPASS_APPLE=1
- * makes the stand-in an Apple account (subject "apple:bypass"), for the app's Apple delete path against the local server.
+ * at localhost (`host` is the request's Host). Ignored in production and on every public host.
  */
 export function bypassUser(env: Record<string, string | undefined>, now: number = Date.now(), host?: string | null): KindredUser | null {
   const email = env.KINDRED_AUTH_BYPASS;
   if (!email || env.NODE_ENV === "production" || !isLocalHost(host)) return null;
-  return { sub: env.KINDRED_AUTH_BYPASS_APPLE === "1" ? "apple:bypass" : "bypass", email: email.toLowerCase(), exp: Math.floor(now / 1000) + 365 * 86400 };
+  return { sub: "bypass", email: email.toLowerCase(), exp: Math.floor(now / 1000) + 365 * 86400 };
 }

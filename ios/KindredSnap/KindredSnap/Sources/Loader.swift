@@ -181,13 +181,13 @@ struct SignInChoice: View {
     var body: some View {
         VStack(spacing: 12) {
             AppleSignInButton { app.choose(.apple) }
-                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: 60, maxHeight: 60)
                 .accessibilityIdentifier("sign-in-apple")
             Button { app.choose(.google) } label: {
                 Text("Sign in with Google")
-                    .font(.system(size: 19, weight: .medium))
+                    .font(.system(size: 22, weight: .medium))
                     .foregroundStyle(Color(hex: 0x1F1F1F))
-                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .frame(maxWidth: .infinity, minHeight: 60)
                     .background(RoundedRectangle(cornerRadius: Radius.input).fill(Color.white))
                     .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(Color(hex: 0x747775)))
                     .contentShape(Rectangle())
@@ -196,7 +196,8 @@ struct SignInChoice: View {
             .accessibilityIdentifier("sign-in-google")
         }
         .padding(24)
-        .presentationDetents([.height(240)])
+        // 60, not 56: the system draws a sheet at a partial height scaled down (386/402), and 56 must be what a person sees
+        .presentationDetents([.height(256)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Palette.paper)
     }
