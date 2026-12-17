@@ -9,10 +9,15 @@ export type ClearedEntry = { ccn: string; version: number; insuredQuoteChecked?:
 
 /**
  * Snap's cleared list: the record of which hospital sheets Snap may answer from (owner's decision Q3, 2026-12-11).
- * Adding a hospital is the owner's decision, one pull request at a time. It ships empty: while it is empty every
- * hospital answers "not_cleared" and paymentMode refuses live.
+ * Adding a hospital is the owner's decision, one pull request at a time. A hospital off the list answers "not_cleared";
+ * while the list is empty paymentMode refuses live. When Waive publishes a new version of a listed sheet, Snap stops
+ * answering for that hospital ("version_mismatch") until the version here is updated.
  */
-export const CLEARED: readonly ClearedEntry[] = [];
+export const CLEARED: readonly ClearedEntry[] = [
+  { ccn: "220086", version: 8 }, // Beth Israel Deaconess Medical Center
+  { ccn: "220163", version: 14 }, // UMass Memorial Medical Center, University Campus
+  { ccn: "220001", version: 13 }, // UMass Memorial HealthAlliance Hospitals
+];
 
 /**
  * Why Snap may not answer from a hospital's sheet now. PR 3 shows each as "We can't check this hospital yet" (or its

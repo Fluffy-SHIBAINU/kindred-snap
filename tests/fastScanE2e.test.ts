@@ -20,11 +20,12 @@ describe("the Fast Scan e2e seam", () => {
     expect(fastScanE2e({ NODE_ENV: "development", FAST_SCAN_E2E: "1" })).not.toBeNull();
   });
 
-  it("names only fictional hospitals, none of them in the real hospital file, and leaves the real cleared list empty", async () => {
+  it("names only fictional hospitals, none of them in the real hospital file, and none of them on the real cleared list", async () => {
     const file = JSON.parse(readFileSync("fixtures/hospital-list.json", "utf8")) as { hospitals: Array<{ ccn: string }> };
     const real = new Set(file.hospitals.map((h) => h.ccn));
     expect(Object.values(E2E_HOSPITALS).filter((h) => real.has(h.ccn))).toEqual([]);
-    expect((await import("@/lib/cleared")).CLEARED).toEqual([]);
+    const cleared = new Set((await import("@/lib/cleared")).CLEARED.map((e) => e.ccn));
+    expect(Object.values(E2E_HOSPITALS).filter((h) => cleared.has(h.ccn))).toEqual([]);
   });
 
   it("is set by two Playwright servers only: `next dev` on 127.0.0.1, ports 3104 and 3106 (pay step on, fake key strings)", () => {
