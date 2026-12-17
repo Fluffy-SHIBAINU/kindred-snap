@@ -8,9 +8,11 @@ enum Palette {
     static let paper2 = Color(hex: 0xFFFAF0)
     static let paper3 = Color(hex: 0xFFF2D6)
     static let ink = Color(hex: 0x2B2A3A)
-    static let ink2 = Color(hex: 0x5B5A6E)
-    static let muted = Color(hex: 0x5B5A6E)
-    static let rule = Color(hex: 0xEADFC6)
+    // Increase Contrast darkens the secondary text and turns the hairlines into lines you can see (3:1 or more), as the
+    // web's prefers-contrast: more does in tokens.css
+    static let ink2 = Color(hex: 0x5B5A6E, increased: 0x403F52)
+    static let muted = Color(hex: 0x5B5A6E, increased: 0x403F52)
+    static let rule = Color(hex: 0xEADFC6, increased: 0x857C68)
     static let glass = Color.white
     static let lineFill = Color.white.opacity(0.88)
     static let gold = Color(hex: 0xC93A1C)
@@ -25,6 +27,12 @@ enum Palette {
 extension Color {
     init(hex: UInt32, opacity: Double = 1) {
         self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255, opacity: opacity)
+    }
+
+    /// `hex`, or `increased` while Increase Contrast is on.
+    init(hex: UInt32, increased: UInt32) {
+        let normal = UIColor(Color(hex: hex)), strong = UIColor(Color(hex: increased))
+        self.init(uiColor: UIColor { $0.accessibilityContrast == .high ? strong : normal })
     }
 }
 

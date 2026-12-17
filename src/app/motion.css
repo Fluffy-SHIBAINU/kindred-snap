@@ -79,6 +79,26 @@
   opacity: 0.7;
 }
 
+/* The scroll edge under the caregiver header: once the page has scrolled, its top 20px fade out where it meets the
+   header, in place of a hard cut. The fade follows the scroll position (a scroll timeline), so a browser without scroll
+   timelines keeps the plain edge. */
+@property --scroll-edge {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@keyframes scroll-edge {
+  to { --scroll-edge: 0; }
+}
+@supports (animation-timeline: scroll()) {
+  [data-scroll-edge] {
+    mask-image: linear-gradient(to bottom, rgb(0 0 0 / var(--scroll-edge)), #000 20px);
+    animation: scroll-edge linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0 20px;
+  }
+}
+
 /* A disclosure's chevron points down when open. --turn is 0 (closed) to 1 (open); Springs.tsx moves it between. */
 .disclosure-chevron { rotate: calc(var(--turn, 0) * 180deg); }
 details[open] > summary .disclosure-chevron { --turn: 1; }
