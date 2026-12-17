@@ -43,7 +43,7 @@ const session = vi.hoisted(() => ({ viewer: null as { id: string; role: "helper"
 vi.mock("@/lib/server/supabaseAuth", async (original) => ({ ...(await original<object>()), getViewer: async () => session.viewer }));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 vi.mock("next/cache", async (original) => ({ ...(await original<object>()), refresh: () => {} }));
-// The cleared list ships empty; the code here reads this test's list. sheetGate itself is not changed.
+// The real cleared list is not used; the code here reads this test's list. sheetGate itself is not changed.
 const cleared = vi.hoisted(() => ({ list: [] as Array<{ ccn: string; version: number }> }));
 vi.mock("@/lib/cleared", async (original) => {
   const real = await original<typeof import("@/lib/cleared")>();

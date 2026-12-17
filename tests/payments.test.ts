@@ -23,7 +23,7 @@ vi.mock("next/headers", () => ({
 const session = vi.hoisted(() => ({ viewer: null as { id: string; role: "helper" } | null }));
 vi.mock("@/lib/server/supabaseAuth", async (original) => ({ ...(await original<object>()), getViewer: async () => session.viewer }));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
-// The cleared list ships empty; checkout here reads this test's list (a fictional hospital number). sheetGate is not changed.
+// The real cleared list is not used; checkout here reads this test's list (a fictional hospital number). sheetGate is not changed.
 const cleared = vi.hoisted(() => ({ list: [] as Array<{ ccn: string; version: number }> }));
 vi.mock("@/lib/cleared", async (original) => {
   const real = await original<typeof import("@/lib/cleared")>();
@@ -107,7 +107,7 @@ describe("switches (criteria 11 and 13)", () => {
   it("criterion 13: live is refused without Supabase, without live keys and while the cleared list is empty", () => {
     cleared.list = [];
     const live = { ...ENV, PAYMENTS_SCAN: "live", PAYMENTS_CASE: "live", STRIPE_SECRET_KEY: "sk_live_x", STORE: "supabase" };
-    // the cleared list (src/lib/cleared.ts) ships empty: live is always refused until the owner clears a sheet
+    // an empty cleared list (src/lib/cleared.ts): live is always refused until the owner clears a sheet
     expect(paymentMode("fast_scan", live)).toMatchObject({ on: false, reason: "live mode needs a cleared hospital" });
     expect(paymentMode("case_review", live)).toMatchObject({ on: false, reason: "live mode needs a cleared hospital" });
     expect(paymentMode("fast_scan", { ...live, STORE: "memory" }, [{ ccn: "000000", version: 1 }])).toMatchObject({ on: false, reason: "live mode needs STORE=supabase" });

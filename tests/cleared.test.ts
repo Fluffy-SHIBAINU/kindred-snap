@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FakeWaive, syntheticHeld, syntheticSheet, type FakeAnswer } from "@/lib/adapters/waive";
 import { CLEARED, sheetGate, type ClearedEntry } from "@/lib/cleared";
-import { paymentMode } from "@/lib/server/paymentSwitch";
+import { appleMode, paymentMode } from "@/lib/server/paymentSwitch";
+import { fastScanPagesOn } from "@/lib/server/scan";
 
 // Synthetic hospitals only. 22xxxx is a Massachusetts-style CMS number; 45xxxx a Texas-style one.
 const MA = "229901";
@@ -13,8 +14,27 @@ const gate = (ccn: string, answer: FakeAnswer, cleared: readonly ClearedEntry[] 
 };
 
 describe("the cleared list", () => {
-  it("ships empty: adding a hospital is the owner's decision, one pull request at a time", () => {
-    expect(CLEARED).toEqual([]);
+  it("holds the three hospitals the owner cleared (2026-12-16), at their versions, none with the insured quote checked", () => {
+    expect(CLEARED).toEqual([
+      { ccn: "220086", version: 8 },
+      { ccn: "220163", version: 14 },
+      { ccn: "220001", version: 13 },
+    ]);
+  });
+
+  it("with the real list and FAST_SCAN and PAYMENTS_SCAN unset, the pages, Home's entry and both payments stay off", () => {
+    expect(fastScanPagesOn({})).toBe(false);
+    expect(paymentMode("fast_scan", {})).toEqual({ on: false, reason: "PAYMENTS_SCAN is off" });
+    expect(appleMode({})).toEqual({ on: false, reason: "PAYMENTS_SCAN is off" });
+  });
+
+  it("with the real list, a listed hospital whose sheet is at another version is refused", async () => {
+    for (const { ccn, version } of CLEARED) {
+      for (const v of [version - 1, version + 1]) {
+        const waive = new FakeWaive({ [ccn]: { body: syntheticSheet(ccn, v, "MA") } });
+        expect(await sheetGate(ccn, waive)).toEqual({ ok: false, reason: "version_mismatch" });
+      }
+    }
   });
 
   it("paymentMode still refuses live while the list is empty", () => {
@@ -27,8 +47,8 @@ describe("the cleared list", () => {
       STRIPE_SECRET_KEY: "sk_live_x",
       STORE: "supabase",
     };
-    expect(paymentMode("fast_scan", live)).toEqual({ on: false, reason: "live mode needs a cleared hospital" });
-    expect(paymentMode("case_review", live)).toEqual({ on: false, reason: "live mode needs a cleared hospital" });
+    expect(paymentMode("fast_scan", live, [])).toEqual({ on: false, reason: "live mode needs a cleared hospital" });
+    expect(paymentMode("case_review", live, [])).toEqual({ on: false, reason: "live mode needs a cleared hospital" });
     expect(paymentMode("fast_scan", live, [{ ccn: TX, version: 1 }])).toMatchObject({ on: true, mode: "live" });
   });
 });
@@ -40,7 +60,7 @@ describe("sheetGate: may Snap answer from this hospital's sheet now?", () => {
     expect(waive.asked).toEqual([]);
   });
 
-  it("with the shipped (empty) list every hospital is not cleared", async () => {
+  it("with the shipped list a hospital off it is not cleared", async () => {
     const waive = new FakeWaive({ [TX]: { body: syntheticSheet(TX, 3, "TX") } });
     expect(await sheetGate(TX, waive)).toEqual({ ok: false, reason: "not_cleared" });
   });
