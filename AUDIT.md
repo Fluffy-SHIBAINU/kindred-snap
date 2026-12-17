@@ -1,0 +1,38 @@
+# Snap: Apple design audit (skill `emil:apple-design`, sections 1 to 16)
+
+Main at 853b1fc. iPhone app (SwiftUI, iOS 18.0 minimum) and web (Next.js). Both are light only (`preferredColorScheme(.light)` in KindredSnapApp.swift:13, `color-scheme: light` in tokens.css), so there is no dark set. PR 48 (springs, press, gestures, haptics) and PR 49 (Back) are taken as done and are not redone.
+
+## Shared pieces (every patient screen uses them)
+
+| Area | Now (main) | Skill asks | Fix or leave | Why |
+|---|---|---|---|---|
+| §1 Press, iPhone | `Press` scales .97 on `isPressed`, press/release springs (Components.swift:9-22) | feedback on touch-down | leave | already instant on touch-down (PR 48) |
+| §1 Press, web | Springs.tsx presses on `pointerdown` (Springs.tsx:24-29, 58); CSS `:active` until it loads (motion.css:241-248) | feedback on pointer-down | leave | already on pointer-down |
+| §1 Press, web, iPhone Safari | Safari's grey tap box shows over every link and button (no `-webkit-tap-highlight-color` anywhere) | one press feedback, nothing laid over it | **fix** | base.css: tap highlight transparent; the control's own press stays, and under Reduce Motion the brightness press stays |
+| §1 Latency, iPhone | timers only for polling the server (Screens.swift:275, 1578), search 250 ms after typing (Screens.swift:1012), Fast Scan running steps (Screens.swift:1515, 1523) | no artificial waits on the input path | leave | each waits on the server or is a product step; the typed text itself echoes at once |
+| §1 Latency, web | same set (Poller.tsx:18, HospitalPicker.tsx:54, RunFastScan.tsx:74, 94) | same | leave | same reason |
+| §1 Press inside a scroll view, iPhone | buttons inside `ScrollView` get the system's short touch delay before `isPressed` (tiles, text links in the page) | feedback on touch-down | leave | it is how UIScrollView tells a tap from a scroll (Apple's own lists do the same); the only fix is a global `delaysContentTouches = false`, which makes a scroll that starts on a tile flash it |
+| §3 Interruptibility | every move is a SwiftUI spring (`Motion.swift:27`) or Motion spring on the web; a second tap carries on (Springs.tsx:43-56) | interruptible, from the current value | leave | already so |
+| §4 Springs | press 0.12/0.1, release 0.24/0.15, settle 0.32/0.12, reveal 0.5/0.1 (Motion.swift:15-18, springs.ts) | damping 1.0 (bounce 0) for UI that did not follow a flick | leave, **open question** | owner capped bounce at 0.15 on 2026-12-11 (DESIGN.md §7); overshoot is under 1% of a 3% scale, not visible. Bounce 0 on settle and reveal is Shawn's call |
+| §5-6, §9 Velocity, projection, rubber-band | edge swipe back is the system pop (SwipeBack.swift:57-62); sheets are system sheets (Loader.swift:204, HomeView.swift:19); scroll is native | release velocity, projection, rubber-band | leave | the system already carries velocity, projects and rubber-bands; no custom drag exists to fix |
+| §7 Same path in and out | disclosures, iPhone: `if open` with `Motion.appear` both ways (Components.swift:532-541) | leave the way it came | leave | symmetric |
+| §7 Same path, web disclosures | `<details>` content rises in on open (motion.css:191), closes at once | symmetric | leave | a close that animates needs `::details-content` and `interpolate-size`, not in Firefox and only recent Safari; an instant close is a change, not a motion going another way |
+| §12 Bars, iPhone | header and action bar are solid paper; the page is cut off hard at both; the bar always has a hairline, the header never (Components.swift:120-121, 224) | translucent bars that content scrolls under; a hairline only where content meets the bar | **fix** | new `BarGround` (Bars.swift): paper at 82% over `.ultraThinMaterial`; hairline only while content is under that edge (read with `onScrollGeometryChange`, iOS 18) |
+| §12 Bars, web action bar | solid `bg-paper` with `border-t` (ActionBar.tsx:10) | translucent, content under it | **fix** | paper at 85% with a blur; hairline kept (the web has no cheap way to know when content is under it) |
+| §12 Scroll edge, web header | header sits above the scroller; the page is cut off hard under it ((caregiver)/layout.tsx:35) | a soft edge, not a hard cut, once content meets the bar | **fix** | `data-scroll-edge`: the top 20 px of the scroller fade once it has scrolled, on a scroll timeline (motion.css); no fade at rest; browsers without scroll timelines keep the hard edge |
+| §12 Sheets | sign-in sheet: system sheet, solid paper (Loader.swift:204-206) | material | leave | the sign-in buttons' own brand rules; system drag and velocity already native |
+| §14 Reduce Motion | handled everywhere: `Motion.animation(reduce:)`, loops still (Components.swift, HomeView.swift:215-247); web `prefers-reduced-motion` blocks (motion.css:258, base.css:24) | gentle or no motion | leave | already complete; the new scroll-edge fade is not motion and stays (`keep-motion` on `main`) |
+| §14 Reduce Transparency | nothing translucent existed | solid when asked | **fix (with the bars)** | the new bars are solid paper under Reduce Transparency (iOS `accessibilityReduceTransparency`, web `prefers-reduced-transparency`) |
+| §14 Increase Contrast | not handled on either side; hairlines #EADFC6 on white are about 1.3:1 | near-solid surfaces, defined borders | **fix** | `Palette.rule` #857C68 (about 4:1), `ink2`/`muted` #403F52 under Increase Contrast (Theme.swift); same values under `prefers-contrast: more` (tokens.css); bars go solid |
+| §15 Type sizes | every face scales with Dynamic Type through `UIFontMetrics` (Theme.swift:94-106); header capped at xxxLarge with the large content viewer (Components.swift:226) | Dynamic Type, scale layout with text | leave | already so; bar goes inline at accessibility sizes (Components.swift:138) |
+| §15 Tracking | display -0.018em (Theme.swift:153-155, base.css h1-h3); body 0 | tighten large, body near 0 | leave | already so |
+| §15 Leading | body 1.55 (base.css), app `bodyLeading` (Theme.swift:131) tighter at accessibility sizes; headings 1.05-1.15 | tight headings, looser body | leave | already so |
+| §15 Fixed-size text | Google button label `.system(size: 22)` (Loader.swift:191) | Dynamic Type | leave | brand button, sized for Google's rules (out of scope) |
+| §13 Haptics | result, letters sent, errors, selection on disclosures (Components.swift:24-32, Screens.swift:451, 535, 1619) | causal, on the same frame, only where earned | leave | already so |
+| §16 Wayfinding | Back on every screen but Home, edge swipe, wordmark home | where am I, how do I get out | leave | already so |
+
+## Screens
+
+Each caregiver screen is a `Shell` (iPhone) or the caregiver layout (web), so the bar, scroll-edge and contrast fixes reach all of them: Snap (Screens.swift:82, (caregiver)/snap/page.tsx), Income (Screens.swift:186, case/[id]/income), Working (Screens.swift:263, case/[id]/working), Result (Screens.swift:402, case/[id]/result), Done (Screens.swift:522), Resolved (Screens.swift:564), Account (Screens.swift:639), Find your case (Screens.swift:753, resume), Hospital picker (Screens.swift:886, scan), Questions (Screens.swift:1063), Ready (Screens.swift:1331), Running (Screens.swift:1481), Pay (Screens.swift:1538, case/[id]/pay, pay/return), Scan answer (Screens.swift:1606, 1654). No screen has motion or a control of its own that the skill would change beyond the shared pieces above.
+
+Home (HomeView.swift, src/app/page.tsx) has no bar and scrolls whole; its clouds drift on 70-95 s periods (far from 0.2 Hz) and stand still under Reduce Motion: leave. Staff, admin and demo pages are not patient screens. The shadcn `Sheet` and `Dialog` are not used by any patient page: leave.
