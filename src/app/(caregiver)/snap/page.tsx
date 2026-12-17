@@ -8,6 +8,7 @@ import { TalkToPerson } from "@/components/snap/TalkToPerson";
 import { TextAction, TEXT_CLASS } from "@/components/snap/TextAction";
 import { SECONDARY_CLASS, UploadForm } from "@/components/snap/UploadForm";
 import { flowStep } from "@/lib/motion";
+import { requirePractice } from "@/lib/server/access";
 import { createCaseFromUpload } from "./actions";
 
 type Props = { searchParams: Promise<{ unreadable?: string }> };
@@ -17,6 +18,7 @@ export const instant = false;
 
 /** Mock M01: one photo of the bill. With `?unreadable=<reason>` it is the E01 recovery screen. */
 export default async function SnapPage({ searchParams }: Props) {
+  requirePractice();
   const { unreadable } = await searchParams;
   const demoOnly = process.env.EXTRACTOR !== "gemini";
   if (unreadable) return <Unreadable reason={unreadable} demoOnly={demoOnly} />;

@@ -15,7 +15,7 @@ export const instant = false;
 
 /** Pick a case back up: the signed-in account's own cases, newest first, or one of them by its code (shown on every screen). */
 export default async function ResumePage({ searchParams }: Props) {
-  const { notFound, cases } = await resumeScreen(await searchParams);
+  const { notFound, cases, start } = await resumeScreen(await searchParams);
   return (
     <>
       <form id="resume-form" action={resumeByCode} data-enter className="flex flex-col gap-4 px-6 pb-4">
@@ -39,7 +39,7 @@ export default async function ResumePage({ searchParams }: Props) {
       </form>
       <ActionBar>
         <PrimaryAction form="resume-form">Open my case</PrimaryAction>
-        <TextAction href="/snap">Start a new case instead</TextAction>
+        {start && <TextAction href={start.href}>Start a new case instead</TextAction>}
       </ActionBar>
     </>
   );

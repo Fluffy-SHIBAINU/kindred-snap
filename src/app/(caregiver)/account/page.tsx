@@ -18,7 +18,7 @@ export const instant = false;
 
 /** Account: the signed-in account's newest case, then its profile (email and name). Signed out goes to sign-in and back here. */
 export default async function AccountPage({ searchParams }: Props = {}) {
-  const [{ latest }, profile] = await Promise.all([accountScreen(), profileScreen((await searchParams) ?? {})]);
+  const [{ latest, start }, profile] = await Promise.all([accountScreen(), profileScreen((await searchParams) ?? {})]);
 
   return (
     <div data-enter className="flex flex-col gap-4 px-6 pb-4">
@@ -28,7 +28,7 @@ export default async function AccountPage({ searchParams }: Props = {}) {
       ) : (
         <div className="flex flex-col gap-3 rounded-card border border-rule bg-glass p-5 shadow-card">
           <p>No case yet.</p>
-          <PrimaryAction href="/snap">Snap a bill</PrimaryAction>
+          {start && <PrimaryAction href={start.href}>{start.label}</PrimaryAction>}
         </div>
       )}
       <Link href="/resume" className={SECONDARY_CLASS}>

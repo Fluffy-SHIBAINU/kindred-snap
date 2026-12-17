@@ -5,8 +5,8 @@ import XCTest
 /// action's answer opens is a new history entry, and only a redirect (a screen answering `next`) replaces one.
 @MainActor
 final class NavigationTests: XCTestCase {
-    private let income = Route.caseScreen(id: "walk-ABC123", name: "income", query: "")
-    private let result = Route.caseScreen(id: "walk-ABC123", name: "result", query: "?a=1")
+    private let account = Route.account(query: "")
+    private let resume = Route.resume(query: "")
 
     private func settle(_ runner: ActionRunner) async {
         for _ in 0..<200 where runner.pending != nil { try? await Task.sleep(for: .milliseconds(5)) }
@@ -15,13 +15,14 @@ final class NavigationTests: XCTestCase {
     func testAnActionsAnswerIsANewScreenAndBackReturnsToTheStep() async {
         let app = AppModel()
         app.signedIn = true
-        app.path = [.snap(unreadable: nil), income]
+        app.fastScan = true
+        app.path = [account, resume]
         let runner = ActionRunner()
-        runner.run(app, pending: "start") { "/case/walk-ABC123/result?a=1" }
+        runner.run(app, pending: "open") { "/case/c9/scan?a=1" }
         await settle(runner)
-        XCTAssertEqual(app.path, [.snap(unreadable: nil), income, result])
+        XCTAssertEqual(app.path, [account, resume, .caseScreen(id: "c9", name: "scan", query: "?a=1")])
         app.back()
-        XCTAssertEqual(app.path, [.snap(unreadable: nil), income])
+        XCTAssertEqual(app.path, [account, resume])
         app.back()
         app.back()
         app.back()
@@ -47,8 +48,8 @@ final class NavigationTests: XCTestCase {
         let app = AppModel()
         app.signedIn = true
         app.fastScan = true
-        XCTAssertEqual(HomeEntry(fastScan: true).path, "/scan")
-        app.open(HomeEntry(fastScan: true).path)
+        app.open("/scan") // Home's button while the home reply says fastScan
+
         XCTAssertEqual(app.path, [picker])
         app.open("/case/c9/questions") // the pick's answer
         XCTAssertEqual(app.path, [picker, questions])
@@ -131,15 +132,17 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(runner.message, Copy.offline)
     }
 
-    func testARealBillStoppedByTheLockGoesToThePickerWithW36() async {
+    /// The bill flow (the practice flow, simulated) has no screen in the app: any path to it goes Home, as the server's
+    /// closed flow does, whatever names one (an old tile, a resume code, a redirect).
+    func testTheBillFlowsPathsGoHome() {
         let app = AppModel()
         app.signedIn = true
         app.fastScan = true
-        app.path = [.snap(unreadable: nil), income]
-        let runner = ActionRunner()
-        runner.run(app, pending: "start") { "/scan?from=bill" } // income's answer while the investigation lock holds
-        await settle(runner)
-        XCTAssertEqual(app.path, [.snap(unreadable: nil), income, .picker(fromBill: true, query: "")])
+        for path in ["/snap", "/snap?unreadable=Too%20dark", "/case/c1/income", "/case/c1/working", "/case/c1/result", "/case/c1/done", "/case/c1/resolved", "/sample", "/practice-bill"] {
+            app.path = [resume]
+            app.open(path)
+            XCTAssertEqual(app.path, [], path)
+        }
     }
 
     func testEachAnswerButtonLeadsWhereTheWebsDoes() {
@@ -156,11 +159,8 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(Route.parse("/case/c9/ready"), ready)
     }
 
-    /// Switch off (or an older server that does not say): Home's primary action is "Snap a bill", as today.
-    func testSwitchOffHomeIsAsToday() {
-        XCTAssertEqual(HomeEntry(fastScan: nil), .snap)
-        XCTAssertEqual(HomeEntry(fastScan: false), .snap)
-        XCTAssertEqual(HomeEntry(fastScan: false).path, "/snap")
+    /// Switch off: Home shows its closed line in place of the button (HomeView), and no Fast Scan screen opens.
+    func testSwitchOffOpensNoFastScanScreen() {
         XCTAssertFalse(AppModel().fastScan)
         // and no Fast Scan screen opens, whatever names one (a tile, a resume code, a redirect): Home, as the web's 404
         let app = AppModel()
@@ -170,14 +170,14 @@ final class NavigationTests: XCTestCase {
             app.open(path)
             XCTAssertEqual(app.path, [], path)
         }
-        app.open("/case/c9/result")
-        XCTAssertEqual(app.path, [.caseScreen(id: "c9", name: "result", query: "")], "every other screen as today")
+        app.open("/account")
+        XCTAssertEqual(app.path, [account], "every other screen as today")
     }
 
     func testBackIsThereOnlyWithAScreenToGoBackTo() {
         let app = AppModel()
         XCTAssertFalse(app.canGoBack)
-        app.path = [.snap(unreadable: nil)]
+        app.path = [account]
         XCTAssertTrue(app.canGoBack)
         app.back()
         XCTAssertFalse(app.canGoBack)
@@ -186,26 +186,28 @@ final class NavigationTests: XCTestCase {
     func testARedirectReplacesTheScreen() {
         let app = AppModel()
         app.signedIn = true
-        app.path = [.resume(query: ""), .caseScreen(id: "walk-ABC123", name: "case", query: "")]
-        app.open("/case/walk-ABC123/income", replace: true)
-        XCTAssertEqual(app.path, [.resume(query: ""), income])
+        app.fastScan = true
+        app.path = [resume, .caseScreen(id: "c9", name: "case", query: "")]
+        app.open("/case/c9/questions", replace: true)
+        XCTAssertEqual(app.path, [resume, .caseScreen(id: "c9", name: "questions", query: "")])
     }
 
     func testAnAnswerThatArrivesAfterASwipeBackOpensNothing() async {
         let app = AppModel()
         app.signedIn = true
-        app.path = [.snap(unreadable: nil), income]
+        app.fastScan = true
+        app.path = [account, resume]
         let runner = ActionRunner()
         var answer: CheckedContinuation<Void, Never>?
         runner.run(app, pending: "start") {
             await withCheckedContinuation { answer = $0 }
-            return "/case/walk-ABC123/result?a=1"
+            return "/case/c9/scan"
         }
         for _ in 0..<200 where answer == nil { try? await Task.sleep(for: .milliseconds(5)) }
         XCTAssertEqual(runner.pending, "start")
         app.back()
         answer?.resume()
         await settle(runner)
-        XCTAssertEqual(app.path, [.snap(unreadable: nil)])
+        XCTAssertEqual(app.path, [account])
     }
 }

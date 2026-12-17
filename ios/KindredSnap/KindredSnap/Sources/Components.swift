@@ -291,14 +291,6 @@ struct SiteFooter: View {
     }
 }
 
-/// The one preview sentence (PREVIEW_SENTENCE in src/components/snap/DemoNotice.tsx).
-let previewSentence = "This is a preview. Real bills are not read and nothing is sent to a hospital yet."
-
-struct DemoNotice: View {
-    var text = previewSentence
-    var body: some View { Text(text).small().frame(maxWidth: .infinity, alignment: .leading) }
-}
-
 // MARK: Pieces
 
 /// FlowSteps: digits only, the current step filled, earlier ones green.
@@ -379,132 +371,6 @@ struct StepRow: View {
         case .active: Palette.gold
         default: Palette.rule
         }
-    }
-}
-
-/// MoneyBlock: estimated (info mark), confirmed (accent stamp) or actual (glass band). The three never merge.
-struct MoneyBlock: View {
-    enum Kind { case estimated, confirmed, actual }
-    let cents: Int
-    let kind: Kind
-    var label: String? = nil
-    var badge: String? = nil
-    var note: String? = nil
-
-    var body: some View {
-        if kind == .actual {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label ?? "Actual savings").snapFont(.body, .md, weight: 500)
-                amount
-                if let note { Text(note).snapFont(.body, .sm) }
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.glass))
-            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.rule))
-            .accessibilityElement(children: .combine)
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                if let label { Text(label).snapFont(.body, .md, weight: 500) }
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 16) { amount; mark }
-                    VStack(alignment: .leading, spacing: 4) { amount; mark }
-                }
-                if let note { Text(note).small() }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    private var amount: some View {
-        Text(Money.usd(cents)).snapFont(.display, .xxl, weight: 400, tracking: -0.018).monospacedDigit().foregroundStyle(Palette.gold).fixedSize()
-    }
-
-    @ViewBuilder private var mark: some View {
-        if kind == .estimated {
-            HStack(spacing: 6) {
-                InfoGlyph().stroke(Palette.ink2, style: .icon).frame(width: 16, height: 16)
-                Text("Estimated")
-            }
-            .snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.ink2).frame(minHeight: 28)
-        } else {
-            HStack(spacing: 6) {
-                CheckGlyph().stroke(Palette.ink, style: .icon).frame(width: 16, height: 16)
-                Text(badge ?? "Confirmed by the hospital")
-            }
-            .snapFont(.body, .sm, weight: 500).foregroundStyle(Palette.ink)
-            .padding(.horizontal, 10).frame(minHeight: 28)
-            .background(Capsule().fill(Palette.accent))
-        }
-    }
-}
-
-/// Clipping: a document line and its figure, with where it came from.
-struct Clipping: View {
-    /// ink: follows a ground card's own colour (`inkColor`), as the web's "ink" tone does.
-    enum Tone { case plain, flag, clear, ink }
-    let line: String
-    var amount: String? = nil
-    var source: Rich
-    var tone: Tone = .plain
-    var inkColor: Color = Palette.ink
-    var pulse = false
-    var connect = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 14) {
-                Text(line).snapFont(.body, .sm, weight: 500).foregroundStyle(tone == .ink ? inkColor : Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
-                if let amount {
-                    Text(amount).snapFont(.display, .xl, weight: 400).monospacedDigit()
-                        .foregroundStyle(tone == .ink ? inkColor : tone == .clear ? Palette.greenInk : Palette.gold).fixedSize()
-                }
-            }
-            RichText(rich: source, size: .sm, color: tone == .ink ? inkColor : Palette.muted)
-        }
-        .padding(.vertical, 14)
-        .padding(.leading, pulse || connect ? 32 : 16)
-        .padding(.trailing, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            if tone != .ink { RoundedRectangle(cornerRadius: Radius.card).fill(tone == .flag ? Palette.paper3 : .white).shadow(color: Color(hex: 0x785014, opacity: 0.12), radius: 9, y: 4) }
-        }
-        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(tone == .ink ? inkColor.opacity(0.25) : tone == .flag ? Palette.accent.opacity(0.4) : Palette.rule))
-        .overlay(alignment: .topLeading) {
-            ZStack(alignment: .topLeading) {
-                if pulse { PulseDot().offset(x: 5, y: 16) }
-                if connect {
-                    VStack(spacing: 0) {
-                        Rectangle().fill(Palette.ink.opacity(0.7)).frame(width: 1, height: 8)
-                        Circle().fill(Palette.ink).frame(width: 7, height: 7)
-                    }
-                    .offset(x: 5, y: 20)
-                }
-            }
-            .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// DueAlert: dates and what happens to them, on the paper-3 tray. Never red.
-struct DueAlert: View {
-    let text: Rich
-    var note: String? = nil
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 12) {
-                CalendarGlyph().stroke(Palette.ink, style: .icon).frame(width: 24, height: 24)
-                RichText(rich: text)
-                Spacer(minLength: 0)
-            }
-            if let note { Text(note).small() }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.paper3))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -653,25 +519,6 @@ struct ReadingMarks: View {
     }
 }
 
-/// The flagged line's dot: Motion.pulses pulses of 1.6 s, then still.
-struct PulseDot: View {
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var dim = false
-    var body: some View {
-        Circle().fill(Palette.accent).frame(width: 7, height: 7)
-            .opacity(dim ? 0.25 : 1)
-            .task {
-                guard !reduce else { return }
-                for _ in 0..<Motion.pulses {
-                    withAnimation(Motion.ease(0.8)) { dim = true }
-                    try? await Task.sleep(for: .milliseconds(800))
-                    withAnimation(Motion.ease(0.8)) { dim = false }
-                    try? await Task.sleep(for: .milliseconds(800))
-                }
-            }
-    }
-}
-
 /// A drawn mark when the paperwork is ready: scale .6 to 1 with a fade, on the settle spring.
 struct ReadyMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -749,27 +596,6 @@ struct ReadyGlyph: Shape {
     }
 }
 
-struct InfoGlyph: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            p.addEllipse(in: CGRect(origin: box(r, 3, 3), size: CGSize(width: r.width * 18 / 24, height: r.height * 18 / 24)))
-            p.move(to: box(r, 12, 11)); p.addLine(to: box(r, 12, 16))
-            p.move(to: box(r, 12, 8)); p.addLine(to: box(r, 12, 8.5))
-        }
-    }
-}
-
-struct CalendarGlyph: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            p.addRoundedRect(in: CGRect(origin: box(r, 3, 5), size: CGSize(width: r.width * 18 / 24, height: r.height * 16 / 24)), cornerSize: CGSize(width: r.width / 12, height: r.width / 12))
-            p.move(to: box(r, 3, 10)); p.addLine(to: box(r, 21, 10))
-            p.move(to: box(r, 8, 3)); p.addLine(to: box(r, 8, 7))
-            p.move(to: box(r, 16, 3)); p.addLine(to: box(r, 16, 7))
-        }
-    }
-}
-
 struct PersonGlyph: Shape {
     func path(in r: CGRect) -> Path {
         Path { p in
@@ -781,30 +607,9 @@ struct PersonGlyph: Shape {
     }
 }
 
-struct CameraGlyph: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            p.move(to: box(r, 4, 8)); p.addLine(to: box(r, 7, 8)); p.addLine(to: box(r, 9, 5)); p.addLine(to: box(r, 15, 5))
-            p.addLine(to: box(r, 17, 8)); p.addLine(to: box(r, 20, 8)); p.addLine(to: box(r, 20, 20)); p.addLine(to: box(r, 4, 20)); p.closeSubpath()
-            p.addEllipse(in: CGRect(origin: box(r, 8.5, 9.5), size: CGSize(width: r.width * 7 / 24, height: r.height * 7 / 24)))
-        }
-    }
-}
-
 struct ChevronGlyph: Shape {
     func path(in r: CGRect) -> Path {
         Path { p in p.move(to: box(r, 6, 9)); p.addLine(to: box(r, 12, 15)); p.addLine(to: box(r, 18, 9)) }
-    }
-}
-
-struct DocumentGlyph: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            p.move(to: box(r, 6, 3)); p.addLine(to: box(r, 14, 3)); p.addLine(to: box(r, 18, 7)); p.addLine(to: box(r, 18, 21)); p.addLine(to: box(r, 6, 21)); p.closeSubpath()
-            p.move(to: box(r, 14, 3)); p.addLine(to: box(r, 14, 7)); p.addLine(to: box(r, 18, 7))
-            p.move(to: box(r, 9, 12)); p.addLine(to: box(r, 15, 12))
-            p.move(to: box(r, 9, 16)); p.addLine(to: box(r, 15, 16))
-        }
     }
 }
 
@@ -827,11 +632,3 @@ struct Viewfinder: Shape {
     }
 }
 
-/// The camera glyph as a view at a size, in the current foreground colour.
-struct CameraIcon: View {
-    var size: CGFloat = 24
-    var body: some View {
-        CameraGlyph().stroke(.foreground, style: StrokeStyle(lineWidth: 2 * size / 24, lineCap: .round, lineJoin: .round))
-            .frame(width: size, height: size).accessibilityHidden(true)
-    }
-}

@@ -1,7 +1,18 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import robots from "@/app/robots";
 
-it("robots keeps crawlers off the sample entry, case pages and staff", () => {
+afterEach(() => vi.unstubAllEnvs());
+
+const rulesOf = () => {
   const rules = robots().rules;
-  expect(Array.isArray(rules) ? rules : [rules]).toContainEqual({ userAgent: "*", allow: "/", disallow: ["/sample", "/case/", "/staff"] });
+  return Array.isArray(rules) ? rules : [rules];
+};
+
+it("robots keeps crawlers off the sample entry, case pages and staff", () => {
+  expect(rulesOf()).toContainEqual({ userAgent: "*", allow: "/", disallow: ["/sample", "/case/", "/staff"] });
+});
+
+it("with PRACTICE_CASES off, robots does not name the sample entry", () => {
+  vi.stubEnv("PRACTICE_CASES", "");
+  expect(rulesOf()).toContainEqual({ userAgent: "*", allow: "/", disallow: ["/case/", "/staff"] });
 });

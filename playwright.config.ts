@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 const env = { STORE: "memory", EXTRACTOR: "fixture", EXTERNAL_ACTIONS: "simulated" };
+/** The practice flow (bill to letters) on: 3100, 3102 and 3106 run its specs. 3104 leaves it off, the product's setting. */
+const practice = { PRACTICE_CASES: "on" };
 
 /**
  * KINDRED_AUTH_BYPASS stands in for a Google session (bypassUser in src/lib/server/kindred-auth.ts). It is set here and
@@ -28,9 +30,9 @@ export default defineConfig({
   ],
   webServer: [
     // 3100: the `next build` output (`npm run e2e` builds first), today's production setting; nobody is signed in
-    { command: "npm run start -- -p 3100", url: "http://localhost:3100", timeout: 120000, env },
+    { command: "npm run start -- -p 3100", url: "http://localhost:3100", timeout: 120000, env: { ...env, ...practice } },
     // 3102: `next dev` on 127.0.0.1 with the stand-in session, for the signed-in specs only
-    { command: "npx next dev -p 3102 -H 127.0.0.1", url: "http://127.0.0.1:3102", timeout: 180000, env: { ...env, KINDRED_AUTH_BYPASS: BYPASS_EMAIL } },
+    { command: "npx next dev -p 3102 -H 127.0.0.1", url: "http://127.0.0.1:3102", timeout: 180000, env: { ...env, ...practice, KINDRED_AUTH_BYPASS: BYPASS_EMAIL } },
     // 3104: a second `next dev` with Fast Scan on; its own build folder, since Next runs one dev server per folder
     {
       command: "npx next dev -p 3104 -H 127.0.0.1",
@@ -45,6 +47,7 @@ export default defineConfig({
       timeout: 180000,
       env: {
         ...env,
+        ...practice,
         KINDRED_AUTH_BYPASS: BYPASS_EMAIL,
         FAST_SCAN: "on",
         FAST_SCAN_E2E: "1",

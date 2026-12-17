@@ -4,13 +4,13 @@ import { refresh } from "next/cache";
 import { notFound } from "next/navigation";
 import type { Store } from "@/lib/adapters/store/types";
 import { DEMO_CASE_ID, deliverResponse, demoClockFor, recordBasisLetter } from "@/lib/caseFlow";
-import { demoControlsEnabled } from "@/lib/server/flags";
+import { demoControlsEnabled, practiceCasesOn } from "@/lib/server/flags";
 import { getServerStore, resetServerStore } from "@/lib/server/store";
 
 const DEMO_STAFF = { id: "demo-staff", role: "staff" } as const;
 
 async function gated(): Promise<Store> {
-  if (!demoControlsEnabled()) notFound();
+  if (!demoControlsEnabled() || !practiceCasesOn()) notFound();
   return getServerStore();
 }
 

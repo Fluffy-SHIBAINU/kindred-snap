@@ -20,7 +20,6 @@ final class AppModel {
     var signedIn = false {
         didSet { if signedIn, !oldValue { Task { if await purchases.resendUnfinished() > 0 { generation += 1 } } } }
     }
-    var demoOnly = true
     /// The server's Fast Scan switch (home `fastScan`). Off, the app shows no Fast Scan entry anywhere.
     var fastScan = false
     /// Fast Scan answers as typed, by case id, kept in memory only: the web keeps them on the case at "Continue", the API

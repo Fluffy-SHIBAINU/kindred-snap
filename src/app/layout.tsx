@@ -38,7 +38,7 @@ const hyperlegibleMono = Atkinson_Hyperlegible_Mono({
 export const metadata: Metadata = {
   title: "Kindred Snap",
   description:
-    "Snap the bill once. Kindred investigates, prepares the right request, asks for one approval, and tracks the case to a documented resolution.",
+    "Choose the hospital and answer a few questions. Snap checks the hospital’s own published financial assistance policy against your answers.",
   appleWebApp: {
     capable: true,
     title: "Snap",

@@ -5,7 +5,7 @@ import { approveAndSendAction, closeCaseAction } from "@/app/(caregiver)/case/[i
 import { addNoticeAndResume, retryMedicare } from "@/app/(caregiver)/case/[id]/working/actions";
 import { answerQuestions } from "@/app/(caregiver)/scan/actions";
 import { formOf, json, MAX_BODY_BYTES, refuseWrite, respond, signedOut } from "@/lib/server/api";
-import { fastScanOn } from "@/lib/server/flags";
+import { fastScanOn, practiceCasesOn } from "@/lib/server/flags";
 import { caseScreen, doneScreen, incomeScreen, payScreen, questionsScreen, resolvedScreen, resultScreen, scanScreen, workingScreen, type SearchParams } from "@/lib/server/screens";
 import { parseWalkHints } from "@/lib/server/walk";
 
@@ -48,7 +48,9 @@ const ACTIONS: Record<string, (id: string, form: FormData, sp: SearchParams) => 
 
 /** Fast Scan's names: with FAST_SCAN off they answer 404, as an unknown name does. */
 const FAST_SCAN_NAMES = new Set(["questions", "scan", "pay"]);
-const offered = (name: string) => !FAST_SCAN_NAMES.has(name) || fastScanOn();
+/** The practice flow's names (bill to letters): with PRACTICE_CASES off they answer 404 too. "case" is shared; caseAccess decides it. */
+const PRACTICE_NAMES = new Set(["income", "income-document", "working", "result", "done", "resolved", "notice", "retry", "send", "close", "delete"]);
+const offered = (name: string) => (FAST_SCAN_NAMES.has(name) ? fastScanOn() : !PRACTICE_NAMES.has(name) || practiceCasesOn());
 
 /** The case named in the path, never one a form field names. */
 function withCase(form: FormData, id: string): FormData {

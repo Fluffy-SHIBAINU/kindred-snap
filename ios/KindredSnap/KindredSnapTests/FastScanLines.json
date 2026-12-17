@@ -874,7 +874,7 @@
   "strings": {
     "home.entry": {
       "text": "Check a hospital bill",
-      "web": "src/app/page.tsx"
+      "web": "src/lib/home.ts"
     },
     "picker.title": {
       "text": "Which Hospital Sent the Bill?",

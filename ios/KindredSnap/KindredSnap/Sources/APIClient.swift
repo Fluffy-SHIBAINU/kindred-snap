@@ -97,29 +97,9 @@ final class APIClient {
 
     func resume(query: String = "") async throws -> Reply<ResumeScreen> { try Self.decodeReply(try await get("/api/v1/resume\(query)")) }
 
-    /// POST /api/v1/cases: a bill photo or file, or the practice bill.
-    func createCase(_ upload: Upload?) async throws -> String? {
-        try await post("/api/v1/cases", fields: upload == nil ? ["demo": "main"] : [:], upload: upload)
-    }
-
     /// POST /api/v1/cases/<id>/<action><query>. Answers the next screen's path, or nil when the screen should reload.
     func act(_ id: String, _ action: String, fields: [String: String] = [:], upload: Upload? = nil, query: String = "") async throws -> String? {
         try await post("/api/v1/cases/\(Self.segment(id))/\(action)\(query)", fields: fields, upload: upload)
-    }
-
-    /// "See a case": the web's sample case, opened at its screen.
-    func sample() async throws -> String? {
-        try await post("/api/v1/sample", fields: [:], upload: nil)
-    }
-
-    /// The practice bill (GET /practice-bill, public, a PNG), saved to a temporary file to share. Anything but a PNG is a failure.
-    func practiceBill() async throws -> URL {
-        let (data, status) = try await send(URLRequest(url: url("/practice-bill")))
-        try Self.check(status)
-        guard data.starts(with: Data([0x89, 0x50, 0x4E, 0x47])) else { throw APIError.failed }
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("kindred-snap-practice-bill.png")
-        try data.write(to: file, options: .atomic)
-        return file
     }
 
     // MARK: Fast Scan (each answers 404 while the server's switch is off)

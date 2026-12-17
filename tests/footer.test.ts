@@ -16,14 +16,3 @@ describe("SiteFooter", () => {
     expect(html).not.toContain("/staff");
   });
 });
-
-describe("home hero sample label", () => {
-  it("no longer badges the preview, and keeps the real-case promise", async () => {
-    const { default: ResultPreview } = await import("@/components/landing/ResultPreview");
-    const html = renderToStaticMarkup(createElement(ResultPreview));
-    expect(html).not.toContain("Sample case");
-    expect(html).not.toContain("Simulated");
-    expect(html).not.toContain("demo data");
-    expect(html).toContain("In a real case, one tap sends both letters to");
-  });
-});

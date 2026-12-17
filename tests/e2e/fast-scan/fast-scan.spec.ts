@@ -334,15 +334,27 @@ for (const [program, title, label, name] of [
   });
 }
 
-test("a real bill case stopped by the investigation lock goes to the picker, which says why (W36)", async ({ page }) => {
-  await page.goto(`/case/${REAL_BILL_CASE}/income`);
-  await page.getByLabel("Test’s yearly household income, about").fill("37,560");
-  await page.getByLabel("People in Test’s home").fill("1");
-  await page.getByRole("button", { name: "Start the case" }).click();
-  await page.waitForURL(/\/scan\?from=bill$/);
-  await expect(page.getByText("To check this bill, choose the hospital that sent it.")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "Which Hospital Sent the Bill?" })).toBeVisible();
-  await check(page, "20-picker-w36");
+// 3104 runs the product's setting, PRACTICE_CASES off: the bill flow is closed (the W36 spec runs on 3106, where it is on)
+test("PRACTICE_CASES off: a real bill case, the old flow's pages and the sample entries go Home", async ({ page, request }) => {
+  for (const path of [`/case/${REAL_BILL_CASE}/income`, `/case/${REAL_BILL_CASE}`, "/case/demo/result", "/snap", "/sample", "/practice-bill"]) {
+    await page.goto(path);
+    await expect(page, path).toHaveURL(/127\.0\.0\.1:3104\/$/);
+  }
+  expect((await request.post("/api/v1/sample")).status()).toBe(404);
+  expect((await request.get(`/api/v1/cases/${REAL_BILL_CASE}/case`)).status()).toBe(404);
+  expect((await request.get(`/api/v1/cases/${REAL_BILL_CASE}/income`)).status()).toBe(404);
+});
+
+test("PRACTICE_CASES off: Home and the app's home reply hold none of the practice words", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Check a hospital bill" })).toBeVisible();
+  const words = /demo|practice|preview|sample|synthetic|simulat/i;
+  expect(await page.locator("body").innerText()).not.toMatch(words);
+  expect(await page.title()).not.toMatch(words);
+  expect(await page.locator('meta[name="description"]').getAttribute("content")).not.toMatch(words);
+  expect(JSON.stringify(await (await request.get("/api/v1/home")).json())).not.toMatch(words);
+  expect(await (await request.get("/manifest.webmanifest")).text()).not.toMatch(words);
+  expect(await (await request.get("/robots.txt")).text()).not.toMatch(words);
 });
 
 test("Reduce Motion: the picker and the answer are there at once and nothing moves", async ({ browser }) => {

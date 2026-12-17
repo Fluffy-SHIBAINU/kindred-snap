@@ -20,6 +20,15 @@ export function fastScanOn(env: Env = process.env): boolean {
   return env.FAST_SCAN === "on";
 }
 
+/**
+ * The practice flow (bill to letters: the sample case, the practice bill, /snap and the old case screens, the staff
+ * workspace and demo controls): on only when PRACTICE_CASES is exactly "on". Off is the product: everything in it is
+ * simulated, so with it off no patient can reach it. Read here and nowhere else.
+ */
+export function practiceCasesOn(env: Env = process.env): boolean {
+  return env.PRACTICE_CASES === "on";
+}
+
 /** Throws in production when DEMO_CONTROLS or STAFF_BYPASS is on and ALLOW_DEMO is not 1. */
 export function assertFlagsSafe(env: Env = process.env): void {
   if (!prodWithoutAllow(env)) return;

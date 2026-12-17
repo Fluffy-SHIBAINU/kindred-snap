@@ -6,6 +6,7 @@ import { GET as accountGet } from "@/app/api/v1/account/route";
 import { GET as caseGet, POST as casePost } from "@/app/api/v1/cases/[id]/[name]/route";
 import { POST as createPost } from "@/app/api/v1/cases/route";
 import { GET as homeGet } from "@/app/api/v1/home/route";
+import { HOME } from "@/lib/home";
 import { GET as resumeGet, POST as resumePost } from "@/app/api/v1/resume/route";
 import { POST as samplePost } from "@/app/api/v1/sample/route";
 import { SyntheticBlueButton } from "@/lib/adapters/claims/synthetic";
@@ -264,15 +265,25 @@ describe("origin", () => {
 });
 
 describe("home", () => {
-  it("is public, says whether a session is present, and carries the landing preview's figures", async () => {
+  it("is public, says whether a session is present, and carries Home's words and nothing from a case", async () => {
     as(OWNER);
     expect((await bodyOf(await homeGet())).body.signedIn).toBe(true);
     as(null);
     const { body } = await bodyOf(await homeGet());
+    // the contract the app decodes (HomeData in ios/KindredSnap): exactly these three keys
+    expect(Object.keys(body).sort()).toEqual(["fastScan", "home", "signedIn"]);
     expect(body.signedIn).toBe(false);
-    expect(body.demoOnly).toBe(process.env.EXTRACTOR !== "gemini");
-    expect(body.preview.billLine.chargeCents).toBeGreaterThan(0);
-    expect(body.preview.estimate.cents).toBeGreaterThan(0);
+    expect(body.home).toEqual(HOME);
+    expect(body.home.steps).toHaveLength(3);
+  });
+
+  it("is exactly the reply the app's tests decode (ios/KindredSnap/KindredSnapTests/HomeReply.json), signed out with Fast Scan on", async () => {
+    vi.stubEnv("FAST_SCAN", "on");
+    vi.stubEnv("PAYMENTS_SCAN", "off");
+    as(null);
+    const fixture = JSON.parse(readFileSync(join(process.cwd(), "ios/KindredSnap/KindredSnapTests/HomeReply.json"), "utf8"));
+    expect((await bodyOf(await homeGet())).body).toEqual(fixture);
+    vi.unstubAllEnvs();
   });
 
   it("says whether Home offers Fast Scan: the web's rule (fastScanPagesOn), and with PAYMENTS_SCAN unset or off exactly main's", async () => {
