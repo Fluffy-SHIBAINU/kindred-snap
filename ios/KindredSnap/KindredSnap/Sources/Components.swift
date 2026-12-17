@@ -117,8 +117,7 @@ struct ActionBar<Content: View>: View {
             .padding(.top, 12)
             .padding(.bottom, 12)
             .frame(maxWidth: .infinity)
-            .background(Palette.paper.ignoresSafeArea(edges: .bottom))
-            .overlay(alignment: .top) { Rectangle().fill(Palette.rule).frame(height: 1) }
+            .background(BarGround(edge: .bottom))
     }
 }
 
@@ -132,6 +131,7 @@ struct Shell<Body: View, Bar: View>: View {
     @State private var visible: CGFloat = 0
     @State private var page: CGFloat = 0
     @State private var footer: CGFloat = 0
+    @State private var under: Edge.Set = []
 
     var body: some View {
         // At the accessibility text sizes a pinned bar would cover most of the screen; it scrolls with the page instead
@@ -143,7 +143,7 @@ struct Shell<Body: View, Bar: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         // a screen's content arrives once, as the web's [data-enter]; the bar is outside, so it never waits
                         .modifier(RiseOnce())
-                    if inline { bar }
+                    if inline { bar.environment(\.contentUnder, .bottom) }
                 }
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { page = $0 }
                 // the footer shows whole or starts below the fold: when the page fits but the footer does not, the page
@@ -155,6 +155,7 @@ struct Shell<Body: View, Bar: View>: View {
         }
         // the height between the header and the bar (or the keyboard): the scroll view's frame already leaves them out
         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { visible = $0 }
+        .onScrollGeometryChange(for: Edge.Set.self, of: \.contentUnder) { under = $1 }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { Header() }
@@ -162,6 +163,7 @@ struct Shell<Body: View, Bar: View>: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { if !inline && !keyboard { bar } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
+        .environment(\.contentUnder, under)
         .background(Palette.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -221,7 +223,7 @@ struct Header: View {
         .padding(.horizontal, 24)
         .padding(.top, 16)
         .padding(.bottom, 8)
-        .background(Palette.paper.ignoresSafeArea(edges: .top))
+        .background(BarGround(edge: .top))
         // the wordmark and Sign in/out share one line; past this size they broke mid-word ("Kindre / d Snap")
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }

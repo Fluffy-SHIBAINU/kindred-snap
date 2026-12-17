@@ -110,5 +110,15 @@
   --rule-hair: 1px;
   --display-weight: 500;
 }
+/* More contrast asked for (prefers-contrast: more; Increase Contrast on an iPhone): darker secondary text and hairlines
+   you can see, 3:1 or more. The same values as Palette in the app (Theme.swift). */
+@media (prefers-contrast: more) {
+  :root {
+    --color-ink-2: #403f52;
+    --color-muted: #403f52;
+    --color-rule: #857c68;
+    --color-line: #857c68;
+  }
+}
 @media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
 @media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }

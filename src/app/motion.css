@@ -79,6 +79,11 @@
   opacity: 0.7;
 }
 
+/* The scroll edge under the caregiver header: once the page has scrolled (ScrollEdge.tsx sets data-scrolled), its top
+   20px fade out where it meets the header, in place of a hard cut. Not motion: it is there or not, also under Reduce Motion.
+   Off while a control has keyboard focus, so a focus ring near the top is never faded. */
+[data-scroll-edge][data-scrolled]:not(:has(:focus-visible)) { mask-image: linear-gradient(to bottom, transparent, #000 20px); }
+
 /* A disclosure's chevron points down when open. --turn is 0 (closed) to 1 (open); Springs.tsx moves it between. */
 .disclosure-chevron { rotate: calc(var(--turn, 0) * 180deg); }
 details[open] > summary .disclosure-chevron { --turn: 1; }
