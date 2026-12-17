@@ -174,6 +174,8 @@ struct ProfileScreen: Decodable, Equatable {
     let message: String?
     /// What "Delete my account" removes and keeps (DELETE_ACCOUNT_TEXT on the server). Absent from an older server: no delete step then.
     var deleteText: String? = nil
+    /// "apple" or "google": an Apple account's delete runs Apple's disconnect first. Absent or anything else: Google's path.
+    var provider: String? = nil
 }
 
 struct ResumeScreen: Decodable, Equatable {

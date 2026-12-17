@@ -13,6 +13,8 @@ import { NAME_MAX } from "@/lib/server/accounts";
 import { DELETE_ACCOUNT_TEXT } from "@/lib/server/deleteAccount";
 import { daysLeft, daysLeftText, firstName, hrefFor, shortDate } from "@/lib/server/cases";
 import { fastScanOn } from "@/lib/server/flags";
+import { providerOf } from "@/lib/server/session";
+import { shownEmail } from "@/lib/signIn";
 import { getServerStore } from "@/lib/server/store";
 import { getPayments } from "@/lib/adapters/payments";
 import type { Store } from "@/lib/adapters/store/types";
@@ -466,7 +468,8 @@ export const PROFILE_MESSAGES: Record<string, string> = {
 };
 
 /**
- * The Profile section of Account: the email of the verified session (never the stored row's) and the saved name. A
+ * The Profile section of Account: the email of the verified session (never the stored row's; empty for Apple's
+ * stand-in address, shownEmail) and the saved name. A
  * failed read (for example, no accounts table yet) shows the email and an empty name, so Account still opens.
  */
 export async function profileScreen(sp: SearchParams = {}) {
@@ -478,7 +481,8 @@ export async function profileScreen(sp: SearchParams = {}) {
     console.error("profile read skipped: the accounts read failed");
   }
   const key = typeof sp.profile === "string" ? sp.profile : "";
-  return { screen: "profile" as const, email: viewer.email ?? "", name, message: PROFILE_MESSAGES[key] ?? null, deleteText: DELETE_ACCOUNT_TEXT };
+  // provider: an Apple account's delete runs Apple's disconnect first (the app reads it; the web's action decides alone)
+  return { screen: "profile" as const, email: shownEmail(viewer.email), provider: providerOf(viewer.id), name, message: PROFILE_MESSAGES[key] ?? null, deleteText: DELETE_ACCOUNT_TEXT };
 }
 
 /** Find Your Case: the signed-in account's own cases, newest first. Signed out: sign-in (the API answers 401). */

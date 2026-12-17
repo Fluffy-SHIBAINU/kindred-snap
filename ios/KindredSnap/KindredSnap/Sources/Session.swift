@@ -59,8 +59,14 @@ enum PKCE {
     }
 }
 
-/// Google sign-in through Kindred ID, in ASWebAuthenticationSession, and sign-out through the Issuer's logout page.
-/// The browser session is shared with Safari (not ephemeral), so signing out here also signs Safari out of Kindred.
+/// The two sign-ins the app offers, as the server and Kindred ID name them (`provider`).
+enum Provider: String, Decodable {
+    case apple, google
+}
+
+/// Google or Apple sign-in through Kindred ID, in ASWebAuthenticationSession, and sign-out through the Issuer's logout page.
+/// The browser session is shared with Safari (not ephemeral), so signing out here also signs Safari out of Kindred, and
+/// Apple's disconnect at deletion finds the kindred_session cookie it needs.
 @MainActor
 final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
     static let scheme = "kindredsnap"
@@ -69,22 +75,33 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
     let api: APIClient
     let keychain: Keychain
     private var running: ASWebAuthenticationSession?
+    /// Opens a URL in the sign-in sheet and returns the kindredsnap:// callback. Unit tests put a fake here.
+    lazy var present: @MainActor (URL) async throws -> URL = { [unowned self] url in try await self.open(url) }
 
     init(api: APIClient, keychain: Keychain) {
         self.api = api
         self.keychain = keychain
     }
 
-    /// /app/signed-in sends a one-time code to kindredsnap://signed-in; the code and the verifier buy the session.
-    func signIn() async throws {
+    /// /app/signed-in sends a one-time code to kindredsnap://signed-in; the code and the verifier buy the session. The
+    /// server checks that the sheet's session is of the provider tapped, else signs in with that provider first.
+    func signIn(with provider: Provider) async throws {
         let verifier = PKCE.verifier()
         var start = URLComponents(url: api.baseURL.appendingPathComponent("app/signed-in"), resolvingAgainstBaseURL: false)!
-        start.queryItems = [URLQueryItem(name: "challenge", value: PKCE.challenge(for: verifier))]
-        let callback = try await open(start.url!)
+        start.queryItems = [URLQueryItem(name: "challenge", value: PKCE.challenge(for: verifier)), URLQueryItem(name: "provider", value: provider.rawValue)]
+        let callback = try await present(start.url!)
         guard callback.host == "signed-in",
               let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value
         else { throw APIError.failed }
         keychain.save(try await api.redeem(code: code, verifier: verifier))
+    }
+
+    /// Apple's disconnect before an Apple account is deleted (/app/apple-revoke, then Kindred ID's revoke): true only when
+    /// the sheet this call opened came back with apple_revoked=1. Closed, refused or failed: false. The flag only moves the
+    /// person's own deletion on; it proves nothing.
+    func revokeApple() async -> Bool {
+        guard let callback = try? await present(api.baseURL.appendingPathComponent("app/apple-revoke")), callback.host == "apple-revoked" else { return false }
+        return URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "apple_revoked" && $0.value == "1" }) == true
     }
 
     /// Forgets the session here, then ends it at the Issuer (which comes back to /app/signed-out and then to the app).
@@ -95,7 +112,7 @@ final class Auth: NSObject, ASWebAuthenticationPresentationContextProviding {
         guard had else { return }
         var logout = URLComponents(url: Self.issuer.appendingPathComponent("logout"), resolvingAgainstBaseURL: false)!
         logout.queryItems = [URLQueryItem(name: "return_to", value: api.baseURL.appendingPathComponent("app/signed-out").absoluteString)]
-        _ = try? await open(logout.url!)
+        _ = try? await present(logout.url!)
     }
 
     private func open(_ url: URL) async throws -> URL {

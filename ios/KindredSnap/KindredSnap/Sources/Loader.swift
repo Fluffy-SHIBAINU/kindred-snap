@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 enum LoadState<T: Equatable>: Equatable {
@@ -113,8 +114,8 @@ struct ErrorView: View {
     }
 }
 
-/// A screen with no session: as on the web, straight to Google sign-in and back to this screen. Closing sign-in goes
-/// back to Home; a sign-in that failed says so and offers to try again.
+/// A screen with no session: as on the web, straight to sign-in (the two buttons) and back to this screen. Closing
+/// sign-in goes back to Home; a sign-in that failed says so and offers to try again.
 struct SignedOutView: View {
     @Environment(AppModel.self) private var app
 
@@ -168,5 +169,57 @@ final class ActionRunner {
                 message = Copy.failed
             }
         }
+    }
+}
+
+/// Sign-in's two buttons, of equal size and weight: Apple's own control (ASAuthorizationAppleIDButton: Apple's title, logo
+/// and black style, as the Human Interface Guidelines ask) and Google's, in Google's light style. Both run the same
+/// ASWebAuthenticationSession sign-in through Kindred ID; the app has no Sign in with Apple entitlement and needs none.
+struct SignInChoice: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(spacing: 12) {
+            AppleSignInButton { app.choose(.apple) }
+                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+                .accessibilityIdentifier("sign-in-apple")
+            Button { app.choose(.google) } label: {
+                Text("Sign in with Google")
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(Color(hex: 0x1F1F1F))
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(RoundedRectangle(cornerRadius: Radius.input).fill(Color.white))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.input).strokeBorder(Color(hex: 0x747775)))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PlainPress())
+            .accessibilityIdentifier("sign-in-google")
+        }
+        .padding(24)
+        .presentationDetents([.height(240)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Palette.paper)
+    }
+}
+
+/// Apple's system Sign in with Apple button. Only its look is Apple's: the tap runs the app's own web sign-in.
+struct AppleSignInButton: UIViewRepresentable {
+    let action: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+
+    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
+        let button = ASAuthorizationAppleIDButton(authorizationButtonType: .signIn, authorizationButtonStyle: .black)
+        button.cornerRadius = Radius.input
+        button.addTarget(context.coordinator, action: #selector(Coordinator.tap), for: .touchUpInside)
+        return button
+    }
+
+    func updateUIView(_ uiView: ASAuthorizationAppleIDButton, context: Context) { context.coordinator.action = action }
+
+    final class Coordinator: NSObject {
+        var action: () -> Void
+        init(action: @escaping () -> Void) { self.action = action }
+        @objc func tap() { action() }
     }
 }

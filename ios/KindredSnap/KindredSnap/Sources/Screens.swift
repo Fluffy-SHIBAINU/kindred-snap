@@ -16,6 +16,8 @@ struct RootView: View {
                 }
         }
         .tint(Palette.gold)
+        // sign-in's two buttons, over whichever screen asked; the sign-in goes on once the choice has left the screen
+        .sheet(isPresented: $app.choosingSignIn, onDismiss: { app.chooserClosed() }) { SignInChoice() }
     }
 
     @ViewBuilder private func screen(_ route: Route) -> some View {
@@ -664,7 +666,7 @@ struct AccountView: View {
                     }
                     Button("Find your case") { app.open("/resume") }.buttonStyle(.secondary)
                     ProfileSection(profile: page.profile)
-                    if let text = page.profile.deleteText { DeleteAccountSection(text: text) }
+                    if let text = page.profile.deleteText { DeleteAccountSection(text: text, provider: page.profile.provider == "apple" ? .apple : .google) }
                     TalkToPerson(code: a.latest?.code)
                 }
             }
@@ -688,9 +690,12 @@ struct ProfileSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Profile").h2()
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Email").snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
-                Text(verbatim: profile.email).snapFont().foregroundStyle(Palette.ink).accessibilityIdentifier("profile-email")
+            // empty for an Apple account that shared no address (the server never sends Apple's stand-in): no Email row
+            if !profile.email.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Email").snapFont(.body, .md, weight: 500).foregroundStyle(Palette.ink)
+                    Text(verbatim: profile.email).snapFont().foregroundStyle(Palette.ink).accessibilityIdentifier("profile-email")
+                }
             }
             FieldView(label: "Your name", text: $name, words: true)
             Button("Save") { runner.run(app, pending: "save") { try await app.api.saveProfile(name: name) } }
@@ -706,6 +711,7 @@ struct DeleteAccountSection: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduce
     let text: String
+    var provider: Provider = .google
     @State private var open = false
     @State private var pending = false
     @State private var message: String?
@@ -724,7 +730,7 @@ struct DeleteAccountSection: View {
                         pending = true
                         message = nil
                         Task {
-                            message = await app.deleteAccount()
+                            message = await app.deleteAccount(provider: provider)
                             pending = false
                         }
                     } label: {

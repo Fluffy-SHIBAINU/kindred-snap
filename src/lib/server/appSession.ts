@@ -15,6 +15,8 @@ export const CODE_TTL_MS = 60_000;
 export const APP_CALLBACK = "kindredsnap://signed-in";
 /** Where the app's sign-out sheet ends (src/app/app/signed-out). */
 export const APP_SIGNED_OUT = "kindredsnap://signed-out";
+/** Where the app's Apple disconnect ends (src/app/app/apple-revoke), with apple_revoked=1 or nothing. */
+export const APP_APPLE_REVOKED = "kindredsnap://apple-revoked";
 
 const B64URL = /^[A-Za-z0-9_-]+$/;
 /** S256 of a verifier: 32 bytes, base64url without padding. */

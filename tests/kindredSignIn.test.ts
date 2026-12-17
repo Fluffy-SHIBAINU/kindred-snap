@@ -2,7 +2,8 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createVerifier, type Verifier } from "@/lib/server/kindred-auth";
 import { viewerFrom } from "@/lib/server/supabaseAuth";
-import { returnPath, SIGN_OUT_URL, signInUrl } from "@/lib/signIn";
+import { providerOf } from "@/lib/server/session";
+import { appleRevokeUrl, returnPath, shownEmail, SIGN_OUT_URL, signInUrl } from "@/lib/signIn";
 
 /** Kindred ID sign-in: the session check against a key made here (no network), and the return address kept on Snap. */
 
@@ -74,8 +75,33 @@ describe("return address", () => {
   });
 
   it("the login address names only Snap's own origin", () => {
-    expect(signInUrl("/snap")).toBe("https://id.kindred-ai.dev/login?return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2Fsnap");
-    expect(signInUrl("//evil.example")).toBe("https://id.kindred-ai.dev/login?return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2F");
+    expect(signInUrl("/snap")).toBe("https://id.kindred-ai.dev/login?provider=google&return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2Fsnap");
+    expect(signInUrl("//evil.example")).toBe("https://id.kindred-ai.dev/login?provider=google&return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2F");
+  });
+
+  it("the web's link names Google (a browser holding an Apple session would otherwise go to Apple); the app may name Apple", () => {
+    expect(new URL(signInUrl("/account")).searchParams.get("provider")).toBe("google");
+    expect(signInUrl("/account", "apple")).toBe("https://id.kindred-ai.dev/login?provider=apple&return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2Faccount");
+    expect(appleRevokeUrl("/account")).toBe("https://id.kindred-ai.dev/login?provider=apple&return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2Faccount&revoke=1");
+    expect(new URL(appleRevokeUrl("https://evil.example/")).searchParams.get("return_to")).toBe("https://snap.kindred-ai.dev/");
+  });
+
+  it("Apple's stand-in address is never shown; every other address is", () => {
+    expect(shownEmail("000111.synthetic@apple.invalid")).toBe("");
+    expect(shownEmail("x1y2@privaterelay.appleid.com")).toBe("x1y2@privaterelay.appleid.com");
+    expect(shownEmail("helper@example.com")).toBe("helper@example.com");
+    expect(shownEmail(undefined)).toBe("");
+  });
+
+  it("an Apple subject is its own account: never the Google account with the same email", async () => {
+    const apple = { sub: "apple:000111.synthetic", email: "helper@example.com", exp: 4102444800 };
+    const google = { sub: "google-sub-1", email: "helper@example.com", exp: 4102444800 };
+    const a = await viewerFrom("t", async () => apple);
+    const g = await viewerFrom("t", async () => google);
+    expect(a?.id).toBe("kindred:apple:000111.synthetic");
+    expect(a?.id).not.toBe(g?.id);
+    expect(providerOf(a!.id)).toBe("apple");
+    expect(providerOf(g!.id)).toBe("google");
   });
 
   it("sign out goes to the Issuer's confirm page and back to Snap", () => {
