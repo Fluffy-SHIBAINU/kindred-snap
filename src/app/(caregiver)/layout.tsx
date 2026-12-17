@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { KeepFieldInView } from "@/components/snap/KeepFieldInView";
+import { ScrollEdge } from "@/components/snap/ScrollEdge";
 import { Account, AccountIcon } from "@/components/snap/Account";
 import { SiteFooter } from "@/components/snap/SiteFooter";
 import { SnapMark } from "@/components/snap/SnapMark";
@@ -31,10 +32,10 @@ export default function CaregiverLayout({ children }: { children: ReactNode }) {
             <AccountIcon />
           </span>
         </header>
-        {/* data-scroll-edge: the page fades under the header once it has scrolled (motion.css); keep-motion, since that
-            fade follows the scroll and is not movement, so Reduce Motion keeps it */}
-        <main id="main" data-scroll-edge className="keep-motion flex min-h-0 flex-1 flex-col overflow-y-auto [&_h1]:text-2xl [&_h1]:leading-[1.15] [&_h2]:text-xl [&_h2]:leading-[1.15]">
+        {/* data-scroll-edge: the page fades under the header once it has scrolled (ScrollEdge, motion.css) */}
+        <main id="main" data-scroll-edge className="flex min-h-0 flex-1 flex-col overflow-y-auto [&_h1]:text-2xl [&_h1]:leading-[1.15] [&_h2]:text-xl [&_h2]:leading-[1.15]">
           <KeepFieldInView />
+          <ScrollEdge />
           {children}
           {/* inside the scrolling region: it scrolls with the page and takes no fixed height from the phone viewport */}
           <SiteFooter className="px-6" />
