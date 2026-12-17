@@ -18,6 +18,8 @@ struct KindredSnapApp: App {
                 #if DEBUG
                 // UI tests only: open a screen by its web path (Debug builds; never in Release)
                 .task { if let path = ProcessInfo.processInfo.environment["SNAP_OPEN"] { app.open(path, gate: false) } }
+                // UI tests only: start a sign-in (the two buttons), as Sign in does when signed out; the test server signs every request in
+                .task { if ProcessInfo.processInfo.environment["SNAP_SIGN_IN"] == "1" { await app.signIn() } }
                 #endif
         }
     }

@@ -13,7 +13,7 @@ async function target(query: string): Promise<string> {
   return res.headers.get("location") ?? "";
 }
 
-const LOGIN_HOME = "https://id.kindred-ai.dev/login?return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2F";
+const LOGIN_HOME = "https://id.kindred-ai.dev/login?provider=google&return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2F";
 
 beforeEach(() => {
   session.viewer = null;
@@ -21,7 +21,7 @@ beforeEach(() => {
 
 describe("sign-in route", () => {
   it("signed out: the Issuer's login, returning to the page on Snap", async () => {
-    expect(await target("?next=%2Fsnap")).toBe("https://id.kindred-ai.dev/login?return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2Fsnap");
+    expect(await target("?next=%2Fsnap")).toBe("https://id.kindred-ai.dev/login?provider=google&return_to=https%3A%2F%2Fsnap.kindred-ai.dev%2Fsnap");
   });
 
   it("signed out with no or a foreign next: returns to Snap's start page", async () => {

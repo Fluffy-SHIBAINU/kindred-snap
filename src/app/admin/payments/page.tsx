@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DataTable } from "@/components/staff/DataTable";
 import { adminPaymentsScreen, type AdminPurchase } from "@/lib/server/adminPayments";
 import { formatUsd } from "@/lib/money";
+import { shownEmail } from "@/lib/signIn";
 
 /** Read per request; never indexed. */
 export const instant = false;
@@ -41,7 +42,7 @@ export default async function AdminPaymentsPage() {
             {accounts.map((a) => (
               <tr key={`${a.livemode}:${a.accountId}`}>
                 <td className="font-mono break-all">{a.accountId}</td>
-                <td className="break-all">{a.email ?? ""}</td>
+                <td className="break-all">{shownEmail(a.email)}</td>
                 <td>{a.livemode ? "Live" : "Test"}</td>
                 <td className="font-mono">{a.total}</td>
                 <td className="font-mono">{a.apple}</td>

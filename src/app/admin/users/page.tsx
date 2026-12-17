@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DataTable } from "@/components/staff/DataTable";
 import { ADMIN_ROWS, adminUsersScreen } from "@/lib/server/adminUsers";
+import { shownEmail } from "@/lib/signIn";
 
 /** Read per request; never indexed. */
 export const instant = false;
@@ -32,7 +33,7 @@ export default async function AdminUsersPage() {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td className="break-all">{r.email}</td>
+              <td className="break-all">{shownEmail(r.email)}</td>
               <td>{r.name ?? ""}</td>
               <td className="font-mono whitespace-nowrap">{when(r.firstSeenAt)}</td>
               <td className="font-mono whitespace-nowrap">{when(r.lastSeenAt)}</td>

@@ -14,7 +14,7 @@ final class StatesUITests: XCTestCase {
             shot("10-offline")
             return
         }
-        // signed out, as on the web: a screen behind sign-in goes straight to Google sign-in; closing it goes Home
+        // signed out, as on the web: a screen behind sign-in goes straight to sign-in (its two buttons); closing it goes Home
         app.launchEnvironment["SNAP_OPEN"] = "/account"
         app.launch()
         try closeSignIn(shot: "10-signedout")
@@ -41,10 +41,15 @@ final class StatesUITests: XCTestCase {
         return nil
     }
 
+    /// Sign-in's two buttons, closed by a drag down: nothing opens.
     private func closeSignIn(shot name: String?) throws {
-        let owner = try XCTUnwrap(prompt(30), "the sign-in sheet's prompt")
+        let apple = XCUIApplication().buttons["sign-in-apple"]
+        XCTAssertTrue(apple.waitForExistence(timeout: 30), "sign-in's two buttons")
         if let name { shot(name) }
-        owner.buttons["Cancel"].tap()
+        let handle = apple.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.6))
+        handle.press(forDuration: 0.1, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: 500)))
+        XCTAssertTrue(apple.waitForNonExistence(timeout: 10))
+        XCTAssertNil(prompt(2), "closing the buttons opens no sign-in sheet")
     }
 
     private func shot(_ name: String) {

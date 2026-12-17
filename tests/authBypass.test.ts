@@ -37,6 +37,12 @@ describe("viewerFor: the stand-in session", () => {
     }
   });
 
+  it("KINDRED_AUTH_BYPASS_APPLE=1 makes it an Apple account, for the app's Apple delete path; still never in production", async () => {
+    const env = { NODE_ENV: "development", KINDRED_AUTH_BYPASS: "a@example.test", KINDRED_AUTH_BYPASS_APPLE: "1" };
+    expect(await viewerFor(undefined, "127.0.0.1:3102", env, noSession)).toEqual({ ...STAND_IN, id: "kindred:apple:bypass" });
+    expect(await viewerFor(undefined, "127.0.0.1:3102", { ...env, NODE_ENV: "production" }, noSession)).toBeNull();
+  });
+
   it("does nothing for any other Host, or none", async () => {
     for (const host of ["snap.kindred-ai.dev", "kindred-snap.vercel.app", "localhost.evil.example", "10.0.0.2:3102", null]) {
       expect(await viewerFor(undefined, host, { NODE_ENV: "development", KINDRED_AUTH_BYPASS: "a@example.test" }, noSession)).toBeNull();

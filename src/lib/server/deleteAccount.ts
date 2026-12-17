@@ -46,7 +46,8 @@ export async function deleteAccount(store: Store, accountId: string, env: Env = 
     await store.meta.delete("walk_lock_" + c.id);
     await store.purgeCase(c.id, accountId);
   }
-  // Sign in with Apple: revoke the Apple token here, before the account row goes (Kindred ID offers /login?provider=apple&revoke=1; connected with the app's Apple sign-in)
+  // Sign in with Apple: the Apple token is revoked before this runs, by the person at the Issuer (/login?provider=apple&revoke=1,
+  // from the web's deleteAccountAction and the app's /app/apple-revoke); Kindred keeps no Apple token, so nothing is revoked here
   await store.accounts.remove(accountId);
 }
 

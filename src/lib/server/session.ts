@@ -1,4 +1,5 @@
 import type { Viewer } from "./authz";
+import type { Provider } from "@/lib/signIn";
 import { bypassUser, verifySession, type Verifier } from "./kindred-auth";
 
 /**
@@ -6,7 +7,13 @@ import { bypassUser, verifySession, type Verifier } from "./kindred-auth";
  * getViewer also records the account (accounts.ts), so the proxy bundle never carries the store.
  */
 
-/** The viewer a Kindred session names, or null. Every Google account is a helper; staff stay on the env gate (auth.ts). */
+/**
+ * Which sign-in an account came from: Kindred ID gives an Apple account the subject "apple:…" (a Google subject never
+ * starts so). The two are separate accounts, even with the same email: ownership is the id, never the address.
+ */
+export const providerOf = (viewerId: string): Provider => (viewerId.startsWith("kindred:apple:") ? "apple" : "google");
+
+/** The viewer a Kindred session names, or null. Every Google or Apple account is a helper; staff stay on the env gate (auth.ts). */
 export async function viewerFrom(token: string | undefined, verify: Verifier): Promise<Viewer | null> {
   const user = await verify(token);
   // the prefix keeps an account subject apart from an old guest (visitor) id or an older Supabase user id in cases.owner_id
@@ -25,5 +32,6 @@ export async function viewerFor(token: string | undefined, host: string | null, 
   if (signedIn) return signedIn;
   // `now` only sets the stand-in's exp, unused here; 0 keeps Date.now() out of a prerender (cacheComponents refuses it)
   const stand = bypassUser(env, 0, host);
-  return stand ? { id: "kindred:" + stand.sub, role: "helper", email: stand.email } : null;
+  // KINDRED_AUTH_BYPASS_APPLE=1 makes the stand-in an Apple account, for the app's Apple delete path on the local server
+  return stand ? { id: "kindred:" + (env.KINDRED_AUTH_BYPASS_APPLE === "1" ? "apple:" : "") + stand.sub, role: "helper", email: stand.email } : null;
 }

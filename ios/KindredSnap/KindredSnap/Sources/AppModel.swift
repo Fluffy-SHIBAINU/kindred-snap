@@ -36,7 +36,14 @@ final class AppModel {
     let api: APIClient
     /// Apple in-app purchase (4b). StoreKit's updates are listened to from launch.
     let purchases: Purchases
-    @ObservationIgnored private lazy var auth = Auth(api: api, keychain: keychain)
+    /// The sign-in sheet's opener (`auth.present`) is replaced in unit tests.
+    @ObservationIgnored lazy var auth = Auth(api: api, keychain: keychain)
+    /// The two sign-in buttons (SignInChoice) are up; the sign-in that asked waits for a tap or a close.
+    var choosingSignIn = false
+    @ObservationIgnored private var chosen: CheckedContinuation<Provider?, Never>?
+    @ObservationIgnored private var tapped: Provider?
+    /// This Apple account's delete already went through Apple's disconnect once: the next tap deletes without it.
+    @ObservationIgnored private var appleStepOffered = false
 
     init(baseURL: URL = AppConfig.baseURL, keychain: Keychain = Keychain(), configuration: URLSessionConfiguration = .ephemeral, store: AppStore = AppleStore()) {
         self.keychain = keychain
@@ -96,10 +103,18 @@ final class AppModel {
         if signedIn { await step() }
     }
 
+    /// Sign-in starts on the two buttons, Apple and Google (SignInChoice); closing them is a quiet cancel, as closing the
+    /// sign-in sheet is. Every caller (Sign in, a gated step, a screen with no session) goes through here.
     func signIn() async {
         authError = nil
+        guard let provider = await chooseProvider() else { return }
+        await signIn(with: provider)
+    }
+
+    func signIn(with provider: Provider) async {
+        authError = nil
         do {
-            try await auth.signIn()
+            try await auth.signIn(with: provider)
             signedIn = true
             generation += 1
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
@@ -109,6 +124,31 @@ final class AppModel {
         } catch {
             authError = Copy.signInFailed
         }
+    }
+
+    /// Shows the two buttons and waits: the provider tapped, or nil when they were closed. A second ask closes the first.
+    private func chooseProvider() async -> Provider? {
+        chosen?.resume(returning: nil)
+        return await withCheckedContinuation { c in
+            chosen = c
+            tapped = nil
+            choosingSignIn = true
+        }
+    }
+
+    /// A button tapped: the choice is closed, and the sign-in goes on once it is gone (chooserClosed), so the sign-in sheet
+    /// never opens over it.
+    func choose(_ provider: Provider) {
+        tapped = provider
+        choosingSignIn = false
+    }
+
+    /// The choice has left the screen (a tap, a swipe down or VoiceOver's escape): the waiting sign-in goes on, or ends quietly.
+    func chooserClosed() {
+        choosingSignIn = false
+        chosen?.resume(returning: tapped)
+        chosen = nil
+        tapped = nil
     }
 
     func signOut() async {
@@ -121,7 +161,15 @@ final class AppModel {
     /// signed-out start. Nil when it is done, else the line to show, with the session kept so the next tap can finish
     /// it. A session that already ended marks the app signed out, so Sign in shows. `atIssuer: false` is for unit
     /// tests, which cannot open the logout sheet.
-    func deleteAccount(atIssuer: Bool = true) async -> String? {
+    ///
+    /// An Apple account (`provider` .apple) first goes through Apple's disconnect (Auth.revokeApple, App Store guideline
+    /// 5.1.1(v)): confirmed, the deletion goes on; closed, refused or failed, nothing is deleted and the line says so, and
+    /// the next tap deletes without Apple, so the disconnect never blocks a deletion. A Google account is deleted as before.
+    func deleteAccount(provider: Provider = .google, atIssuer: Bool = true) async -> String? {
+        if provider == .apple, !appleStepOffered {
+            appleStepOffered = true
+            guard await auth.revokeApple() else { return Copy.deleteFailed }
+        }
         do {
             try await api.deleteAccount()
         } catch APIError.unauthenticated {
@@ -140,6 +188,7 @@ final class AppModel {
 
     private func signedOutHere() {
         signedIn = false
+        appleStepOffered = false
         scanDrafts = [:]
         scanRejections = [:]
         path = []

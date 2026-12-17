@@ -35,6 +35,9 @@ vi.mock("next/server", async (original) => ({ ...(await original<typeof import("
 const SESSIONS = vi.hoisted(() => ({
   "token-a": { sub: "user-a", email: "profile-a@example.test", exp: 4102444800 },
   "token-b": { sub: "user-b", email: "profile-b@example.test", exp: 4102444800 },
+  // two synthetic Apple accounts: one with Apple's stand-in address, one sharing Google account A's address
+  "token-apple": { sub: "apple:000111.synthetic", email: "000111.synthetic@apple.invalid", exp: 4102444800 },
+  "token-apple-a": { sub: "apple:000222.synthetic", email: "profile-a@example.test", exp: 4102444800 },
 }) as Record<string, { sub: string; email: string; exp: number }>);
 vi.mock("@/lib/server/kindred-auth", async (original) => ({
   ...(await original<object>()),
@@ -46,7 +49,7 @@ const B = "kindred:user-b";
 const BASE = "http://localhost:3000";
 let store: Store;
 
-const as = (token: "token-a" | "token-b" | null) => {
+const as = (token: "token-a" | "token-b" | "token-apple" | "token-apple-a" | null) => {
   jar.clear();
   if (token) jar.set("kindred_session", token);
 };
@@ -70,7 +73,8 @@ async function redirectOf(run: () => Promise<unknown>): Promise<string> {
   throw new Error("no redirect");
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
-const page = async (profile?: string) => renderToStaticMarkup(await AccountPage({ searchParams: Promise.resolve(profile ? { profile } : {}) }));
+const page = async (profile?: string, more: { apple_revoked?: string } = {}) =>
+  renderToStaticMarkup(await AccountPage({ searchParams: Promise.resolve({ ...(profile ? { profile } : {}), ...more }) }));
 
 beforeEach(async () => {
   process.env.STAFF_BYPASS = "0";
@@ -150,7 +154,7 @@ describe("the account write failing", () => {
     expect(signIn.headers.get("location")).toBe(`${BASE}/account`);
     expect((await bodyOf(await homeGet())).body.signedIn).toBe(true);
     expect((await accountGet()).status).toBe(200);
-    expect((await bodyOf(await profileGet(get("/api/v1/profile")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", name: null, message: null, deleteText: DELETE_ACCOUNT_TEXT });
+    expect((await bodyOf(await profileGet(get("/api/v1/profile")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", provider: "google", name: null, message: null, deleteText: DELETE_ACCOUNT_TEXT });
     expect(await page()).toContain("profile-a@example.test");
     const started = await bodyOf(await createPost(post("/api/v1/cases", form({ demo: "main" }))));
     expect(started.body.next).toMatch(/^\/case\/walk-\w+\/income$/);
@@ -175,7 +179,7 @@ describe("profile: one's own row only", () => {
     expect(await redirectOf(() => saveProfile(form({ name: "  Ann Lee " })))).toBe("/account?profile=saved");
     as(null);
     as("token-a");
-    expect((await bodyOf(await profileGet(get("/api/v1/profile?profile=saved")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", name: "Ann Lee", message: "Saved.", deleteText: DELETE_ACCOUNT_TEXT });
+    expect((await bodyOf(await profileGet(get("/api/v1/profile?profile=saved")))).body).toEqual({ screen: "profile", email: "profile-a@example.test", provider: "google", name: "Ann Lee", message: "Saved.", deleteText: DELETE_ACCOUNT_TEXT });
     const html = await page("saved");
     expect(html).toContain('value="Ann Lee"');
     expect(html).toContain("Saved.");
@@ -219,7 +223,7 @@ describe("profile: one's own row only", () => {
     as("token-b");
     // B reads only B's own profile, whatever the query names
     for (const q of ["", `?id=${A}`, `?account=${A}`, "?email=profile-a@example.test"]) {
-      expect((await bodyOf(await profileGet(get(`/api/v1/profile${q}`)))).body).toEqual({ screen: "profile", email: "profile-b@example.test", name: null, message: null, deleteText: DELETE_ACCOUNT_TEXT });
+      expect((await bodyOf(await profileGet(get(`/api/v1/profile${q}`)))).body).toEqual({ screen: "profile", email: "profile-b@example.test", provider: "google", name: null, message: null, deleteText: DELETE_ACCOUNT_TEXT });
     }
     const html = await page();
     expect(html).not.toContain("Ann");
@@ -280,6 +284,8 @@ describe("deleting the account (web action and /api/v1/account/delete)", () => {
   it("the web action deletes the account and goes to the Issuer's sign-out", async () => {
     await twoAccounts();
     expect(await redirectOf(() => deleteAccountAction())).toBe(SIGN_OUT_URL);
+    // a Google account never goes through Apple
+    expect(jar.has("snap_apple_revoke")).toBe(false);
     await flush();
     expect(await store.accounts.get(A)).toBeNull();
     expect(await store.cases.get("case-of-a")).toBeNull();
@@ -312,5 +318,95 @@ describe("deleting the account (web action and /api/v1/account/delete)", () => {
     expect(html).toContain("Delete my account");
     expect(html).toContain(DELETE_ACCOUNT_TEXT.replace(/,/g, ","));
     expect(html).toContain("It cannot be undone.");
+  });
+});
+
+describe("an Apple account (Kindred ID subject apple:…)", () => {
+  const APPLE = "kindred:apple:000111.synthetic";
+  const APPLE_A = "kindred:apple:000222.synthetic";
+  const REVOKE = "https://id.kindred-ai.dev/login?provider=apple&return_to=" + encodeURIComponent("https://snap.kindred-ai.dev/account") + "&revoke=1";
+
+  async function appleAccount() {
+    as("token-apple");
+    await store.accounts.saveName(APPLE, "000111.synthetic@apple.invalid", "Ann", "2026-12-01T00:00:00.000Z");
+    const mine = (await store.cases.list())[0];
+    await store.cases.put({ ...mine, id: "case-of-apple", code: "SNAP-APPLE1", ownerId: APPLE });
+  }
+
+  it("first tap: Apple's disconnect at the Issuer, nothing deleted; next tap deletes and signs out", async () => {
+    await appleAccount();
+    expect(await redirectOf(() => deleteAccountAction())).toBe(REVOKE);
+    expect(await store.accounts.get(APPLE)).not.toBeNull();
+    expect(await store.cases.get("case-of-apple")).not.toBeNull();
+    // back from Apple (or not: cancelled, refused or failed at the Issuer), the next tap deletes without Apple
+    expect(await redirectOf(() => deleteAccountAction())).toBe(SIGN_OUT_URL);
+    expect(await store.accounts.get(APPLE)).toBeNull();
+    expect(await store.cases.get("case-of-apple")).toBeNull();
+    expect(jar.has("snap_apple_revoke")).toBe(false);
+  });
+
+  it("a failed delete after Apple keeps the person signed in, and the next tap deletes without Apple again", async () => {
+    await appleAccount();
+    expect(await redirectOf(() => deleteAccountAction())).toBe(REVOKE);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const remove = store.accounts.remove.bind(store.accounts);
+    store.accounts.remove = () => Promise.reject(new Error("synthetic failure"));
+    expect(await redirectOf(() => deleteAccountAction())).toBe("/account?profile=delete_failed");
+    store.accounts.remove = remove;
+    expect(await redirectOf(() => deleteAccountAction())).toBe(SIGN_OUT_URL);
+    expect(await store.accounts.get(APPLE)).toBeNull();
+  });
+
+  it("apple_revoked=1 is not permission: Account only opens the confirm step and deletes nothing", async () => {
+    await appleAccount();
+    const html = await page(undefined, { apple_revoked: "1" });
+    expect(html).toMatch(/<details[^>]*open=""/);
+    expect(await page()).not.toMatch(/<details[^>]*open=""/);
+    expect(await store.accounts.get(APPLE)).not.toBeNull();
+    // and an Apple tap that skipped the first step (no mark of this account) still goes to Apple first
+    expect(await redirectOf(() => deleteAccountAction())).toBe(REVOKE);
+  });
+
+  it("the mark of one account's Apple step does not skip another account's", async () => {
+    await appleAccount();
+    await redirectOf(() => deleteAccountAction());
+    const mark = jar.get("snap_apple_revoke")!;
+    as("token-apple-a");
+    jar.set("snap_apple_revoke", mark);
+    expect(await redirectOf(() => deleteAccountAction())).toBe(REVOKE);
+    expect(await store.accounts.get(APPLE)).not.toBeNull();
+  });
+
+  it("the app's call deletes an Apple account directly: the app runs Apple's step itself, and it never blocks", async () => {
+    await appleAccount();
+    expect(await bodyOf(await deletePost(post("/api/v1/account/delete")))).toEqual({ status: 200, body: { ok: true } });
+    expect(await store.accounts.get(APPLE)).toBeNull();
+  });
+
+  it("Apple's stand-in address is never shown; a relay or shared address is", async () => {
+    as("token-apple");
+    const html = await page();
+    expect(html).not.toContain("apple.invalid");
+    expect(html).not.toContain(">Email<");
+    expect(await bodyOf(await profileGet(get("/api/v1/profile")))).toMatchObject({ status: 200, body: { email: "", provider: "apple" } });
+    as("token-apple-a");
+    expect(await page()).toContain("profile-a@example.test");
+    as("token-a");
+    expect(await bodyOf(await profileGet(get("/api/v1/profile")))).toMatchObject({ body: { email: "profile-a@example.test", provider: "google" } });
+  });
+
+  it("an Apple account and a Google account with the same email are separate accounts", async () => {
+    as("token-a");
+    const mine = (await store.cases.list())[0];
+    await store.cases.put({ ...mine, id: "case-of-a", code: "SNAP-AAAAAA", ownerId: A });
+    await store.accounts.saveName(A, "profile-a@example.test", "Ann", "2026-12-01T00:00:00.000Z");
+    as("token-apple-a");
+    expect(await bodyOf(await profileGet(get("/api/v1/profile")))).toMatchObject({ body: { name: null } });
+    expect(JSON.stringify(await bodyOf(await accountGet()))).not.toContain("SNAP-AAAAAA");
+    // deleting the Apple account leaves the Google account and its case
+    await deletePost(post("/api/v1/account/delete"));
+    expect(await store.accounts.get(A)).toMatchObject({ name: "Ann" });
+    expect(await store.cases.get("case-of-a")).toMatchObject({ ownerId: A });
+    expect(APPLE_A).not.toBe(A);
   });
 });
