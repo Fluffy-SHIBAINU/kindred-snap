@@ -233,21 +233,23 @@ export async function runScan(store: Store, c: Case, answers: ScanAnswers, deps:
       if (!got.ok) return keep();
       claimed = got.scan;
     }
+    // a paid scan not used yet goes back to the account if this run cannot answer: W21 says so instead of "Nothing was charged."
+    const afterPayment = (claimed?.source === "stripe" || claimed?.source === "apple") && !claimed.usedAt;
     try {
       const gate = await sheetGate(ccn, waiveOf(deps), clearedOf(deps));
       if (!gate.ok) {
-        answer = refusalAnswer(gate.reason);
+        answer = refusalAnswer(gate.reason, { afterPayment });
         reason = gate.reason;
       } else {
         sheet = sheetOf(gate.sheet);
         if (!sheet) {
           // a sheet the rules cannot read is something Snap cannot use from Waive
-          answer = refusalAnswer("waive_error");
+          answer = refusalAnswer("waive_error", { afterPayment });
           reason = "sheet_unreadable";
         } else {
           version = gate.sheet.version;
           finding = scan(sheet, household);
-          answer = answerFor(finding, { insuredQuoteChecked: gate.insuredQuoteChecked });
+          answer = answerFor(finding, { insuredQuoteChecked: gate.insuredQuoteChecked, afterPayment });
           reason = finding.outcome;
         }
       }

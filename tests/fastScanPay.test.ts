@@ -15,6 +15,7 @@ import { recordAppleTransaction } from "@/lib/server/applePay";
 import { deleteAccount } from "@/lib/server/deleteAccount";
 import { VerificationException, VerificationStatus } from "@apple/app-store-server-library";
 import { appleMode } from "@/lib/server/paymentSwitch";
+import { markPaid } from "@/lib/server/payments";
 import { payReturnScreen } from "@/lib/server/payReturn";
 import { claimScanFor, peekScan } from "@/lib/server/scanEntitlement";
 import { beforeRun, fastScanPagesOn, runScan, startScan, type ScanAnswers } from "@/lib/server/scan";
@@ -914,5 +915,102 @@ describe("ledger follow-ups from PR 5", () => {
     await expect(runScan(store, c, answers())).rejects.toThrow("database away");
     expect((await scans()).filter((p) => p.caseId === c.id)).toEqual([]);
     expect(await beforeRun(store, c)).toBe("free_first");
+  });
+});
+
+describe("after a payment, a scan that cannot answer says W21, not \u201cNothing was charged.\u201d (runScan)", () => {
+  const W21 = "cant.afterPayment";
+  const NOTHING = "cant.nothingCharged";
+  /** A later case paid for (the webhook's move, or Apple's recorded transaction), its scan not run yet. */
+  async function paid(source: "stripe" | "apple" = "stripe"): Promise<{ c: Case; p: Purchase }> {
+    const { c } = await secondCase();
+    let id: string;
+    if (source === "stripe") {
+      const p = await startPaying(c);
+      await markPaid(store.purchases, fake.pay(p.stripeCheckoutSessionId!, 99), T0);
+      id = p.id;
+    } else {
+      id = (await appleStart(c)).purchaseId;
+      expect((await appleRecord(apple.sign({ appAccountToken: id }))).body).toEqual({ state: "recorded", caseId: c.id });
+    }
+    const p = (await store.purchases.get(id))!;
+    expect([p.status, p.usedAt]).toEqual(["paid", undefined]);
+    return { c: (await store.cases.get(c.id))!, p };
+  }
+  async function foot(c: Case) {
+    const r = await runScan(store, c, answers());
+    if (!r.ok) throw new Error(r.error);
+    return r.stored.answer;
+  }
+  const noIncomeRules = () => {
+    const none = sheet() as { body: { eligibility: unknown; programs?: unknown } };
+    none.body.eligibility = {};
+    delete none.body.programs;
+    return none;
+  };
+  const unreadable = () => {
+    const s = sheet() as { body: { eligibility: Record<string, unknown> } };
+    s.body.eligibility.discount_tiers = { value: "not a list" };
+    return s;
+  };
+
+  it("paid with Stripe, then Waive cannot be reached: W21, and the scan is back on the account, unused", async () => {
+    const { c, p } = await paid();
+    serveWaive({ [WA]: "unreachable" });
+    expect(await foot(c)).toMatchObject({ key: "unreachable", footKey: W21, usesScan: false });
+    const back = (await store.purchases.get(p.id))!;
+    expect([back.status, back.caseId, back.usedAt]).toEqual(["paid", undefined, undefined]);
+    expect(await beforeRun(store, (await store.cases.get(c.id))!)).toBe("paid_unused");
+  });
+
+  it("the same after a version change, a sheet the rules cannot read, and a policy with no income rules", async () => {
+    for (const [answer, key, reason] of [[syntheticSheet(WA, 4, "WA"), "cant", "version_mismatch"], [unreadable(), "unreachable", "sheet_unreadable"], [noIncomeRules(), "cant", "no_income_rules"]] as const) {
+      const { c, p } = await paid();
+      serveWaive({ [WA]: "body" in answer ? answer : { body: answer } });
+      const r = await runScan(store, c, answers());
+      expect(r.ok && [r.stored.reason, r.stored.answer.key, r.stored.answer.footKey]).toEqual([reason, key, W21]);
+      expect((await store.purchases.get(p.id))?.usedAt).toBeUndefined();
+      serveWaive({ [WA]: sheet() });
+    }
+  });
+
+  it("paid with Apple: W21 too", async () => {
+    const { c, p } = await paid("apple");
+    expect(p.source).toBe("apple");
+    serveWaive({ [WA]: "unreachable" });
+    expect((await foot(c)).footKey).toBe(W21);
+  });
+
+  it("the free scan, payments off, and a re-run of a used paid scan keep \u201cNothing was charged.\u201d", async () => {
+    // the free scan (the case is made while Waive answers: the picker reads the hospital too)
+    const first = await newScanCase();
+    serveWaive({ [WA]: "unreachable" });
+    expect((await foot(first)).footKey).toBe(NOTHING);
+    // a re-run on a case whose paid scan is used
+    serveWaive({ [WA]: sheet() });
+    const { c, p } = await paid();
+    expect((await foot(c)).usesScan).toBe(true);
+    expect((await store.purchases.get(p.id))?.usedAt).toEqual(expect.any(String));
+    serveWaive({ [WA]: "unreachable" });
+    expect((await foot((await store.cases.get(c.id))!)).footKey).toBe(NOTHING);
+    // payments off: nothing is claimed
+    serveWaive({ [WA]: sheet() });
+    const off = await newScanCase();
+    process.env.PAYMENTS_SCAN = "off";
+    serveWaive({ [WA]: "unreachable" });
+    expect((await foot(off)).footKey).toBe(NOTHING);
+  });
+
+  it("Waive answers again: the same paid scan is used, nothing more is asked, and the answer has no W21", async () => {
+    const { c, p } = await paid();
+    serveWaive({ [WA]: "unreachable" });
+    expect((await foot(c)).footKey).toBe(W21);
+    serveWaive({ [WA]: sheet() });
+    const rows = (await scans()).length;
+    const again = await foot((await store.cases.get(c.id))!);
+    expect(again).toMatchObject({ usesScan: true, footKey: null });
+    expect(await store.purchases.get(p.id)).toMatchObject({ status: "paid", caseId: c.id, usedAt: expect.any(String) });
+    expect((await scans()).length).toBe(rows);
+    expect(fake.requests.length).toBe(1);
   });
 });
